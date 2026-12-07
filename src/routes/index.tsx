@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Contact, MapPin, MessageCircle, ShoppingBag } from "lucide-react";
+import { ArrowRight, Contact, Instagram, MapPin, MessageCircle, ShoppingBag } from "lucide-react";
 import { BusinessCard } from "@/components/BusinessCard";
 import { SiteHeader } from "@/components/SiteHeader";
 import { DEMO_CARDS } from "@/lib/cards";
@@ -21,6 +21,8 @@ export const Route = createFileRoute("/")({
   }),
   component: Index,
 });
+
+const INSTAGRAM_URL = "https://www.instagram.com/kartubisnisku?utm_source=qr&bqrl=MXdvNzNkbGF2N2c0bQ==";
 
 const BENEFITS = [
   { icon: MessageCircle, label: "Chat WA" },
@@ -106,8 +108,19 @@ function Index() {
           </div>
         </section>
       </main>
-      <footer className="border-t border-border py-8 text-center text-sm text-muted-foreground">
-        KartuBisnisKu oleh <span className="font-semibold text-foreground">AltavistaKreasi</span>
+      <footer className="border-t-2 border-gold bg-primary px-5 py-8 text-center text-sm text-primary-foreground/80">
+        <p>
+          KartuBisnisKu oleh <span className="font-semibold text-gold">AltavistaKreasi</span>
+        </p>
+        <a
+          href={INSTAGRAM_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Instagram KartuBisnisKu"
+          className="mt-4 inline-flex size-12 items-center justify-center rounded-full border border-gold/60 text-gold transition-colors hover:bg-gold hover:text-gold-foreground"
+        >
+          <Instagram className="size-6" aria-hidden />
+        </a>
       </footer>
     </div>
   );
