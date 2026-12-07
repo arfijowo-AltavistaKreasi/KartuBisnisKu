@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Card templates are data in `src/lib/templates.ts` (colours, font, button order, tier); `BusinessCard` is the single renderer for preview, demo and public card. Why: a new template must not need a new component.
+- Template colours are applied as inline styles from that data; app chrome uses the semantic tokens in `src/styles.css`. Why: per-card palettes are user content, not theme.
+- Card data access goes through `src/lib/cards.ts` (`loadCard`, `publishCard`), currently browser storage. Why: one place to swap when cards move to online storage.
+- Plan names and prices live only in `PLANS` in `src/lib/templates.ts`. Why: prices must not drift between screens.
