@@ -7,8 +7,11 @@ import { getTemplate } from "@/lib/templates";
 export const Route = createFileRoute("/k/$slug")({
   head: ({ params }) => {
     const demo = DEMO_CARDS.find((c) => c.slug === params.slug);
-    const title = demo ? `${demo.businessName} - KartuBisnisKu` : "Kartu Bisnis Digital - KartuBisnisKu";
-    const description = demo?.description ?? "Chat WA, lihat lokasi, dan simpan kontak bisnis ini dalam 1 klik.";
+    const title = demo
+      ? `${demo.businessName || demo.fullName} - KartuBisnisKu`
+      : "Kartu Bisnis Digital - KartuBisnisKu";
+    const description =
+      demo?.description ?? "Chat WA, lihat lokasi, dan simpan kontak bisnis ini dalam 1 klik.";
     return {
       meta: [
         { title },
@@ -84,20 +87,19 @@ function PublicCardPage() {
           mode="live"
           onSaveContact={() => saveContact(card)}
           className="min-h-screen justify-start"
-          footer={
-            <div className="mt-10 flex flex-col items-center gap-3" style={{ fontFamily: "var(--font-inter)" }}>
-              <Link
-                to="/buat"
-                className="inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-semibold"
-                style={{ borderColor: t.buttonBorder, color: t.text }}
-              >
-                Buat Kartu Seperti Ini - Gratis
-              </Link>
-              <p className="text-xs" style={{ color: t.muted }}>
-                Dibuat dengan KartuBisnisKu oleh AltavistaKreasi
-              </p>
-            </div>
-          }
+          {...(card.tier === "free"
+            ? {
+                footer: (
+                  <Link
+                    to="/buat"
+                    className="mt-10 inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-semibold"
+                    style={{ borderColor: t.buttonBorder, color: t.text }}
+                  >
+                    Buat Kartu Seperti Ini - Gratis
+                  </Link>
+                ),
+              }
+            : {})}
         />
       </main>
     </div>

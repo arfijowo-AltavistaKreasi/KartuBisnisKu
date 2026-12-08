@@ -30,7 +30,9 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Card templates are data in `src/lib/templates.ts` (colours, font, button order, tier); `BusinessCard` is the single renderer for preview, demo and public card. Why: a new template must not need a new component.
+- Card templates are data in `src/lib/templates.ts` (colours, effects, lowest tier); `BusinessCard` is the single renderer for preview, demo and public card. Why: a new template must not need a new component.
 - Template colours are applied as inline styles from that data; app chrome uses the semantic tokens in `src/styles.css`. Why: per-card palettes are user content, not theme.
 - Card data access goes through `src/lib/cards.ts` (`loadCard`, `publishCard`), currently browser storage. Why: one place to swap when cards move to online storage.
 - Plan names and prices live only in `PLANS` in `src/lib/templates.ts`. Why: prices must not drift between screens.
+- What each tier allows (link limit, fonts, button colour, footer, QR, gallery, floating WA) lives only in `TIER_RULES` in `src/lib/templates.ts`, and `applyTierRules` in `src/lib/cards.ts` enforces it for the editor, the renderer and publishing. Why: a tier limit must not be re-implemented per screen.
+- Link buttons are an ordered `links` list on the card (one per type, types in `LINK_TYPES`); "Simpan Kontak" is a link type and counts toward the limit. Why: users choose and order their own buttons.

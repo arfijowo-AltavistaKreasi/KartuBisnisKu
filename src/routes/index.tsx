@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Contact, Instagram, MapPin, MessageCircle, ShoppingBag } from "lucide-react";
 import { BusinessCard } from "@/components/BusinessCard";
 import { SiteHeader } from "@/components/SiteHeader";
+import { BRAND_INSTAGRAM_URL } from "@/lib/brand";
 import { DEMO_CARDS } from "@/lib/cards";
 
 const TITLE = "KartuBisnisKu - Satu Link Untuk Semua Bisnismu";
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const INSTAGRAM_URL = "https://www.instagram.com/kartubisnisku?utm_source=qr&bqrl=MXdvNzNkbGF2N2c0bQ==";
+const INSTAGRAM_URL = BRAND_INSTAGRAM_URL;
 
 const BENEFITS = [
   { icon: MessageCircle, label: "Chat WA" },
@@ -50,8 +51,8 @@ function Index() {
               Satu Link Untuk <span className="text-primary">Semua Bisnismu</span>
             </h1>
             <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Ganti kartu nama kertas dengan KartuBisnisKu. Pelanggan bisa langsung Chat WA, Lihat Katalog, Lihat
-              Lokasi, dan Simpan Kontakmu dalam 1 klik.
+              Ganti kartu nama kertas dengan KartuBisnisKu. Pelanggan bisa langsung Chat WA, Lihat
+              Katalog, Lihat Lokasi, dan Simpan Kontakmu dalam 1 klik.
             </p>
             <div className="mt-8">
               <Link
@@ -61,7 +62,9 @@ function Index() {
                 Buat Kartu Gratis
                 <ArrowRight className="size-5" aria-hidden />
               </Link>
-              <p className="mt-3 text-sm text-muted-foreground">Gratis, jadi dalam 2 menit. Tanpa install aplikasi.</p>
+              <p className="mt-3 text-sm text-muted-foreground">
+                Gratis, jadi dalam 2 menit. Tanpa install aplikasi.
+              </p>
             </div>
             <ul className="mx-auto mt-8 grid max-w-md grid-cols-2 gap-2 sm:max-w-none sm:grid-cols-4">
               {BENEFITS.map(({ icon: Icon, label }) => (
@@ -79,10 +82,15 @@ function Index() {
 
         <section className="mx-auto max-w-6xl px-5 pb-20" aria-labelledby="contoh">
           <div className="text-center">
-            <h2 id="contoh" className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            <h2
+              id="contoh"
+              className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
+            >
               Contoh Kartu
             </h2>
-            <p className="mt-2 text-sm text-muted-foreground sm:text-base">Ketuk salah satu untuk melihat kartu aslinya.</p>
+            <p className="mt-2 text-sm text-muted-foreground sm:text-base">
+              Ketuk salah satu untuk melihat kartu aslinya.
+            </p>
           </div>
           <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {DEMO_CARDS.map((card) => (

@@ -1,41 +1,47 @@
 import { useEffect, useState } from "react";
 import { Check, Crown, QrCode } from "lucide-react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { PLANS, type CardTemplate, type PlanInfo } from "@/lib/templates";
+import { PLANS, type PaidTier } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 
 interface Props {
-  template: CardTemplate | null;
+  /** Plan the user needs; null keeps the popup closed. */
+  tier: PaidTier | null;
   onClose: () => void;
 }
 
-export function UpgradeDialog({ template, onClose }: Props) {
-  const [plan, setPlan] = useState<PlanInfo["id"]>("pro");
+export function UpgradeDialog({ tier, onClose }: Props) {
+  const [plan, setPlan] = useState<PaidTier>("pro");
 
   useEffect(() => {
-    if (template && template.tier !== "free") setPlan(template.tier);
-  }, [template]);
+    if (tier) setPlan(tier);
+  }, [tier]);
 
   return (
-    <Dialog open={template !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={tier !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md rounded-2xl">
         <DialogHeader className="text-left">
           <div className="mb-2 flex size-11 items-center justify-center rounded-xl bg-gold/20 text-gold-foreground">
             <Crown className="size-5" aria-hidden />
           </div>
-          <DialogTitle className="text-xl">Upgrade untuk pakai template ini</DialogTitle>
+          <DialogTitle className="text-xl">Upgrade untuk menerbitkan kartu ini</DialogTitle>
           <DialogDescription>
-            {template ? `Template ${template.name} (${template.palette}) tersedia di paket berbayar.` : ""} Pilih
-            paketmu:
+            {tier ? `Kartu ini memakai fitur paket ${PLANS[tier].label}.` : ""} Pilih paketmu:
           </DialogDescription>
         </DialogHeader>
 
         <div role="radiogroup" aria-label="Pilih paket" className="grid gap-3">
           {Object.values(PLANS).map((p) => {
             const active = plan === p.id;
-            const insufficient = template?.tier === "superpro" && p.id === "pro";
+            const insufficient = tier === "superpro" && p.id === "pro";
             return (
               <button
                 key={p.id}
@@ -56,7 +62,7 @@ export function UpgradeDialog({ template, onClose }: Props) {
                   <span className="mt-1 block text-sm text-muted-foreground">{p.perks}</span>
                   {insufficient && (
                     <span className="mt-1 block text-xs font-medium text-destructive">
-                      Template ini butuh paket SUPERPRO.
+                      Kartu ini butuh paket SUPER PRO.
                     </span>
                   )}
                 </span>

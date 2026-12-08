@@ -1,162 +1,335 @@
-// Card templates are data: each one carries its own colours, font and button order,
-// so the card renderer stays a single component.
+// Card templates and tier rules are data: each template carries its own colours,
+// and each tier says what a card may use, so the card renderer stays a single component.
 
 export type Tier = "free" | "pro" | "superpro";
-export type ActionKey = "wa" | "ig" | "tiktok" | "shopee" | "maps";
+export type PaidTier = Exclude<Tier, "free">;
+export type FontId = "poppins" | "playfair" | "montserrat" | "greatvibes" | "oswald";
+
+export const TIER_ORDER: Tier[] = ["free", "pro", "superpro"];
+
+export interface FontInfo {
+  id: FontId;
+  label: string;
+  hint: string;
+  family: string;
+  /** Script fonts are only used for the name; the rest of the card stays readable. */
+  headingOnly?: boolean;
+}
+
+export const FONTS: Record<FontId, FontInfo> = {
+  poppins: {
+    id: "poppins",
+    label: "Poppins",
+    hint: "Modern",
+    family: '"Poppins", system-ui, sans-serif',
+  },
+  playfair: {
+    id: "playfair",
+    label: "Playfair Display",
+    hint: "Elegan",
+    family: '"Playfair Display", Georgia, serif',
+  },
+  montserrat: {
+    id: "montserrat",
+    label: "Montserrat",
+    hint: "Tegas",
+    family: '"Montserrat", system-ui, sans-serif',
+  },
+  greatvibes: {
+    id: "greatvibes",
+    label: "Great Vibes",
+    hint: "Script Mewah",
+    family: '"Great Vibes", "Playfair Display", cursive',
+    headingOnly: true,
+  },
+  oswald: {
+    id: "oswald",
+    label: "Oswald",
+    hint: "Bold",
+    family: '"Oswald", "Montserrat", sans-serif',
+  },
+};
+
+export const DEFAULT_FONT: FontId = "poppins";
+
+export interface TierRules {
+  id: Tier;
+  label: string;
+  /** Most link buttons a card of this tier may show. */
+  maxLinks: number;
+  fonts: FontId[];
+  customButtonColor: boolean;
+  /** FREE cards must show the KartuBisnisKu footer. */
+  brandFooter: boolean;
+  qr: boolean;
+  maxGalleryPhotos: number;
+  floatingWa: boolean;
+}
+
+export const TIER_RULES: Record<Tier, TierRules> = {
+  free: {
+    id: "free",
+    label: "FREE",
+    maxLinks: 3,
+    fonts: ["poppins"],
+    customButtonColor: false,
+    brandFooter: true,
+    qr: false,
+    maxGalleryPhotos: 0,
+    floatingWa: false,
+  },
+  pro: {
+    id: "pro",
+    label: "PRO",
+    maxLinks: 5,
+    fonts: ["poppins", "playfair", "montserrat"],
+    customButtonColor: true,
+    brandFooter: false,
+    qr: false,
+    maxGalleryPhotos: 0,
+    floatingWa: false,
+  },
+  superpro: {
+    id: "superpro",
+    label: "SUPER PRO",
+    maxLinks: 6,
+    fonts: ["poppins", "playfair", "montserrat", "greatvibes", "oswald"],
+    customButtonColor: true,
+    brandFooter: false,
+    qr: true,
+    maxGalleryPhotos: 4,
+    floatingWa: true,
+  },
+};
 
 export interface PlanInfo {
-  id: Exclude<Tier, "free">;
+  id: PaidTier;
   label: string;
   price: string;
   perks: string;
 }
 
-export const PLANS: Record<Exclude<Tier, "free">, PlanInfo> = {
+export const PLANS: Record<PaidTier, PlanInfo> = {
   pro: {
     id: "pro",
     label: "PRO",
     price: "Rp 10rb/bln",
-    perks: "Buka template Toko Online, Kuliner Premium, dan Jasa.",
+    perks: "6 template, 5 tombol link, 3 pilihan font, warna tombol bebas, tanpa watermark.",
   },
   superpro: {
     id: "superpro",
-    label: "SUPERPRO",
+    label: "SUPER PRO",
     price: "Rp 18rb/bln",
-    perks: "Semua template PRO + Gold Eksekutif, Islamic, Wedding, dan Luxury.",
+    perks:
+      "10 template, 6 tombol link, QR Code, galeri 4 foto, tombol WA melayang, 5 pilihan font.",
   },
 };
+
+export const FREE_PERKS = "2 template, 3 tombol link, font Poppins, ada footer KartuBisnisKu.";
 
 export interface CardTemplate {
   id: string;
   name: string;
   palette: string;
+  /** Lowest tier that may use this template. */
   tier: Tier;
-  /** CSS background (colour or gradient) of the card. */
+  /** CSS background (colour, gradient or layered gradients) of the card. */
   background: string;
   text: string;
   muted: string;
   /** Ring around the profile photo. */
   ring: string;
+  /** Colour of the business name; defaults to the ring colour. */
+  accent?: string;
   /** First, highlighted button. */
   primaryBg: string;
   primaryText: string;
+  primaryShadow?: string;
   /** Remaining buttons. */
   buttonBg: string;
   buttonText: string;
   buttonBorder: string;
-  fontFamily: string;
+  buttonShadow?: string;
+  /** Frosted-glass buttons. */
+  buttonBlur?: boolean;
   headingWeight: number;
   radius: string;
-  order: ActionKey[];
-  ornament?: boolean;
+  ornament?: "botanical";
+  largePhoto?: boolean;
+  galleryTitle?: string;
+  /** Template has a promo banner above the buttons. */
+  promoBanner?: boolean;
 }
 
-const WARUNG: CardTemplate = {
-  id: "warung",
-  name: "Warung",
-  palette: "Hijau Tua + Emas",
-  tier: "free",
-  background: "linear-gradient(170deg, #14663F 0%, #0F5132 55%, #0A3D25 100%)",
-  text: "#FFFFFF",
-  muted: "#CDE6D8",
-  ring: "#FFC107",
-  primaryBg: "#FFC107",
-  primaryText: "#0F5132",
-  buttonBg: "rgba(255,255,255,0.10)",
-  buttonText: "#FFFFFF",
-  buttonBorder: "rgba(255,193,7,0.45)",
-  fontFamily: "var(--font-jakarta)",
-  headingWeight: 800,
-  radius: "1rem",
-  order: ["wa", "maps", "shopee", "ig", "tiktok"],
-};
+const blob = (size: string, at: string, colour: string) =>
+  `radial-gradient(${size} at ${at}, ${colour} 0%, transparent 70%)`;
 
-const CREATOR: CardTemplate = {
-  id: "creator",
-  name: "Creator",
-  palette: "Hitam Putih Minimalis",
+const COKLAT_KREM: CardTemplate = {
+  id: "coklat-krem",
+  name: "Coklat Krem",
+  palette: "Coklat Pastel + Krem",
   tier: "free",
-  background: "#FFFFFF",
-  text: "#0A0A0A",
-  muted: "#6B6B6B",
-  ring: "#0A0A0A",
-  primaryBg: "#0A0A0A",
-  primaryText: "#FFFFFF",
-  buttonBg: "#FFFFFF",
-  buttonText: "#0A0A0A",
-  buttonBorder: "#0A0A0A",
-  fontFamily: "var(--font-grotesk)",
+  background: [
+    blob("70% 38%", "0% 0%", "#DDBE9F"),
+    blob("60% 34%", "100% 34%", "#EAD6BF"),
+    blob("75% 40%", "15% 100%", "#CFA985"),
+    "#F7EFE4",
+  ].join(", "),
+  text: "#4A2F1B",
+  muted: "#7E624A",
+  ring: "#8B5E3C",
+  primaryBg: "#7A4E2D",
+  primaryText: "#FFF8EF",
+  buttonBg: "rgba(255,255,255,0.68)",
+  buttonText: "#5A3A22",
+  buttonBorder: "rgba(122,78,45,0.3)",
   headingWeight: 700,
-  radius: "9999px",
-  order: ["ig", "tiktok", "wa", "shopee", "maps"],
+  radius: "1rem",
 };
 
 export const TEMPLATES: CardTemplate[] = [
-  WARUNG,
-  CREATOR,
+  COKLAT_KREM,
   {
-    id: "toko-online",
-    name: "Toko Online",
-    palette: "Pink Ungu Muda",
-    tier: "pro",
-    background: "linear-gradient(165deg, #FFE1EF 0%, #EADFFF 100%)",
-    text: "#4A1D5E",
-    muted: "#80608F",
-    ring: "#E978B4",
-    primaryBg: "linear-gradient(135deg, #EC6FAE, #A66BE0)",
+    id: "putih-grey",
+    name: "Putih Grey",
+    palette: "Putih + Marmer Abu Lembut",
+    tier: "free",
+    background: [
+      "linear-gradient(115deg, transparent 38%, rgba(150,156,168,0.20) 45%, transparent 53%)",
+      "linear-gradient(68deg, transparent 56%, rgba(150,156,168,0.15) 63%, transparent 71%)",
+      "linear-gradient(140deg, transparent 12%, rgba(170,175,185,0.14) 18%, transparent 25%)",
+      blob("60% 40%", "92% 0%", "#E3E5EA"),
+      blob("65% 45%", "0% 100%", "#DADDE3"),
+      "#FAFAFA",
+    ].join(", "),
+    text: "#1F2328",
+    muted: "#646B76",
+    ring: "#9CA3AF",
+    accent: "#4B5563",
+    primaryBg: "#2B2F36",
     primaryText: "#FFFFFF",
-    buttonBg: "rgba(255,255,255,0.75)",
-    buttonText: "#5B2A73",
-    buttonBorder: "rgba(166,107,224,0.35)",
-    fontFamily: "var(--font-jakarta)",
-    headingWeight: 800,
-    radius: "9999px",
-    order: ["shopee", "wa", "ig", "tiktok", "maps"],
-  },
-  {
-    id: "kuliner-premium",
-    name: "Kuliner Premium",
-    palette: "Coklat + Krem",
-    tier: "pro",
-    background: "linear-gradient(175deg, #FAF1E4 0%, #EFDFC8 100%)",
-    text: "#44260F",
-    muted: "#8A6A52",
-    ring: "#6B3F1F",
-    primaryBg: "#5A3419",
-    primaryText: "#FAF1E4",
-    buttonBg: "rgba(255,255,255,0.6)",
-    buttonText: "#5A3419",
-    buttonBorder: "rgba(90,52,25,0.3)",
-    fontFamily: "var(--font-playfair)",
+    buttonBg: "rgba(255,255,255,0.85)",
+    buttonText: "#2B2F36",
+    buttonBorder: "#D1D5DB",
     headingWeight: 700,
-    radius: "0.75rem",
-    order: ["wa", "maps", "ig", "shopee", "tiktok"],
-  },
-  {
-    id: "jasa",
-    name: "Jasa",
-    palette: "Biru + Orange",
-    tier: "pro",
-    background: "linear-gradient(170deg, #1763D6 0%, #0C449E 100%)",
-    text: "#FFFFFF",
-    muted: "#CFE0FA",
-    ring: "#FF8A1F",
-    primaryBg: "#FF8A1F",
-    primaryText: "#FFFFFF",
-    buttonBg: "rgba(255,255,255,0.12)",
-    buttonText: "#FFFFFF",
-    buttonBorder: "rgba(255,255,255,0.35)",
-    fontFamily: "var(--font-inter)",
-    headingWeight: 800,
     radius: "0.875rem",
-    order: ["wa", "maps", "ig", "tiktok", "shopee"],
   },
   {
-    id: "gold-eksekutif",
-    name: "Gold Eksekutif",
-    palette: "Hitam + Gold Kilau",
+    id: "soft-pink-beige",
+    name: "Soft Pink + Beige",
+    palette: "Pink Lembut + Beige",
+    tier: "pro",
+    background: [
+      blob("70% 40%", "100% 0%", "#F6CDD6"),
+      blob("65% 36%", "0% 45%", "#F1E0CE"),
+      blob("70% 38%", "90% 100%", "#F9DCE2"),
+      "#FCF4EE",
+    ].join(", "),
+    text: "#6B3A45",
+    muted: "#93686F",
+    ring: "#E3A1AE",
+    accent: "#B8606F",
+    primaryBg: "#D98A9A",
+    primaryText: "#FFFFFF",
+    buttonBg: "rgba(255,255,255,0.72)",
+    buttonText: "#6B3A45",
+    buttonBorder: "rgba(217,138,154,0.45)",
+    headingWeight: 700,
+    radius: "9999px",
+  },
+  {
+    id: "sage-beige",
+    name: "Sage + Beige",
+    palette: "Hijau Sage + Beige",
+    tier: "pro",
+    background: [
+      blob("70% 38%", "0% 0%", "#C6D1B8"),
+      blob("60% 36%", "100% 50%", "#DDE3D0"),
+      blob("70% 36%", "10% 100%", "#E9DFC9"),
+      "#F5F0E5",
+    ].join(", "),
+    text: "#3C4A33",
+    muted: "#6C785F",
+    ring: "#8A9A78",
+    accent: "#5F7150",
+    primaryBg: "#7D8F6B",
+    primaryText: "#FFFFFF",
+    buttonBg: "rgba(255,255,255,0.7)",
+    buttonText: "#3C4A33",
+    buttonBorder: "rgba(125,143,107,0.45)",
+    headingWeight: 700,
+    radius: "1.25rem",
+  },
+  {
+    id: "lavender-peach",
+    name: "Lavender + Peach",
+    palette: "Lavender + Peach",
+    tier: "pro",
+    background: [
+      blob("70% 40%", "0% 0%", "#DCCDF8"),
+      blob("70% 40%", "100% 100%", "#FBD3C0"),
+      "linear-gradient(165deg, #EFE8FC 0%, #FDEDE4 100%)",
+    ].join(", "),
+    text: "#4B3A6B",
+    muted: "#7F6E98",
+    ring: "#B79BE8",
+    accent: "#8A68CC",
+    primaryBg: "linear-gradient(135deg, #A98BE0, #F3A98C)",
+    primaryText: "#FFFFFF",
+    buttonBg: "rgba(255,255,255,0.72)",
+    buttonText: "#4B3A6B",
+    buttonBorder: "rgba(169,139,224,0.45)",
+    headingWeight: 700,
+    radius: "9999px",
+  },
+  {
+    id: "burgundy-gold",
+    name: "Burgundy Gold",
+    palette: "Maroon Tua + Gold Metalik",
+    tier: "pro",
+    background: "radial-gradient(120% 70% at 50% 0%, #8A1A3A 0%, #5A0C22 55%, #3D0817 100%)",
+    text: "#F8E9C6",
+    muted: "#D9BFA0",
+    ring: "#D4AF37",
+    primaryBg: "linear-gradient(120deg, #B8892B 0%, #F4DC8A 45%, #C99A2E 100%)",
+    primaryText: "#3D0817",
+    buttonBg: "rgba(212,175,55,0.08)",
+    buttonText: "#F8E9C6",
+    buttonBorder: "rgba(212,175,55,0.5)",
+    headingWeight: 700,
+    radius: "0.5rem",
+  },
+  {
+    id: "dark-neon-glass",
+    name: "Dark Neon Glass",
+    palette: "Hitam + Kaca + Neon Teal",
     tier: "superpro",
-    background: "radial-gradient(120% 80% at 50% 0%, #2A2210 0%, #0B0B0B 60%)",
+    background: [
+      blob("55% 32%", "12% 8%", "rgba(20,220,200,0.38)"),
+      blob("50% 30%", "95% 55%", "rgba(0,160,255,0.24)"),
+      blob("60% 30%", "20% 100%", "rgba(20,220,200,0.2)"),
+      "#05080A",
+    ].join(", "),
+    text: "#E8FFFB",
+    muted: "#93BDB7",
+    ring: "#2FE6D0",
+    primaryBg: "#2FE6D0",
+    primaryText: "#03110F",
+    primaryShadow: "0 0 22px rgba(47,230,208,0.55)",
+    buttonBg: "rgba(255,255,255,0.07)",
+    buttonText: "#E8FFFB",
+    buttonBorder: "rgba(47,230,208,0.42)",
+    buttonShadow: "0 0 14px rgba(47,230,208,0.16)",
+    buttonBlur: true,
+    headingWeight: 700,
+    radius: "1rem",
+  },
+  {
+    id: "black-gold-vip",
+    name: "Black Gold VIP",
+    palette: "Hitam + Gold",
+    tier: "superpro",
+    background: "radial-gradient(120% 60% at 50% 0%, #2E2510 0%, #0B0B0B 62%)",
     text: "#F7E7B4",
     muted: "#B9A774",
     ring: "#E6C463",
@@ -165,78 +338,63 @@ export const TEMPLATES: CardTemplate[] = [
     buttonBg: "rgba(230,196,99,0.06)",
     buttonText: "#F7E7B4",
     buttonBorder: "rgba(230,196,99,0.5)",
-    fontFamily: "var(--font-playfair)",
     headingWeight: 700,
     radius: "0.5rem",
-    order: ["wa", "ig", "maps", "tiktok", "shopee"],
+    largePhoto: true,
+    galleryTitle: "Galeri",
   },
   {
-    id: "islamic",
-    name: "Islamic",
-    palette: "Hijau Sage + Krem",
+    id: "emerald-luxury",
+    name: "Emerald Luxury",
+    palette: "Hijau Emerald + Krem + Gold",
     tier: "superpro",
-    background: "#F3F0E3",
-    text: "#3C4A33",
-    muted: "#77836A",
-    ring: "#8A9A78",
-    primaryBg: "#7D8F6B",
-    primaryText: "#FFFFFF",
-    buttonBg: "rgba(255,255,255,0.7)",
-    buttonText: "#3C4A33",
-    buttonBorder: "rgba(125,143,107,0.45)",
-    fontFamily: "var(--font-playfair)",
+    background: "linear-gradient(175deg, #0F5440 0%, #0A3A2C 100%)",
+    text: "#F5EEDC",
+    muted: "#BFD2C4",
+    ring: "#D4AF37",
+    primaryBg: "#F5EEDC",
+    primaryText: "#0E4D3A",
+    buttonBg: "rgba(245,238,220,0.08)",
+    buttonText: "#F5EEDC",
+    buttonBorder: "rgba(212,175,55,0.5)",
     headingWeight: 600,
-    radius: "1.25rem",
-    order: ["wa", "maps", "ig", "tiktok", "shopee"],
-    ornament: true,
+    radius: "0.75rem",
+    ornament: "botanical",
   },
   {
-    id: "wedding",
-    name: "Wedding",
-    palette: "Putih + Gold",
+    id: "kuliner-bold-orange",
+    name: "Kuliner Bold Orange",
+    palette: "Orange + Krem",
     tier: "superpro",
-    background: "linear-gradient(180deg, #FFFFFF 0%, #FBF6EA 100%)",
-    text: "#5A4718",
-    muted: "#A08C56",
-    ring: "#CBA654",
-    primaryBg: "linear-gradient(120deg, #C39A3F, #E7CF8C)",
+    background:
+      "radial-gradient(150% 120px at 50% 0%, #F2640C 0%, #F2640C 99%, transparent 100%), #FFF3E0",
+    text: "#4A2100",
+    muted: "#85562F",
+    ring: "#FFFFFF",
+    accent: "#D9520A",
+    primaryBg: "#F2640C",
     primaryText: "#FFFFFF",
     buttonBg: "#FFFFFF",
-    buttonText: "#7A6124",
-    buttonBorder: "rgba(203,166,84,0.6)",
-    fontFamily: "var(--font-playfair)",
-    headingWeight: 500,
-    radius: "9999px",
-    order: ["wa", "ig", "maps", "tiktok", "shopee"],
-  },
-  {
-    id: "luxury",
-    name: "Luxury",
-    palette: "Navy + Silver",
-    tier: "superpro",
-    background: "linear-gradient(170deg, #16264D 0%, #0B1630 100%)",
-    text: "#EEF1F6",
-    muted: "#A7B1C2",
-    ring: "#C9D0DA",
-    primaryBg: "linear-gradient(120deg, #9CA6B4 0%, #F1F4F8 50%, #A9B2BF 100%)",
-    primaryText: "#0B1630",
-    buttonBg: "rgba(201,208,218,0.07)",
-    buttonText: "#EEF1F6",
-    buttonBorder: "rgba(201,208,218,0.45)",
-    fontFamily: "var(--font-grotesk)",
-    headingWeight: 600,
-    radius: "0.375rem",
-    order: ["wa", "ig", "maps", "shopee", "tiktok"],
+    buttonText: "#4A2100",
+    buttonBorder: "rgba(242,100,12,0.35)",
+    headingWeight: 800,
+    radius: "1rem",
+    galleryTitle: "Katalog Produk",
+    promoBanner: true,
   },
 ];
 
-export const DEFAULT_TEMPLATE = WARUNG;
+export const DEFAULT_TEMPLATE = COKLAT_KREM;
 
 export function getTemplate(id: string): CardTemplate {
   return TEMPLATES.find((t) => t.id === id) ?? DEFAULT_TEMPLATE;
 }
 
-/** Only FREE templates can be picked without upgrading. */
-export function isLocked(template: CardTemplate): boolean {
-  return template.tier !== "free";
+/** A tier includes everything of the tiers below it. */
+export function tierAllows(tier: Tier, required: Tier): boolean {
+  return TIER_ORDER.indexOf(tier) >= TIER_ORDER.indexOf(required);
+}
+
+export function templatesFor(tier: Tier): CardTemplate[] {
+  return TEMPLATES.filter((t) => tierAllows(tier, t.tier));
 }

@@ -1,86 +1,142 @@
 import sotoPhoto from "@/assets/demo-soto.jpg.asset.json";
 import barberPhoto from "@/assets/demo-barber.jpg.asset.json";
 import laundryPhoto from "@/assets/demo-laundry.jpg.asset.json";
-import { getTemplate, type ActionKey } from "./templates";
+import {
+  DEFAULT_FONT,
+  DEFAULT_TEMPLATE,
+  getTemplate,
+  TIER_RULES,
+  tierAllows,
+  type FontId,
+  type Tier,
+} from "./templates";
+
+export type LinkType =
+  | "wa"
+  | "maps"
+  | "contact"
+  | "ig"
+  | "tiktok"
+  | "shopee"
+  | "website"
+  | "portfolio"
+  | "linkedin"
+  | "email";
+
+export interface CardLink {
+  type: LinkType;
+  /** Number, username, address or URL; unused for "contact". */
+  value: string;
+}
+
+export type QrTarget = "wa" | "ig" | "page";
+
+export const DESCRIPTION_MAX = 150;
 
 export interface CardData {
   slug: string;
+  tier: Tier;
   templateId: string;
+  font: FontId;
+  /** Hex colour chosen by the user, or empty to follow the template. */
+  buttonColor: string;
   fullName: string;
   businessName: string;
   role: string;
-  whatsapp: string;
-  instagram: string;
-  tiktok: string;
-  shopee: string;
-  maps: string;
   hours: string;
   description: string;
   /** Image URL or data URL; empty when no photo was uploaded. */
   photo: string;
+  /** Link buttons in the order the user arranged them. */
+  links: CardLink[];
+  gallery: string[];
+  qrTarget: QrTarget;
+  floatingWa: boolean;
+  promo: string;
 }
 
 export const EMPTY_CARD: CardData = {
   slug: "",
-  templateId: "warung",
+  tier: "free",
+  templateId: DEFAULT_TEMPLATE.id,
+  font: DEFAULT_FONT,
+  buttonColor: "",
   fullName: "",
   businessName: "",
   role: "",
-  whatsapp: "",
-  instagram: "",
-  tiktok: "",
-  shopee: "",
-  maps: "",
   hours: "",
   description: "",
   photo: "",
+  links: [
+    { type: "wa", value: "" },
+    { type: "maps", value: "" },
+    { type: "contact", value: "" },
+  ],
+  gallery: [],
+  qrTarget: "page",
+  floatingWa: true,
+  promo: "",
 };
 
 export const DEMO_CARDS: CardData[] = [
   {
+    ...EMPTY_CARD,
     slug: "warung-soto",
-    templateId: "warung",
+    tier: "free",
+    templateId: "coklat-krem",
     fullName: "Pak Slamet Riyadi",
     businessName: "Warung Soto Pak Slamet",
     role: "Pemilik",
-    whatsapp: "081234567890",
-    instagram: "sotopakslamet",
-    tiktok: "",
-    shopee: "",
-    maps: "https://maps.google.com/?q=Warung+Soto+Semarang",
     hours: "Setiap hari 06.00 - 14.00",
     description: "Soto ayam kampung kuah bening, resep keluarga sejak 1998.",
     photo: sotoPhoto.url,
+    links: [
+      { type: "wa", value: "081234567890" },
+      { type: "maps", value: "https://maps.google.com/?q=Warung+Soto+Semarang" },
+      { type: "contact", value: "" },
+    ],
   },
   {
+    ...EMPTY_CARD,
     slug: "barbershop",
-    templateId: "creator",
+    tier: "superpro",
+    templateId: "dark-neon-glass",
+    font: "oswald",
     fullName: "Rizky Pratama",
     businessName: "Gentle Cut Barbershop",
     role: "Head Barber",
-    whatsapp: "085712345678",
-    instagram: "gentlecut.id",
-    tiktok: "gentlecut.id",
-    shopee: "",
-    maps: "https://maps.google.com/?q=Barbershop+Bandung",
     hours: "Senin - Minggu 10.00 - 21.00",
     description: "Potong rapi, fade presisi, booking tanpa antre.",
     photo: barberPhoto.url,
+    links: [
+      { type: "wa", value: "085712345678" },
+      { type: "ig", value: "gentlecut.id" },
+      { type: "tiktok", value: "gentlecut.id" },
+      { type: "maps", value: "https://maps.google.com/?q=Barbershop+Bandung" },
+      { type: "website", value: "gentlecut.id" },
+      { type: "contact", value: "" },
+    ],
+    qrTarget: "page",
   },
   {
+    ...EMPTY_CARD,
     slug: "laundry",
-    templateId: "jasa",
+    tier: "pro",
+    templateId: "sage-beige",
+    font: "montserrat",
     fullName: "Ibu Dewi Lestari",
     businessName: "Bersih Kilat Laundry",
     role: "Owner",
-    whatsapp: "081398765432",
-    instagram: "bersihkilat.laundry",
-    tiktok: "",
-    shopee: "",
-    maps: "https://maps.google.com/?q=Laundry+Surabaya",
     hours: "Senin - Sabtu 07.00 - 20.00",
     description: "Cuci kering setrika 1 hari jadi, gratis antar jemput.",
     photo: laundryPhoto.url,
+    links: [
+      { type: "wa", value: "081398765432" },
+      { type: "maps", value: "https://maps.google.com/?q=Laundry+Surabaya" },
+      { type: "ig", value: "bersihkilat.laundry" },
+      { type: "email", value: "halo@bersihkilat.id" },
+      { type: "contact", value: "" },
+    ],
   },
 ];
 
@@ -112,52 +168,158 @@ function ensureUrl(input: string): string {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
-export function actionHref(key: ActionKey, card: CardData): string | null {
-  switch (key) {
+export interface LinkTypeInfo {
+  /** Text on the card button. */
+  label: string;
+  /** Label of the input in the editor; absent when the button needs no value. */
+  field?: string;
+  placeholder?: string;
+  inputMode?: "tel" | "url" | "email";
+}
+
+export const LINK_TYPES: Record<LinkType, LinkTypeInfo> = {
+  wa: {
+    label: "Chat WhatsApp",
+    field: "Nomor WA",
+    placeholder: "0812 3456 7890",
+    inputMode: "tel",
+  },
+  maps: {
+    label: "Lihat Lokasi di Maps",
+    field: "Link Google Maps",
+    placeholder: "maps.app.goo.gl/...",
+    inputMode: "url",
+  },
+  contact: { label: "Simpan Kontak" },
+  ig: { label: "Instagram", field: "Username IG", placeholder: "@usahakamu" },
+  tiktok: { label: "TikTok", field: "Username TikTok", placeholder: "@usahakamu" },
+  shopee: {
+    label: "Shopee",
+    field: "Link Shopee",
+    placeholder: "shopee.co.id/tokokamu",
+    inputMode: "url",
+  },
+  website: {
+    label: "Website",
+    field: "Link Website",
+    placeholder: "usahakamu.com",
+    inputMode: "url",
+  },
+  portfolio: {
+    label: "Portfolio",
+    field: "Link Portfolio",
+    placeholder: "behance.net/kamu",
+    inputMode: "url",
+  },
+  linkedin: {
+    label: "LinkedIn",
+    field: "Link LinkedIn",
+    placeholder: "linkedin.com/in/kamu",
+    inputMode: "url",
+  },
+  email: {
+    label: "Email",
+    field: "Alamat Email",
+    placeholder: "halo@usahakamu.com",
+    inputMode: "email",
+  },
+};
+
+export const LINK_TYPE_ORDER = Object.keys(LINK_TYPES) as LinkType[];
+
+/** Where a link button goes; null when empty or for "contact", which downloads a contact file instead. */
+export function linkHref(link: CardLink): string | null {
+  const value = link.value.trim();
+  switch (link.type) {
+    case "contact":
+      return null;
     case "wa": {
-      const n = normalizeWhatsApp(card.whatsapp);
+      const n = normalizeWhatsApp(value);
       return n ? `https://wa.me/${n}` : null;
     }
     case "ig": {
-      const h = cleanHandle(card.instagram);
+      const h = cleanHandle(value);
       return h ? `https://instagram.com/${h}` : null;
     }
     case "tiktok": {
-      const h = cleanHandle(card.tiktok);
+      const h = cleanHandle(value);
       return h ? `https://www.tiktok.com/@${h}` : null;
     }
-    case "shopee":
-      return card.shopee.trim() ? ensureUrl(card.shopee) : null;
-    case "maps":
-      return card.maps.trim() ? ensureUrl(card.maps) : null;
+    case "email":
+      return value ? `mailto:${value}` : null;
+    default:
+      return value ? ensureUrl(value) : null;
   }
 }
 
-export const ACTION_LABELS: Record<ActionKey, string> = {
-  wa: "Chat WhatsApp",
-  ig: "Instagram",
-  tiktok: "TikTok",
-  shopee: "Shopee",
-  maps: "Lihat Lokasi di Maps",
-};
+/**
+ * Makes a card obey its tier: allowed template, no duplicate buttons, button limit,
+ * allowed font, and paid-only extras removed.
+ */
+export function applyTierRules(card: CardData): CardData {
+  const rules = TIER_RULES[card.tier];
+  const template = getTemplate(card.templateId);
+  const seen = new Set<LinkType>();
+  const links = card.links
+    .filter((l) => (seen.has(l.type) ? false : (seen.add(l.type), true)))
+    .slice(0, rules.maxLinks);
+  return {
+    ...card,
+    templateId: tierAllows(card.tier, template.tier) ? template.id : DEFAULT_TEMPLATE.id,
+    links,
+    font: rules.fonts.includes(card.font) ? card.font : DEFAULT_FONT,
+    buttonColor: rules.customButtonColor ? card.buttonColor : "",
+    gallery: card.gallery.slice(0, rules.maxGalleryPhotos),
+    floatingWa: rules.floatingWa && card.floatingWa,
+    description: card.description.slice(0, DESCRIPTION_MAX),
+  };
+}
 
 export interface CardAction {
-  key: ActionKey;
+  type: LinkType;
   label: string;
   href: string | null;
 }
 
-/** Buttons in the order the card's template defines. */
+/** Buttons the card shows, in the user's order and within the tier limit. */
 export function cardActions(card: CardData): CardAction[] {
-  return getTemplate(card.templateId).order.map((key) => ({
-    key,
-    label: ACTION_LABELS[key],
-    href: actionHref(key, card),
+  return applyTierRules(card).links.map((link) => ({
+    type: link.type,
+    label: LINK_TYPES[link.type].label,
+    href: linkHref(link),
   }));
 }
 
+function hrefOf(card: CardData, type: LinkType): string | null {
+  const link = card.links.find((l) => l.type === type);
+  return link ? linkHref(link) : null;
+}
+
+export function whatsappHref(card: CardData): string | null {
+  return hrefOf(card, "wa");
+}
+
+/** What the card's QR code opens; falls back to the card's own page when the chosen link is empty. */
+export function qrValue(card: CardData, pageUrl: string): string {
+  if (card.qrTarget === "wa") return hrefOf(card, "wa") ?? pageUrl;
+  if (card.qrTarget === "ig") return hrefOf(card, "ig") ?? pageUrl;
+  return pageUrl;
+}
+
+/** Black or white text, whichever reads better on the given hex colour. */
+export function readableOn(hex: string): string {
+  const m = hex.replace("#", "").match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  if (!m) return "#FFFFFF";
+  const [r, g, b] = [m[1], m[2], m[3]].map((h) => parseInt(h ?? "0", 16));
+  const luminance = (0.299 * (r ?? 0) + 0.587 * (g ?? 0) + 0.114 * (b ?? 0)) / 255;
+  return luminance > 0.6 ? "#1A1A1A" : "#FFFFFF";
+}
+
 function vEscape(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1");
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/\n/g, "\\n")
+    .replace(/([,;])/g, "\\$1");
 }
 
 export function buildVCard(card: CardData): string {
@@ -166,11 +328,12 @@ export function buildVCard(card: CardData): string {
   lines.push(`FN:${vEscape(name)}`, `N:${vEscape(name)};;;;`);
   if (card.businessName.trim()) lines.push(`ORG:${vEscape(card.businessName.trim())}`);
   if (card.role.trim()) lines.push(`TITLE:${vEscape(card.role.trim())}`);
-  const wa = normalizeWhatsApp(card.whatsapp);
-  if (wa) lines.push(`TEL;TYPE=CELL:+${wa}`);
-  for (const key of ["ig", "tiktok", "shopee", "maps"] as const) {
-    const href = actionHref(key, card);
-    if (href) lines.push(`URL:${href}`);
+  for (const link of card.links) {
+    const href = linkHref(link);
+    if (!href) continue;
+    if (link.type === "wa") lines.push(`TEL;TYPE=CELL:+${normalizeWhatsApp(link.value)}`);
+    else if (link.type === "email") lines.push(`EMAIL:${link.value.trim()}`);
+    else lines.push(`URL:${href}`);
   }
   const note = [card.description.trim(), card.hours.trim() ? `Jam buka: ${card.hours.trim()}` : ""]
     .filter(Boolean)
@@ -186,10 +349,37 @@ export function buildVCard(card: CardData): string {
 
 const STORAGE_KEY = "kartubisnisku.cards.v1";
 
-function readAll(): Record<string, CardData> {
+type StoredCard = Record<string, unknown>;
+
+/** Cards saved before link buttons were customisable kept each link in its own field. */
+function upgradeStored(raw: StoredCard): CardData {
+  const stored = raw["links"];
+  let links: CardLink[];
+  if (Array.isArray(stored)) {
+    links = stored as CardLink[];
+  } else {
+    const legacy: [LinkType, string][] = [
+      ["wa", "whatsapp"],
+      ["maps", "maps"],
+      ["shopee", "shopee"],
+      ["ig", "instagram"],
+      ["tiktok", "tiktok"],
+    ];
+    links = legacy
+      .map(([type, key]) => ({
+        type,
+        value: typeof raw[key] === "string" ? (raw[key] as string) : "",
+      }))
+      .filter((l) => l.value.trim());
+    links.push({ type: "contact", value: "" });
+  }
+  return applyTierRules({ ...EMPTY_CARD, ...(raw as Partial<CardData>), links });
+}
+
+function readAll(): Record<string, StoredCard> {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, CardData>) : {};
+    return raw ? (JSON.parse(raw) as Record<string, StoredCard>) : {};
   } catch {
     return {};
   }
@@ -198,7 +388,8 @@ function readAll(): Record<string, CardData> {
 export function loadCard(slug: string): CardData | null {
   const demo = DEMO_CARDS.find((c) => c.slug === slug);
   if (demo) return demo;
-  return readAll()[slug] ?? null;
+  const stored = readAll()[slug];
+  return stored ? upgradeStored(stored) : null;
 }
 
 /** Saves the card under a free slug and returns the stored card. */
@@ -208,8 +399,8 @@ export function publishCard(draft: CardData): CardData {
   const taken = (s: string) => DEMO_CARDS.some((c) => c.slug === s) || s in all;
   let slug = base;
   for (let i = 2; taken(slug); i++) slug = `${base}-${i}`;
-  const card: CardData = { ...draft, slug };
-  all[slug] = card;
+  const card: CardData = { ...applyTierRules(draft), slug };
+  all[slug] = { ...card };
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
   return card;
 }
