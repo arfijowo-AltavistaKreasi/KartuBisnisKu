@@ -1,0 +1,1 @@
+insert into public.admin_invitations (email, role) values ('altavista.kreasi@gmail.com', 'admin') on conflict (email) do nothing;

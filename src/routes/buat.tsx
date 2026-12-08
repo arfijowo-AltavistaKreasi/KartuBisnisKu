@@ -1,10 +1,11 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Camera, Check, ImagePlus, Lock, Plus, Rocket, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { BusinessCard } from "@/components/BusinessCard";
 import { SiteHeader } from "@/components/SiteHeader";
-import { UpgradeDialog } from "@/components/UpgradeDialog";
+import { FounderCounter } from "@/components/FounderCounter";
+import { PaymentDialog } from "@/components/PaymentDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,14 +24,18 @@ import {
   FONTS,
   FREE_PERKS,
   getTemplate,
+  PLAN_DURATION,
   PLANS,
   templatesFor,
+  tierAllows,
   TIER_ORDER,
   TIER_RULES,
   type CardTemplate,
   type PaidTier,
   type Tier,
 } from "@/lib/templates";
+import { useFounderSlotsUsed, useMembership, useSessionUser } from "@/lib/membership";
+import { activeTier, planOffer } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
 const TITLE = "Buat Kartu Gratis - KartuBisnisKu";
@@ -66,11 +71,8 @@ const QR_TARGETS: { id: QrTarget; label: string }[] = [
   { id: "ig", label: "Instagram" },
 ];
 
-const TIER_PRICE: Record<Tier, string> = {
-  free: "Gratis",
-  pro: PLANS.pro.price,
-  superpro: PLANS.superpro.price,
-};
+/** The card being designed survives the trip to the sign-in page. */
+const DRAFT_KEY = "kartubisnisku.draft.v1";
 const TIER_PERKS: Record<Tier, string> = {
   free: FREE_PERKS,
   pro: PLANS.pro.perks,
@@ -184,6 +186,28 @@ function BuatPage() {
   const navigate = useNavigate();
   const [card, setCard] = useState<CardData>(EMPTY_CARD);
   const [upgradeTier, setUpgradeTier] = useState<PaidTier | null>(null);
+  const user = useSessionUser();
+  const slots = useFounderSlotsUsed();
+  const membership = useMembership(user?.id);
+  const myTier = activeTier(membership.data);
+
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      window.sessionStorage.removeItem(DRAFT_KEY);
+      setCard(applyTierRules({ ...EMPTY_CARD, ...(JSON.parse(raw) as Partial<CardData>) }));
+    } catch {
+      // No usable draft: start from an empty card.
+    }
+  }, []);
+  const saveDraft = () => {
+    try {
+      window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(card));
+    } catch {
+      // Too large to keep (many photos): the user re-enters the card after signing in.
+    }
+  };
 
   const rules = TIER_RULES[card.tier];
   const template = getTemplate(card.templateId);
@@ -246,8 +270,8 @@ function BuatPage() {
       toast.error("Isi Nama Profil dulu ya.");
       return;
     }
-    // Paid tiers can be designed and previewed, but publishing needs an upgrade.
-    if (card.tier !== "free") {
+    // Paid tiers can be designed and previewed; publishing needs that plan to be active.
+    if (card.tier !== "free" && !tierAllows(myTier, card.tier)) {
       setUpgradeTier(card.tier);
       return;
     }
@@ -280,13 +304,18 @@ function BuatPage() {
             <h2 id="pilih-paket" className={HEADING}>
               Pilih Paket
             </h2>
+            <div className="mt-4">
+              <FounderCounter />
+            </div>
             <div
               role="radiogroup"
               aria-labelledby="pilih-paket"
-              className="mt-4 grid gap-2.5 sm:grid-cols-3"
+              className="mt-3 grid gap-2.5 sm:grid-cols-3"
             >
               {TIER_ORDER.map((tier) => {
                 const active = card.tier === tier;
+                const offer =
+                  tier !== "free" && slots.data !== undefined ? planOffer(tier, slots.data) : null;
                 return (
                   <button
                     key={tier}
@@ -305,8 +334,19 @@ function BuatPage() {
                       <span className="text-base font-bold tracking-wide text-foreground">
                         {TIER_RULES[tier].label}
                       </span>
-                      <span className="text-sm font-semibold text-primary">{TIER_PRICE[tier]}</span>
+                      <span className="text-sm font-semibold tabular-nums text-primary">
+                        {tier === "free"
+                          ? "Gratis"
+                          : offer
+                            ? `${offer.price} / ${PLAN_DURATION}`
+                            : "..."}
+                      </span>
                     </span>
+                    {offer && (
+                      <span className="mt-0.5 text-[11px] font-bold uppercase leading-tight tracking-wide text-gold-foreground">
+                        {offer.note}
+                      </span>
+                    )}
                     <span className="mt-1 text-xs text-muted-foreground">{TIER_PERKS[tier]}</span>
                   </button>
                 );
@@ -314,7 +354,11 @@ function BuatPage() {
             </div>
             {card.tier !== "free" && (
               <p className="mt-3 text-sm text-muted-foreground">
-                Kamu bisa mencoba paket {rules.label} di sini. Untuk menerbitkannya perlu upgrade.
+                {tierAllows(myTier, card.tier)
+                  ? `Paket ${rules.label} kamu aktif. Kartu ini bisa langsung diterbitkan.`
+                  : membership.data?.status === "pending"
+                    ? "Pembayaranmu sedang Menunggu Verifikasi admin (max 1x24 jam)."
+                    : `Kamu bisa mencoba paket ${rules.label} di sini. Bayar 1x untuk 1 tahun saat menerbitkan.`}
               </p>
             )}
           </section>
@@ -708,7 +752,12 @@ function BuatPage() {
         </form>
       </main>
 
-      <UpgradeDialog tier={upgradeTier} onClose={() => setUpgradeTier(null)} />
+      <PaymentDialog
+        tier={upgradeTier}
+        onClose={() => setUpgradeTier(null)}
+        returnTo="/buat"
+        onBeforeSignIn={saveDraft}
+      />
     </div>
   );
 }

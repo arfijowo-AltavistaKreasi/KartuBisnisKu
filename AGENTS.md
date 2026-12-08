@@ -33,6 +33,9 @@ use the editor.
 - Card templates are data in `src/lib/templates.ts` (colours, effects, lowest tier); `BusinessCard` is the single renderer for preview, demo and public card. Why: a new template must not need a new component.
 - Template colours are applied as inline styles from that data; app chrome uses the semantic tokens in `src/styles.css`. Why: per-card palettes are user content, not theme.
 - Card data access goes through `src/lib/cards.ts` (`loadCard`, `publishCard`), currently browser storage. Why: one place to swap when cards move to online storage.
-- Plan names and prices live only in `PLANS` in `src/lib/templates.ts`. Why: prices must not drift between screens.
+- Plan names and prices (Founder and normal, in rupiah) and `FOUNDER_SLOTS` live only in `src/lib/templates.ts`; `src/lib/pricing.ts` derives the current offer, formatted price and WhatsApp confirmation text from them. Why: prices must not drift between screens.
+- QRIS images are the owner's uploaded files mapped per plan and price in `src/lib/qris.ts`; never generate a QR for payment. Why: each image carries a locked amount for the owner's merchant account.
+- Sign-in is Lovable Auth (`lovable.auth`); never call `supabase.auth`. Plans live in `public.memberships`, which users can only read: changes go through the `request_upgrade` (user, marks pending) and `admin_set_membership` (admin, activates for one year and assigns a Founder slot) database functions. Why: a user must not be able to give themselves a paid plan.
+- Membership reads and writes from the browser go through `src/lib/membership.ts`. Why: one place for query keys and row mapping.
 - What each tier allows (link limit, fonts, button colour, footer, QR, gallery, floating WA) lives only in `TIER_RULES` in `src/lib/templates.ts`, and `applyTierRules` in `src/lib/cards.ts` enforces it for the editor, the renderer and publishing. Why: a tier limit must not be re-implemented per screen.
 - Link buttons are an ordered `links` list on the card (one per type, types in `LINK_TYPES`); "Simpan Kontak" is a link type and counts toward the limit. Why: users choose and order their own buttons.

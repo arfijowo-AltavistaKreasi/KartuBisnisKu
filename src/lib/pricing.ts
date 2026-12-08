@@ -1,0 +1,88 @@
+import { FOUNDER_SLOTS, PLANS, type PaidTier, type Tier } from "./templates";
+
+/** WhatsApp number that receives payment confirmations. */
+export const PAYMENT_WA_NUMBER = "6283178978953";
+
+export const FOUNDER_NOTE = "HARGA FOUNDER - Spesial 58 Orang Pertama";
+export const NORMAL_NOTE = "HARGA NORMAL";
+
+/** 14900 -> "Rp 14.900" */
+export function formatRupiah(amount: number): string {
+  return `Rp ${String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
+}
+
+/** Founder slots still open, given how many accounts the admin has activated at the Founder price. */
+export function founderSlotsLeft(used: number): number {
+  return Math.min(FOUNDER_SLOTS, Math.max(0, FOUNDER_SLOTS - used));
+}
+
+export interface PlanOffer {
+  tier: PaidTier;
+  founder: boolean;
+  amount: number;
+  /** "Rp 14.900" */
+  price: string;
+  /** "PRO Founder" or "PRO" */
+  name: string;
+  note: string;
+}
+
+/** Price of a plan right now: Founder price while slots remain, normal price after. */
+export function planOffer(tier: PaidTier, founderUsed: number): PlanOffer {
+  return offerFor(tier, founderSlotsLeft(founderUsed) > 0);
+}
+
+export function offerFor(tier: PaidTier, founder: boolean): PlanOffer {
+  const plan = PLANS[tier];
+  const amount = founder ? plan.founderPrice : plan.normalPrice;
+  return {
+    tier,
+    founder,
+    amount,
+    price: formatRupiah(amount),
+    name: founder ? `${plan.label} Founder` : plan.label,
+    note: founder ? FOUNDER_NOTE : NORMAL_NOTE,
+  };
+}
+
+export function confirmMessage(offer: PlanOffer, userName: string, userEmail: string): string {
+  return `Halo, saya sudah transfer untuk ${offer.name} sebesar ${offer.price}. Nama saya ${userName}, Email ${userEmail}. Berikut bukti transfer saya:`;
+}
+
+export function confirmWaUrl(offer: PlanOffer, userName: string, userEmail: string): string {
+  return `https://wa.me/${PAYMENT_WA_NUMBER}?text=${encodeURIComponent(confirmMessage(offer, userName, userEmail))}`;
+}
+
+export type MembershipStatus = "none" | "pending" | "active";
+
+export interface Membership {
+  userId: string;
+  name: string;
+  email: string;
+  tier: Tier;
+  status: MembershipStatus;
+  requestedTier: PaidTier | null;
+  requestedFounder: boolean;
+  requestedAt: string | null;
+  isFounder: boolean;
+  expiresAt: string | null;
+}
+
+/** The plan a user may publish with today: a paid plan counts only until its expiry date. */
+export function activeTier(
+  membership: Pick<Membership, "tier" | "expiresAt"> | null | undefined,
+  now: Date = new Date(),
+): Tier {
+  if (!membership || membership.tier === "free" || !membership.expiresAt) return "free";
+  return new Date(membership.expiresAt).getTime() > now.getTime() ? membership.tier : "free";
+}
+
+/** "8 Desember 2027" */
+export function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(iso));
+}

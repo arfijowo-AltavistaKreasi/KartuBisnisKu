@@ -10,7 +10,7 @@ import {
   type CardData,
   type CardLink,
 } from "@/lib/cards";
-import { PLANS, templatesFor, TIER_RULES } from "@/lib/templates";
+import { templatesFor, TIER_RULES } from "@/lib/templates";
 
 const EIGHT_LINKS: CardLink[] = [
   { type: "website", value: "a.com" },
@@ -62,11 +62,6 @@ describe("templates per tier", () => {
     expect(applyTierRules(card({ tier: "pro", templateId: "burgundy-gold" })).templateId).toBe(
       "burgundy-gold",
     );
-  });
-
-  it("prices PRO at Rp 10rb/bln and SUPER PRO at Rp 18rb/bln", () => {
-    expect(PLANS.pro.price).toBe("Rp 10rb/bln");
-    expect(PLANS.superpro.price).toBe("Rp 18rb/bln");
   });
 });
 

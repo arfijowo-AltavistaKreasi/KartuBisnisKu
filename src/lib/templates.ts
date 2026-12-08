@@ -102,10 +102,17 @@ export const TIER_RULES: Record<Tier, TierRules> = {
   },
 };
 
+/** Paid plans are paid once for one year; the first FOUNDER_SLOTS activated accounts get the Founder price. */
+export const FOUNDER_SLOTS = 58;
+export const PLAN_DURATION = "1 Tahun";
+
 export interface PlanInfo {
   id: PaidTier;
   label: string;
-  price: string;
+  /** Rupiah, one payment for one year, while Founder slots remain. */
+  founderPrice: number;
+  /** Rupiah, one payment for one year, once Founder slots are gone. */
+  normalPrice: number;
   perks: string;
 }
 
@@ -113,13 +120,15 @@ export const PLANS: Record<PaidTier, PlanInfo> = {
   pro: {
     id: "pro",
     label: "PRO",
-    price: "Rp 10rb/bln",
+    founderPrice: 14_900,
+    normalPrice: 29_000,
     perks: "6 template, 5 tombol link, 3 pilihan font, warna tombol bebas, tanpa watermark.",
   },
   superpro: {
     id: "superpro",
     label: "SUPER PRO",
-    price: "Rp 18rb/bln",
+    founderPrice: 24_900,
+    normalPrice: 49_000,
     perks:
       "10 template, 6 tombol link, QR Code, galeri 4 foto, tombol WA melayang, 5 pilihan font.",
   },

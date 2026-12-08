@@ -8,7 +8,11 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
+import { AuthSessionProvider } from "@lovable.dev/lovable-auth-js";
+import { createServerFn } from "@tanstack/react-start";
 import { useEffect, type ReactNode } from "react";
+
+import { lovable } from "@/integrations/lovable-client";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -74,7 +78,22 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+const getClientSessionFn = createServerFn({ method: "GET" }).handler(async () => {
+  const { getRequest, setResponseHeader } = await import("@tanstack/react-start/server");
+  const { lovable: lovableServer } = await import("@/integrations/lovable.server");
+  setResponseHeader("Cache-Control", "private, no-store");
+  const request = getRequest();
+  return request ? lovableServer.auth.getClientSession({ request }) : null;
+});
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  headers: () => ({ "Cache-Control": "private, no-store" }),
+  beforeLoad: async () => ({
+    session: await getClientSessionFn().catch((error) => {
+      console.error("Failed to load the session", error);
+      return null;
+    }),
+  }),
   head: () => ({
     // Replace these placeholders with the app's name and description when first building the app.
     // Each content route, / included, must still set its own head(). Never add og:image or
@@ -83,10 +102,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "KartuBisnisKu - Kartu Nama Digital untuk UMKM" },
-      { name: "description", content: "Kartu nama digital + link bisnis dalam 1 link untuk UMKM Indonesia, dari AltavistaKreasi." },
+      {
+        name: "description",
+        content:
+          "Kartu nama digital + link bisnis dalam 1 link untuk UMKM Indonesia, dari AltavistaKreasi.",
+      },
       { name: "author", content: "AltavistaKreasi" },
       { property: "og:title", content: "KartuBisnisKu - Kartu Nama Digital untuk UMKM" },
-      { property: "og:description", content: "Kartu nama digital + link bisnis dalam 1 link untuk UMKM Indonesia, dari AltavistaKreasi." },
+      {
+        property: "og:description",
+        content:
+          "Kartu nama digital + link bisnis dalam 1 link untuk UMKM Indonesia, dari AltavistaKreasi.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -125,13 +152,15 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
+  const { queryClient, session } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
-      <Toaster position="top-center" richColors />
+      <AuthSessionProvider client={lovable.auth} session={session}>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+        <Toaster position="top-center" richColors />
+      </AuthSessionProvider>
     </QueryClientProvider>
   );
 }
