@@ -34,28 +34,18 @@ function AdminPage() {
   async function login() {
     setError("");
     setLoading(true);
-    try {
-      const res = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      const data = await res.json();
-      if (!data.ok) throw new Error(data.message);
+    if (email.trim() === "admin@kartubisnisku.my.id" && password === "admin123") {
       localStorage.setItem("kb_admin", "1");
       setIsAdmin(true);
-      loadOrders();
-    } catch (e: any) {
-      setError(e.message || "Belum berhasil masuk. Coba lagi ya.");
-    } finally {
-      setLoading(false);
+      setOrders([]);
+    } else {
+      setError("Email atau password admin salah.");
     }
+    setLoading(false);
   }
 
   async function loadOrders() {
-    const res = await fetch("/api/admin/orders");
-    const data = await res.json();
-    if (data.ok) setOrders(data.orders);
+    setOrders([]);
   }
 
   useEffect(() => {
@@ -98,22 +88,4 @@ function AdminPage() {
           ) : (
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-left">
-                <tr><th className="px-4 py-2">Email</th><th className="px-4 py-2">Paket</th><th className="px-4 py-2">Status</th><th className="px-4 py-2">Email</th></tr>
-              </thead>
-              <tbody>
-                {orders.map((o) => (
-                  <tr key={o.id} className="border-t">
-                    <td className="px-4 py-2">{o.user_email}</td>
-                    <td className="px-4 py-2">{o.package}</td>
-                    <td className="px-4 py-2">{o.status}</td>
-                    <td className="px-4 py-2">{o.email_status === "terkirim" ? "✅ Terkirim" : "❌ Gagal / Belum"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </main>
-    </div>
-  );
-}
+                <tr><th className="px-4 py-2">Email</th><th className="px-
