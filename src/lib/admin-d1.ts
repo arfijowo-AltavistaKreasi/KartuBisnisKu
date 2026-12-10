@@ -263,11 +263,12 @@ export function getDB(environment: AdminD1Environment): D1Database {
 export async function saveDB(
   database: D1Database,
   statements: D1PreparedStatement[],
-): Promise<void> {
+): Promise<D1Result[]> {
   const results = await database.batch(statements);
   if (results.some((result) => !result.success)) {
     throw new Error("D1 batch write failed.");
   }
+  return results;
 }
 
 export async function addLog(
@@ -278,14 +279,49 @@ export async function addLog(
   targetId: string | null = null,
   reason: string | null = null,
 ): Promise<void> {
-  await database
+  const result = await createLogStatement(
+    database,
+    actorEmail,
+    action,
+    targetType,
+    targetId,
+    reason,
+  ).run();
+  if (!result.success) {
+    throw new Error("D1 audit log write failed.");
+  }
+}
+
+function createLogStatement(
+  database: D1Database,
+  actorEmail: string,
+  action: string,
+  targetType: string,
+  targetId: string | null = null,
+  reason: string | null = null,
+): D1PreparedStatement {
+  return database
     .prepare(
       `INSERT INTO admin_logs
         (id, actor_email, action, target_type, target_id, reason, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(crypto.randomUUID(), actorEmail, action, targetType, targetId, reason, nowIso())
-    .run();
+    .bind(crypto.randomUUID(), actorEmail, action, targetType, targetId, reason, nowIso());
+}
+
+async function saveLoggedAction(
+  database: D1Database,
+  statements: D1PreparedStatement[],
+  actorEmail: string,
+  action: string,
+  targetType: string,
+  targetId: string | null = null,
+  reason: string | null = null,
+): Promise<D1Result[]> {
+  return saveDB(database, [
+    ...statements,
+    createLogStatement(database, actorEmail, action, targetType, targetId, reason),
+  ]);
 }
 
 export async function handleAdminApiRequest(
@@ -504,40 +540,42 @@ async function createUser(
 
   const id = crypto.randomUUID();
   const now = nowIso();
-  await database
-    .prepare(
-      `INSERT INTO admin_users
+  const statements = [
+    database
+      .prepare(
+        `INSERT INTO admin_users
         (id, name, email, business, card_link, tier, joined_month, joined_year,
          expires_at, warnings, card_status, is_founder, last_updated_by, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'active', ?, ?, ?, ?)`,
-    )
-    .bind(
-      id,
-      action.name,
-      email,
-      action.business,
-      action.cardLink,
-      action.tier,
-      action.joinedMonth,
-      action.joinedYear,
-      action.expiresAt,
-      action.tier === "founder" ? 1 : 0,
-      actorEmail,
-      now,
-      now,
-    )
-    .run();
+      )
+      .bind(
+        id,
+        action.name,
+        email,
+        action.business,
+        action.cardLink,
+        action.tier,
+        action.joinedMonth,
+        action.joinedYear,
+        action.expiresAt,
+        action.tier === "founder" ? 1 : 0,
+        actorEmail,
+        now,
+        now,
+      ),
+  ];
   if (action.cardLink) {
-    await database
-      .prepare(
-        `INSERT INTO admin_cards
+    statements.push(
+      database
+        .prepare(
+          `INSERT INTO admin_cards
           (id, user_email, card_link, card_data, status, created_at)
          VALUES (?, ?, ?, '{}', 'active', ?)`,
-      )
-      .bind(crypto.randomUUID(), email, action.cardLink, now)
-      .run();
+        )
+        .bind(crypto.randomUUID(), email, action.cardLink, now),
+    );
   }
-  await addLog(database, actorEmail, "USER CREATE", "user", id);
+  await saveLoggedAction(database, statements, actorEmail, "USER CREATE", "user", id);
 }
 
 async function updateUser(
@@ -548,52 +586,63 @@ async function updateUser(
 ): Promise<void> {
   const user = await requireUser(database, id);
   const now = nowIso();
+  const statements: D1PreparedStatement[] = [];
 
   if (action === "warning") {
-    await database
-      .prepare(
-        `UPDATE admin_users
+    statements.push(
+      database
+        .prepare(
+          `UPDATE admin_users
          SET warnings = warnings + 1,
              card_status = CASE WHEN warnings + 1 >= 3 THEN 'frozen' ELSE 'warning' END,
              last_updated_by = ?, updated_at = ?
          WHERE id = ?`,
-      )
-      .bind(actorEmail, now, id)
-      .run();
+        )
+        .bind(actorEmail, now, id),
+    );
     if (user.warnings + 1 >= 3) {
-      await database
-        .prepare("UPDATE admin_cards SET status = 'frozen' WHERE user_email = ?")
-        .bind(user.email)
-        .run();
+      statements.push(
+        database
+          .prepare("UPDATE admin_cards SET status = 'frozen' WHERE user_email = ?")
+          .bind(user.email),
+      );
     }
   } else if (action === "extend") {
     const base = user.expiresAt && new Date(user.expiresAt) > new Date() ? user.expiresAt : now;
     const expiresAt = new Date(base);
     expiresAt.setFullYear(expiresAt.getFullYear() + 1);
-    await database
-      .prepare(
-        "UPDATE admin_users SET expires_at = ?, last_updated_by = ?, updated_at = ? WHERE id = ?",
-      )
-      .bind(expiresAt.toISOString(), actorEmail, now, id)
-      .run();
+    statements.push(
+      database
+        .prepare(
+          "UPDATE admin_users SET expires_at = ?, last_updated_by = ?, updated_at = ? WHERE id = ?",
+        )
+        .bind(expiresAt.toISOString(), actorEmail, now, id),
+    );
   } else {
     const status = action === "freeze" ? "frozen" : action === "unfreeze" ? "active" : "blocked";
-    await database
-      .prepare(
-        `UPDATE admin_users
+    statements.push(
+      database
+        .prepare(
+          `UPDATE admin_users
          SET card_status = ?, warnings = CASE WHEN ? = 'active' THEN 0 ELSE warnings END,
              last_updated_by = ?, updated_at = ?
          WHERE id = ?`,
-      )
-      .bind(status, status, actorEmail, now, id)
-      .run();
-    await database
-      .prepare("UPDATE admin_cards SET status = ? WHERE user_email = ?")
-      .bind(status, user.email)
-      .run();
+        )
+        .bind(status, status, actorEmail, now, id),
+      database
+        .prepare("UPDATE admin_cards SET status = ? WHERE user_email = ?")
+        .bind(status, user.email),
+    );
   }
 
-  await addLog(database, actorEmail, `USER ${action.toUpperCase()}`, "user", id);
+  await saveLoggedAction(
+    database,
+    statements,
+    actorEmail,
+    `USER ${action.toUpperCase()}`,
+    "user",
+    id,
+  );
 }
 
 async function updateUserTier(
@@ -603,11 +652,20 @@ async function updateUserTier(
   actorEmail: string,
 ): Promise<void> {
   await requireUser(database, id);
-  await database
-    .prepare("UPDATE admin_users SET tier = ?, last_updated_by = ?, updated_at = ? WHERE id = ?")
-    .bind(tier, actorEmail, nowIso(), id)
-    .run();
-  await addLog(database, actorEmail, "USER TIER METADATA UPDATE", "user", id);
+  await saveLoggedAction(
+    database,
+    [
+      database
+        .prepare(
+          "UPDATE admin_users SET tier = ?, last_updated_by = ?, updated_at = ? WHERE id = ?",
+        )
+        .bind(tier, actorEmail, nowIso(), id),
+    ],
+    actorEmail,
+    "USER TIER METADATA UPDATE",
+    "user",
+    id,
+  );
 }
 
 async function createOrder(
@@ -616,22 +674,29 @@ async function createOrder(
   actorEmail: string,
 ): Promise<void> {
   const id = crypto.randomUUID();
-  await database
-    .prepare(
-      `INSERT INTO admin_orders
-        (id, user_email, package, amount, status, email_status, created_at)
-       VALUES (?, ?, ?, ?, ?, 'belum_kirim', ?)`,
-    )
-    .bind(
-      id,
-      action.userEmail.toLowerCase(),
-      action.packageName,
-      action.amount,
-      action.status,
-      nowIso(),
-    )
-    .run();
-  await addLog(database, actorEmail, "ORDER CREATE", "order", id);
+  await saveLoggedAction(
+    database,
+    [
+      database
+        .prepare(
+          `INSERT INTO admin_orders
+            (id, user_email, package, amount, status, email_status, created_at)
+           VALUES (?, ?, ?, ?, ?, 'belum_kirim', ?)`,
+        )
+        .bind(
+          id,
+          action.userEmail.toLowerCase(),
+          action.packageName,
+          action.amount,
+          action.status,
+          nowIso(),
+        ),
+    ],
+    actorEmail,
+    "ORDER CREATE",
+    "order",
+    id,
+  );
 }
 
 async function updateOrder(
@@ -640,24 +705,31 @@ async function updateOrder(
   action: "paid" | "refunded" | "email-sent",
   actorEmail: string,
 ): Promise<void> {
-  const result =
+  const statement =
     action === "email-sent"
-      ? await database
-          .prepare("UPDATE admin_orders SET email_status = 'terkirim' WHERE id = ?")
-          .bind(id)
-          .run()
-      : await database
-          .prepare("UPDATE admin_orders SET status = ? WHERE id = ?")
-          .bind(action, id)
-          .run();
-  if (!result.meta?.changes) throw new AdminApiError("Order tidak ditemukan.", 404);
-  await addLog(database, actorEmail, `ORDER ${action.toUpperCase()}`, "order", id);
+      ? database.prepare("UPDATE admin_orders SET email_status = 'terkirim' WHERE id = ?").bind(id)
+      : database.prepare("UPDATE admin_orders SET status = ? WHERE id = ?").bind(action, id);
+  const results = await saveLoggedAction(
+    database,
+    [statement],
+    actorEmail,
+    `ORDER ${action.toUpperCase()}`,
+    "order",
+    id,
+  );
+  if (!results[0]?.meta?.changes) throw new AdminApiError("Order tidak ditemukan.", 404);
 }
 
 async function deleteOrder(database: D1Database, id: string, actorEmail: string): Promise<void> {
-  const result = await database.prepare("DELETE FROM admin_orders WHERE id = ?").bind(id).run();
-  if (!result.meta?.changes) throw new AdminApiError("Order tidak ditemukan.", 404);
-  await addLog(database, actorEmail, "ORDER DELETE", "order", id);
+  const results = await saveLoggedAction(
+    database,
+    [database.prepare("DELETE FROM admin_orders WHERE id = ?").bind(id)],
+    actorEmail,
+    "ORDER DELETE",
+    "order",
+    id,
+  );
+  if (!results[0]?.meta?.changes) throw new AdminApiError("Order tidak ditemukan.", 404);
 }
 
 async function createVoucher(
@@ -666,24 +738,34 @@ async function createVoucher(
   actorEmail: string,
 ): Promise<void> {
   const id = crypto.randomUUID();
-  await database
-    .prepare(
-      `INSERT INTO admin_vouchers
-        (id, code, discount_amount, used_count, max_use, is_active, created_at)
-       VALUES (?, ?, ?, 0, ?, 1, ?)`,
-    )
-    .bind(id, action.code.toUpperCase(), action.discountAmount, action.maxUse, nowIso())
-    .run();
-  await addLog(database, actorEmail, "VOUCHER CREATE", "voucher", id);
+  await saveLoggedAction(
+    database,
+    [
+      database
+        .prepare(
+          `INSERT INTO admin_vouchers
+            (id, code, discount_amount, used_count, max_use, is_active, created_at)
+           VALUES (?, ?, ?, 0, ?, 1, ?)`,
+        )
+        .bind(id, action.code.toUpperCase(), action.discountAmount, action.maxUse, nowIso()),
+    ],
+    actorEmail,
+    "VOUCHER CREATE",
+    "voucher",
+    id,
+  );
 }
 
 async function toggleVoucher(database: D1Database, id: string, actorEmail: string): Promise<void> {
-  const result = await database
-    .prepare("UPDATE admin_vouchers SET is_active = 1 - is_active WHERE id = ?")
-    .bind(id)
-    .run();
-  if (!result.meta?.changes) throw new AdminApiError("Voucher tidak ditemukan.", 404);
-  await addLog(database, actorEmail, "VOUCHER TOGGLE", "voucher", id);
+  const results = await saveLoggedAction(
+    database,
+    [database.prepare("UPDATE admin_vouchers SET is_active = 1 - is_active WHERE id = ?").bind(id)],
+    actorEmail,
+    "VOUCHER TOGGLE",
+    "voucher",
+    id,
+  );
+  if (!results[0]?.meta?.changes) throw new AdminApiError("Voucher tidak ditemukan.", 404);
 }
 
 async function createReport(
@@ -692,15 +774,22 @@ async function createReport(
   actorEmail: string,
 ): Promise<void> {
   const id = crypto.randomUUID();
-  await database
-    .prepare(
-      `INSERT INTO admin_reports
-        (id, reporter, reported_card, reason, status, created_at)
-       VALUES (?, ?, ?, ?, 'pending', ?)`,
-    )
-    .bind(id, action.reporter, action.reportedCard, action.reason, nowIso())
-    .run();
-  await addLog(database, actorEmail, "REPORT CREATE", "report", id);
+  await saveLoggedAction(
+    database,
+    [
+      database
+        .prepare(
+          `INSERT INTO admin_reports
+            (id, reporter, reported_card, reason, status, created_at)
+           VALUES (?, ?, ?, ?, 'pending', ?)`,
+        )
+        .bind(id, action.reporter, action.reportedCard, action.reason, nowIso()),
+    ],
+    actorEmail,
+    "REPORT CREATE",
+    "report",
+    id,
+  );
 }
 
 async function updateReport(
@@ -709,12 +798,15 @@ async function updateReport(
   status: "acted" | "rejected",
   actorEmail: string,
 ): Promise<void> {
-  const result = await database
-    .prepare("UPDATE admin_reports SET status = ? WHERE id = ?")
-    .bind(status, id)
-    .run();
-  if (!result.meta?.changes) throw new AdminApiError("Laporan tidak ditemukan.", 404);
-  await addLog(database, actorEmail, `REPORT ${status.toUpperCase()}`, "report", id);
+  const results = await saveLoggedAction(
+    database,
+    [database.prepare("UPDATE admin_reports SET status = ? WHERE id = ?").bind(status, id)],
+    actorEmail,
+    `REPORT ${status.toUpperCase()}`,
+    "report",
+    id,
+  );
+  if (!results[0]?.meta?.changes) throw new AdminApiError("Laporan tidak ditemukan.", 404);
 }
 
 async function createTicket(
@@ -723,15 +815,22 @@ async function createTicket(
   actorEmail: string,
 ): Promise<void> {
   const id = crypto.randomUUID();
-  await database
-    .prepare(
-      `INSERT INTO admin_tickets
-        (id, user_email, subject, message, status, created_at)
-       VALUES (?, ?, ?, ?, 'open', ?)`,
-    )
-    .bind(id, action.userEmail.toLowerCase(), action.subject, action.message, nowIso())
-    .run();
-  await addLog(database, actorEmail, "TICKET CREATE", "ticket", id);
+  await saveLoggedAction(
+    database,
+    [
+      database
+        .prepare(
+          `INSERT INTO admin_tickets
+            (id, user_email, subject, message, status, created_at)
+           VALUES (?, ?, ?, ?, 'open', ?)`,
+        )
+        .bind(id, action.userEmail.toLowerCase(), action.subject, action.message, nowIso()),
+    ],
+    actorEmail,
+    "TICKET CREATE",
+    "ticket",
+    id,
+  );
 }
 
 async function updateTicket(
@@ -740,12 +839,15 @@ async function updateTicket(
   status: "open" | "in_progress" | "closed",
   actorEmail: string,
 ): Promise<void> {
-  const result = await database
-    .prepare("UPDATE admin_tickets SET status = ? WHERE id = ?")
-    .bind(status, id)
-    .run();
-  if (!result.meta?.changes) throw new AdminApiError("Tiket tidak ditemukan.", 404);
-  await addLog(database, actorEmail, `TICKET ${status.toUpperCase()}`, "ticket", id);
+  const results = await saveLoggedAction(
+    database,
+    [database.prepare("UPDATE admin_tickets SET status = ? WHERE id = ?").bind(status, id)],
+    actorEmail,
+    `TICKET ${status.toUpperCase()}`,
+    "ticket",
+    id,
+  );
+  if (!results[0]?.meta?.changes) throw new AdminApiError("Tiket tidak ditemukan.", 404);
 }
 
 async function createBroadcast(
@@ -754,15 +856,22 @@ async function createBroadcast(
   actorEmail: string,
 ): Promise<void> {
   const id = crypto.randomUUID();
-  await database
-    .prepare(
-      `INSERT INTO admin_broadcasts
-        (id, title, body, created_by, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
-    )
-    .bind(id, action.title, action.body, actorEmail, nowIso())
-    .run();
-  await addLog(database, actorEmail, "BROADCAST CREATE", "broadcast", id);
+  await saveLoggedAction(
+    database,
+    [
+      database
+        .prepare(
+          `INSERT INTO admin_broadcasts
+            (id, title, body, created_by, created_at)
+           VALUES (?, ?, ?, ?, ?)`,
+        )
+        .bind(id, action.title, action.body, actorEmail, nowIso()),
+    ],
+    actorEmail,
+    "BROADCAST CREATE",
+    "broadcast",
+    id,
+  );
 }
 
 async function blockEmail(
@@ -771,18 +880,26 @@ async function blockEmail(
   actorEmail: string,
 ): Promise<void> {
   const email = action.email.toLowerCase();
-  await database
-    .prepare(
-      `INSERT INTO admin_blocked_emails (email, reason, created_by, created_at)
-       VALUES (?, ?, ?, ?)
-       ON CONFLICT(email) DO UPDATE SET
-         reason = excluded.reason,
-         created_by = excluded.created_by,
-         created_at = excluded.created_at`,
-    )
-    .bind(email, action.reason, actorEmail, nowIso())
-    .run();
-  await addLog(database, actorEmail, "EMAIL BLOCK", "email", email, action.reason);
+  await saveLoggedAction(
+    database,
+    [
+      database
+        .prepare(
+          `INSERT INTO admin_blocked_emails (email, reason, created_by, created_at)
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT(email) DO UPDATE SET
+             reason = excluded.reason,
+             created_by = excluded.created_by,
+             created_at = excluded.created_at`,
+        )
+        .bind(email, action.reason, actorEmail, nowIso()),
+    ],
+    actorEmail,
+    "EMAIL BLOCK",
+    "email",
+    email,
+    action.reason,
+  );
 }
 
 async function resetDatabase(database: D1Database, actorEmail: string): Promise<void> {
@@ -796,8 +913,8 @@ async function resetDatabase(database: D1Database, actorEmail: string): Promise<
     database.prepare("DELETE FROM admin_broadcasts"),
     database.prepare("DELETE FROM admin_blocked_emails"),
     database.prepare("DELETE FROM admin_logs"),
+    createLogStatement(database, actorEmail, "DATABASE RESET", "database", null, "Manual reset"),
   ]);
-  await addLog(database, actorEmail, "DATABASE RESET", "database", null, "Manual reset");
 }
 
 async function requireUser(database: D1Database, id: string): Promise<AdminUser> {
