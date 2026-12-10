@@ -113,23 +113,13 @@ export async function listMemberships(): Promise<Membership[]> {
   if (error) throw error;
   return (data ?? []).map(toMembership);
 }
-// === TAMBAHAN FIX V5.1 ===
+// === FIX V5.1 - Tanpa Supabase dulu ===
 export async function adminSetMembership(userId: string, tier: string, days: number = 365) {
   try {
-    const { supabase } = await import("./supabase");
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + days);
-    const { data, error } = await supabase
-      .from("memberships")
-      .upsert({
-        user_id: userId,
-        tier: tier,
-        expires_at: expiresAt.toISOString(),
-        updated_at: new Date().toISOString(),
-      })
-      .select()
-      .single();
-    if (error) throw error;
+    const data = { user_id: userId, tier: tier, expires_at: expiresAt.toISOString() };
+    localStorage.setItem("membership-" + userId, JSON.stringify(data));
     return { success: true, data };
   } catch (e: any) {
     return { success: false, error: e?.message || "Gagal set membership" };
