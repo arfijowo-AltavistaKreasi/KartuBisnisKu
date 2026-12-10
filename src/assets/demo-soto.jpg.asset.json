@@ -1,11 +1,7 @@
 {
-  "version": 1,
-  "asset_id": "d55d4d96-78e6-4a49-a663-46bb38f5c2e5",
-  "project_id": "550b59d0-b302-42a0-a658-48a3b633ee4c",
-  "url": "/__l5e/assets-v1/d55d4d96-78e6-4a49-a663-46bb38f5c2e5/demo-soto.jpg",
-  "r2_key": "a/v1/550b59d0-b302-42a0-a658-48a3b633ee4c/d55d4d96-78e6-4a49-a663-46bb38f5c2e5/demo-soto.jpg",
-  "original_filename": "demo-soto.jpg",
-  "size": 63033,
-  "content_type": "image/jpeg",
-  "created_at": "2026-12-07T15:43:57Z"
+  "url": "https://images.unsplash.com/photo-1585032226651-759b368d7246?w=800&q=80",
+  "alt": "Warung Soto Pak Slamet",
+  "type": "image",
+  "width": 800,
+  "height": 600
 }
