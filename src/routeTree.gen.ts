@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AkunRouteImport } from './routes/akun'
 import { Route as BuatRouteImport } from './routes/buat'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as MasterRouteImport } from './routes/master'
 import { Route as KSlugRouteImport } from './routes/k.$slug'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 import { Route as ApiPublicJobsExpiryRemindersRouteImport } from './routes/api/public/jobs/expiry-reminders'
@@ -37,6 +39,16 @@ const BuatRoute = BuatRouteImport.update({
   path: '/buat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MasterRoute = MasterRouteImport.update({
+  id: '/master',
+  path: '/master',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const KSlugRoute = KSlugRouteImport.update({
   id: '/k/$slug',
   path: '/k/$slug',
@@ -59,6 +71,8 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/akun': typeof AkunRoute
   '/buat': typeof BuatRoute
+  '/dashboard': typeof DashboardRoute
+  '/master': typeof MasterRoute
   '/k/$slug': typeof KSlugRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
@@ -68,6 +82,8 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/akun': typeof AkunRoute
   '/buat': typeof BuatRoute
+  '/dashboard': typeof DashboardRoute
+  '/master': typeof MasterRoute
   '/k/$slug': typeof KSlugRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
@@ -78,6 +94,8 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/akun': typeof AkunRoute
   '/buat': typeof BuatRoute
+  '/dashboard': typeof DashboardRoute
+  '/master': typeof MasterRoute
   '/k/$slug': typeof KSlugRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
@@ -89,6 +107,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/akun'
     | '/buat'
+    | '/dashboard'
+    | '/master'
     | '/k/$slug'
     | '/api/auth/$'
     | '/api/public/jobs/expiry-reminders'
@@ -98,6 +118,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/akun'
     | '/buat'
+    | '/dashboard'
+    | '/master'
     | '/k/$slug'
     | '/api/auth/$'
     | '/api/public/jobs/expiry-reminders'
@@ -107,6 +129,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/akun'
     | '/buat'
+    | '/dashboard'
+    | '/master'
     | '/k/$slug'
     | '/api/auth/$'
     | '/api/public/jobs/expiry-reminders'
@@ -117,6 +141,8 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AkunRoute: typeof AkunRoute
   BuatRoute: typeof BuatRoute
+  DashboardRoute: typeof DashboardRoute
+  MasterRoute: typeof MasterRoute
   KSlugRoute: typeof KSlugRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiPublicJobsExpiryRemindersRoute: typeof ApiPublicJobsExpiryRemindersRoute
@@ -152,6 +178,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BuatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/master': {
+      id: '/master'
+      path: '/master'
+      fullPath: '/master'
+      preLoaderRoute: typeof MasterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/k/$slug': {
       id: '/k/$slug'
       path: '/k/$slug'
@@ -181,6 +221,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AkunRoute: AkunRoute,
   BuatRoute: BuatRoute,
+  DashboardRoute: DashboardRoute,
+  MasterRoute: MasterRoute,
   KSlugRoute: KSlugRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiPublicJobsExpiryRemindersRoute: ApiPublicJobsExpiryRemindersRoute,
