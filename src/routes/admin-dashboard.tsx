@@ -5,21 +5,23 @@ import { SiteHeader } from "@/components/SiteHeader";
 export const Route = createFileRoute("/admin-dashboard")({
   head: () => ({
     meta: [
-      { title: "Admin Master Key - KartuBisnisKu" },
-      { name: "description", content: "Admin Master Key bisa buka akun semua pengguna." },
+      { title: "Admin - KartuBisnisKu" },
+      { name: "description", content: "Halaman admin KartuBisnisKu." },
       { name: "robots", content: "noindex" },
     ],
   }),
   component: AdminPage,
 });
 
-type Order = { id: string; user_email: string; package: string; amount: number; status: string; email_status: string; created_at: string };
-type User = { id: string; name: string; email: string; business: string; cardLink: string; tier: string; joinedMonth: string; joinedYear: string; expiresAt: string; warnings: number; cardStatus: string; lastUpdatedBy: string; isFounder: boolean };
-type Voucher = { id: string; code: string; discount: number; used: number; maxUse: number; active: boolean };
-type Report = { id: string; reporter: string; reportedCard: string; reason: string; status: string; created_at: string };
-type Ticket = { id: string; user_email: string; message: string; status: string };
-type Broadcast = { id: string; title: string; message: string; created_at: string };
-type BlockedEmail = { id: string; email: string; reason: string };
+type Order = {
+  id: string;
+  user_email: string;
+  package: string;
+  amount: number;
+  status: string;
+  email_status: string;
+  created_at: string;
+};
 
 function AdminPage() {
   const [email, setEmail] = useState("");
@@ -28,106 +30,16 @@ function AdminPage() {
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [tab, setTab] = useState("database");
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [monthFilter, setMonthFilter] = useState("all");
-  const [yearFilter, setYearFilter] = useState("all");
-  const [newEmail, setNewEmail] = useState("");
-  const [newPackage, setNewPackage] = useState("pro");
-  const [newName, setNewName] = useState("");
-  const [newBusiness, setNewBusiness] = useState("");
-  const [voucherCode, setVoucherCode] = useState("");
-  const [voucherDiscount, setVoucherDiscount] = useState("50000");
-  const [broadcastTitle, setBroadcastTitle] = useState("");
-  const [broadcastMsg, setBroadcastMsg] = useState("");
-  const [reportReason, setReportReason] = useState("");
-  const [reportCard, setReportCard] = useState("");
-  const [blockedEmail, setBlockedEmail] = useState("");
-  const [masterUser, setMasterUser] = useState<User | null>(null);
-  const [masterNote, setMasterNote] = useState("");
-
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [users, setUsers] = useState<User[]>([]);
-  const [vouchers, setVouchers] = useState<Voucher[]>([]);
-  const [reports, setReports] = useState<Report[]>([]);
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
-  const [blockedList, setBlockedList] = useState<BlockedEmail[]>([]);
-  const [logs, setLogs] = useState<string[]>([]);
-
-  function getInitialDB() {
-    return {
-      orders: [
-        { id: "1", user_email: "budi.test@gmail.com", package: "pro", amount: 99000, status: "paid", email_status: "terkirim", created_at: "2026-05-11" },
-        { id: "2", user_email: "sari.test@gmail.com", package: "superpro", amount: 199000, status: "paid", email_status: "terkirim", created_at: "2026-05-11" },
-      ],
-      users: [
-        { id: "u1", name: "Budi Santoso", email: "budi.test@gmail.com", business: "Budi Fotokopi", cardLink: "kartubisnisku.my.id/budi", tier: "pro", joinedMonth: "05", joinedYear: "2026", expiresAt: "2027-05-11", warnings: 0, cardStatus: "active", lastUpdatedBy: "system", isFounder: true },
-        { id: "u2", name: "Sari Dewi", email: "sari.test@gmail.com", business: "Sari Salon", cardLink: "kartubisnisku.my.id/sari", tier: "superpro", joinedMonth: "05", joinedYear: "2026", expiresAt: "2027-05-11", warnings: 1, cardStatus: "active", lastUpdatedBy: "system", isFounder: false },
-        { id: "u3", name: "Bambang Nakal", email: "bambang@gmail.com", business: "Judi Online Gacor", cardLink: "kartubisnisku.my.id/bambang", tier: "pro", joinedMonth: "05", joinedYear: "2026", expiresAt: "2027-05-11", warnings: 3, cardStatus: "frozen", lastUpdatedBy: "admin", isFounder: false },
-        { id: "u4", name: "Tejo Prasetyo", email: "tejo.test@gmail.com", business: "Tejo Bengkel Las", cardLink: "kartubisnisku.my.id/tejo", tier: "superpro", joinedMonth: "05", joinedYear: "2026", expiresAt: "2026-05-20", warnings: 0, cardStatus: "active", lastUpdatedBy: "system", isFounder: true },
-        { id: "u5", name: "Andi Free", email: "andi.free@gmail.com", business: "Andi Pulsa", cardLink: "kartubisnisku.my.id/andi", tier: "free", joinedMonth: "04", joinedYear: "2026", expiresAt: "-", warnings: 0, cardStatus: "active", lastUpdatedBy: "system", isFounder: false },
-      ],
-      vouchers: [{ id: "v1", code: "FOUNDER50", discount: 50000, used: 2, maxUse: 100, active: true }],
-      reports: [{ id: "r1", reporter: "budi.test@gmail.com", reportedCard: "kartubisnisku.my.id/bambang", reason: "Kartu ini isinya judi online", status: "pending", created_at: "2026-05-11" }],
-      tickets: [{ id: "t1", user_email: "sari.test@gmail.com", message: "Kartu saya tidak bisa dibuka", status: "open" }],
-      broadcasts: [],
-      blockedList: [],
-      logs: ["Fondasi Komplit + Master Key dibuat - Admin adalah sumber data"],
-    };
-  }
-
-  function saveAll(next: any) {
-    if (typeof window !== "undefined") localStorage.setItem("kb_admin_db", JSON.stringify(next));
-    setOrders(next.orders);
-    setUsers(next.users);
-    setVouchers(next.vouchers);
-    setReports(next.reports);
-    setTickets(next.tickets);
-    setBroadcasts(next.broadcasts);
-    setBlockedList(next.blockedList);
-    setLogs(next.logs);
-  }
-  function currentDB() {
-    return { orders, users, vouchers, reports, tickets, broadcasts, blockedList, logs };
-  }
-  function pushLog(text: string, base: any) {
-    const nextLogs = [new Date().toLocaleString() + " - " + text, ...base.logs];
-    return { ...base, logs: nextLogs };
-  }
+  const [orders, setOrders] = useState<Order[]>([
+    { id: "1", user_email: "budi.test@gmail.com", package: "pro", amount: 99000, status: "paid", email_status: "terkirim", created_at: "2026-05-11" },
+    { id: "2", user_email: "sari.test@gmail.com", package: "superpro", amount: 199000, status: "paid", email_status: "terkirim", created_at: "2026-05-11" },
+    { id: "3", user_email: "sukamto.test@gmail.com", package: "pro", amount: 99000, status: "paid", email_status: "terkirim", created_at: "2026-05-11" },
+    { id: "4", user_email: "tejo.test@gmail.com", package: "superpro", amount: 199000, status: "paid", email_status: "terkirim", created_at: "2026-05-11" },
+  ]);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      if (localStorage.getItem("kb_admin") === "1") setIsAdmin(true);
-      const saved = localStorage.getItem("kb_admin_db");
-      if (saved) {
-        try {
-          const p = JSON.parse(saved);
-          setOrders(p.orders || []);
-          setUsers(p.users || []);
-          setVouchers(p.vouchers || []);
-          setReports(p.reports || []);
-          setTickets(p.tickets || []);
-          setBroadcasts(p.broadcasts || []);
-          setBlockedList(p.blockedList || []);
-          setLogs(p.logs || []);
-        } catch {
-          const init = getInitialDB();
-          saveAll(init);
-        }
-      } else {
-        const init = getInitialDB();
-        localStorage.setItem("kb_admin_db", JSON.stringify(init));
-        setOrders(init.orders);
-        setUsers(init.users);
-        setVouchers(init.vouchers);
-        setReports(init.reports);
-        setTickets(init.tickets);
-        setBroadcasts(init.broadcasts);
-        setBlockedList(init.blockedList);
-        setLogs(init.logs);
-      }
+    if (typeof window !== "undefined" && localStorage.getItem("kb_admin") === "1") {
+      setIsAdmin(true);
     }
     setChecked(true);
   }, []);
@@ -144,53 +56,69 @@ function AdminPage() {
     setLoading(false);
   }
 
-  function openAsUser(user: User) {
-    const base = currentDB();
-    const next = pushLog("MASTER KEY: Admin membuka akun " + user.name + " (" + user.email + ") - Alasan: " + (masterNote || "cek akun"), base);
-    saveAll(next);
-    setMasterUser(user);
-    setMasterNote("");
-  }
-  function closeMasterKey() {
-    if (!masterUser) return;
-    const base = currentDB();
-    const next = pushLog("MASTER KEY: Admin menutup akun " + masterUser.name + " dan kembali ke Admin", base);
-    saveAll(next);
-    setMasterUser(null);
+  if (!checked) {
+    return (
+      <div className="min-h-screen bg-muted/40">
+        <SiteHeader showCta={false} />
+        <main className="mx-auto max-w-md px-4 pt-10"><p className="text-sm text-gray-500">Memuat...</p></main>
+      </div>
+    );
   }
 
-  function approve(id: string) {
-    const base = currentDB();
-    const next = { ...base, orders: base.orders.map((o: Order) => (o.id === id ? { ...o, status: "paid" } : o)) };
-    saveAll(pushLog("Order " + id + " disetujui Paid", next));
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen bg-muted/40">
+        <SiteHeader showCta={false} />
+        <main className="mx-auto max-w-md px-4 pt-10">
+          <div className="bg-white p-6 rounded-2xl border shadow-sm">
+            <h1 className="text-xl font-bold">Admin: Paket Pengguna</h1>
+            <p className="text-sm text-gray-500 mt-1">Masuk dengan akun admin untuk lanjut.</p>
+            <input className="w-full mt-4 px-3 py-2 border rounded-lg" placeholder="Email admin" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input className="w-full mt-3 px-3 py-2 border rounded-lg" placeholder="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            {error && <p className="text-red-600 text-sm mt-3">{error}</p>}
+            <button onClick={login} disabled={loading} className="w-full mt-4 py-2.5 bg-[#7A1F2B] text-white rounded-lg font-semibold">{loading ? "Masuk..." : "Masuk"}</button>
+            <p className="text-xs text-gray-400 mt-3 text-center">Demo: admin@kartubisnisku.my.id / admin123</p>
+          </div>
+        </main>
+      </div>
+    );
   }
-  function refundOrder(id: string) {
-    const base = currentDB();
-    const next = { ...base, orders: base.orders.map((o: Order) => (o.id === id ? { ...o, status: "refunded" } : o)) };
-    saveAll(pushLog("Order " + id + " di-refund", next));
-  }
-  function markEmail(id: string) {
-    const base = currentDB();
-    const next = { ...base, orders: base.orders.map((o: Order) => (o.id === id ? { ...o, email_status: "terkirim" } : o)) };
-    saveAll(pushLog("Email order " + id + " terkirim", next));
-  }
-  function removeOrder(id: string) {
-    const base = currentDB();
-    const next = { ...base, orders: base.orders.filter((o: Order) => o.id !== id) };
-    saveAll(pushLog("Order " + id + " dihapus", next));
-  }
-  function addOrder() {
-    if (!newEmail.trim()) return;
-    const amount = newPackage === "superpro" ? 199000 : newPackage === "pro" ? 99000 : 0;
-    const base = currentDB();
-    const next = { ...base, orders: [{ id: String(Date.now()), user_email: newEmail.trim(), package: newPackage, amount: amount, status: "pending", email_status: "belum_kirim", created_at: "2026-05-11" }, ...base.orders] };
-    saveAll(pushLog("Order manual: " + newEmail, next));
-    setNewEmail("");
-  }
-  function addUser() {
-    if (!newEmail.trim() || !newName.trim()) return;
-    const base = currentDB();
-    const next = { ...base, users: [{ id: String(Date.now()), name: newName.trim(), email: newEmail.trim(), business: newBusiness.trim() || "-", cardLink: "kartubisnisku.my.id/" + newName.trim().toLowerCase(), tier: newPackage, joinedMonth: "05", joinedYear: "2026", expiresAt: "2027-05-11", warnings: 0, cardStatus: "active", lastUpdatedBy: "admin", isFounder: false }, ...base.users] };
+
+  return (
+    <div className="min-h-screen bg-muted/40">
+      <SiteHeader showCta={false} />
+      <main className="mx-auto max-w-5xl px-4 pb-16 pt-6">
+        <div className="flex justify-between items-center">
+          <h1 className="text-2xl font-bold">Dashboard Admin</h1>
+          <button onClick={() => { localStorage.removeItem("kb_admin"); setIsAdmin(false); }} className="px-4 py-2 border rounded-lg bg-white">Keluar</button>
+        </div>
+        <div className="mt-6 bg-white rounded-2xl border overflow-hidden">
+          <div className="px-4 py-3 font-semibold border-b">Order Terbaru - {orders.length} order</div>
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 text-left">
+              <tr><th className="px-4 py-2">Email</th><th className="px-4 py-2">Paket</th><th className="px-4 py-2">Status</th><th className="px-4 py-2">Email</th></tr>
+            </thead>
+            <tbody>
+              {orders.map((o) => (
+                <tr key={o.id} className="border-t">
+                  <td className="px-4 py-2">{o.user_email}</td>
+                  <td className="px-4 py-2">{o.package}</td>
+                  <td className="px-4 py-2">{o.status}</td>
+                  <td className="px-4 py-2">{o.email_status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-gray-400 mt-3">Versi kecil yang stabil. Fitur lengkap dipindah ke file kecil lain.</p>
+        <div className="flex gap-2 mt-4">
+          <a href="/admin-master" className="px-4 py-2 bg-black text-white rounded-lg text-sm font-semibold">Buka Master Key</a>
+          <a href="/admin" className="px-4 py-2 bg-white border rounded-lg text-sm">Buka Admin Lama</a>
+        </div>
+      </main>
+    </div>
+  );
+}ive", lastUpdatedBy: "admin", isFounder: false }, ...base.users] };
     saveAll(pushLog("User baru: " + newName, next));
     setNewName(""); setNewEmail(""); setNewBusiness("");
   }
