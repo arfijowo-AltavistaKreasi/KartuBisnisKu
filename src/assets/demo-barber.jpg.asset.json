@@ -1,11 +1,7 @@
 {
-  "version": 1,
-  "asset_id": "bfa9bb48-f571-47d1-9c8e-1706a25f8cc1",
-  "project_id": "550b59d0-b302-42a0-a658-48a3b633ee4c",
-  "url": "/__l5e/assets-v1/bfa9bb48-f571-47d1-9c8e-1706a25f8cc1/demo-barber.jpg",
-  "r2_key": "a/v1/550b59d0-b302-42a0-a658-48a3b633ee4c/bfa9bb48-f571-47d1-9c8e-1706a25f8cc1/demo-barber.jpg",
-  "original_filename": "demo-barber.jpg",
-  "size": 28649,
-  "content_type": "image/jpeg",
-  "created_at": "2026-12-07T15:44:01Z"
+  "url": "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=800&q=80",
+  "alt": "Gentle Cut Barbershop",
+  "type": "image",
+  "width": 800,
+  "height": 600
 }
