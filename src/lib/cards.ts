@@ -432,3 +432,33 @@ export function initials(card: CardData): string {
     .map((w) => w.charAt(0).toUpperCase())
     .join("");
 }
+// === TAMBAHAN FIX V5.1 - Biar Build Nggak Gagal Lagi ===
+export async function loadCard(slug: string) {
+  try {
+    const { supabase } = await import("./supabase");
+    const { data, error } = await supabase
+      .from("cards")
+      .select("*")
+      .eq("slug", slug)
+      .single();
+    if (error) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export async function publishCard(cardData: any) {
+  try {
+    const { supabase } = await import("./supabase");
+    const { data, error } = await supabase
+      .from("cards")
+      .upsert(cardData)
+      .select()
+      .single();
+    if (error) throw error;
+    return { success: true, data };
+  } catch (e: any) {
+    return { success: false, error: e?.message || "Gagal publish kartu" };
+  }
+}
