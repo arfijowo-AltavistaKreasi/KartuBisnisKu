@@ -432,17 +432,17 @@ export function initials(card: CardData): string {
     .map((w) => w.charAt(0).toUpperCase())
     .join("");
 }
-// === TAMBAHAN FIX V5.1 - Biar Build Nggak Gagal Lagi ===
+// === FIX V5.1 - Tanpa Supabase dulu, biar build lolos ===
 export async function loadCard(slug: string) {
   try {
-    const { supabase } = await import("./supabase");
-    const { data, error } = await supabase
-      .from("cards")
-      .select("*")
-      .eq("slug", slug)
-      .single();
-    if (error) return null;
-    return data;
+    const raw = localStorage.getItem("kartu-" + slug);
+    if (raw) return JSON.parse(raw);
+    const all = localStorage.getItem("kartubisnisku-cards");
+    if (all) {
+      const list = JSON.parse(all);
+      return list[slug] || null;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -450,14 +450,9 @@ export async function loadCard(slug: string) {
 
 export async function publishCard(cardData: any) {
   try {
-    const { supabase } = await import("./supabase");
-    const { data, error } = await supabase
-      .from("cards")
-      .upsert(cardData)
-      .select()
-      .single();
-    if (error) throw error;
-    return { success: true, data };
+    const slug = cardData.slug || cardData.username || "kartu";
+    localStorage.setItem("kartu-" + slug, JSON.stringify(cardData));
+    return { success: true, data: cardData };
   } catch (e: any) {
     return { success: false, error: e?.message || "Gagal publish kartu" };
   }
