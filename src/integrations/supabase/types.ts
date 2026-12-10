@@ -39,14 +39,77 @@ export type Database = {
         }
         Relationships: []
       }
+      card_events: {
+        Row: {
+          button: string | null
+          created_at: string
+          id: number
+          kind: string
+          slug: string
+        }
+        ComputedFields: never
+        Insert: {
+          button?: string | null
+          created_at?: string
+          id?: never
+          kind: string
+          slug: string
+        }
+        Update: {
+          button?: string | null
+          created_at?: string
+          id?: never
+          kind?: string
+          slug?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "card_events_slug_fkey"
+            columns: ["slug"]
+            isOneToOne: false
+            referencedRelation: "cards"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
+      cards: {
+        Row: {
+          created_at: string
+          data: NonNullable<Json>
+          owner_id: string | null
+          slug: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          data: NonNullable<Json>
+          owner_id?: string | null
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          data?: NonNullable<Json>
+          owner_id?: string | null
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       memberships: {
         Row: {
           activated_at: string | null
+          approval_email_at: string | null
+          approval_email_status: string | null
           created_at: string
           email: string
           expires_at: string | null
           is_founder: boolean
           name: string
+          reminder_email_at: string | null
+          reminder_email_status: string | null
+          reminder_for: string | null
           requested_at: string | null
           requested_founder: boolean
           requested_tier: string | null
@@ -58,11 +121,16 @@ export type Database = {
         ComputedFields: never
         Insert: {
           activated_at?: string | null
+          approval_email_at?: string | null
+          approval_email_status?: string | null
           created_at?: string
           email?: string
           expires_at?: string | null
           is_founder?: boolean
           name?: string
+          reminder_email_at?: string | null
+          reminder_email_status?: string | null
+          reminder_for?: string | null
           requested_at?: string | null
           requested_founder?: boolean
           requested_tier?: string | null
@@ -73,11 +141,16 @@ export type Database = {
         }
         Update: {
           activated_at?: string | null
+          approval_email_at?: string | null
+          approval_email_status?: string | null
           created_at?: string
           email?: string
           expires_at?: string | null
           is_founder?: boolean
           name?: string
+          reminder_email_at?: string | null
+          reminder_email_status?: string | null
+          reminder_for?: string | null
           requested_at?: string | null
           requested_founder?: boolean
           requested_tier?: string | null
@@ -124,8 +197,14 @@ export type Database = {
         }
         Returns: boolean
       }
+      my_card_stats: { Args: Record<PropertyKey, never>; Returns: Json }
+      public_card: { Args: { _slug: string }; Returns: Json }
       request_upgrade: {
         Args: { _email: string; _name: string; _tier: string }
+        Returns: undefined
+      }
+      track_card_event: {
+        Args: { _button?: string; _kind: string; _slug: string }
         Returns: undefined
       }
     }

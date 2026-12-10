@@ -345,14 +345,26 @@ export function buildVCard(card: CardData): string {
   return lines.join("\r\n");
 }
 
-// ---- Local storage (temporary: cards live only in this browser) ----
+/** The card as its owner's plan allows it today: an expired or missing plan shows it as FREE. */
+export function cardForPlan(card: CardData, allowed: Tier): CardData {
+  return applyTierRules({ ...card, tier: tierAllows(allowed, card.tier) ? card.tier : allowed });
+}
 
-const STORAGE_KEY = "kartubisnisku.cards.v1";
+export function slugBase(card: Pick<CardData, "businessName" | "fullName">): string {
+  return slugify(card.businessName) || slugify(card.fullName) || "kartu";
+}
+
+/** First free address: base, then base-2, base-3 ... */
+export function freeSlug(base: string, taken: (slug: string) => boolean): string {
+  let slug = base;
+  for (let i = 2; taken(slug); i++) slug = `${base}-${i}`;
+  return slug;
+}
 
 type StoredCard = Record<string, unknown>;
 
-/** Cards saved before link buttons were customisable kept each link in its own field. */
-function upgradeStored(raw: StoredCard): CardData {
+/** Reads a saved card; cards saved before link buttons were customisable kept each link in its own field. */
+export function parseStoredCard(raw: StoredCard): CardData {
   const stored = raw["links"];
   let links: CardLink[];
   if (Array.isArray(stored)) {
@@ -376,33 +388,40 @@ function upgradeStored(raw: StoredCard): CardData {
   return applyTierRules({ ...EMPTY_CARD, ...(raw as Partial<CardData>), links });
 }
 
-function readAll(): Record<string, StoredCard> {
+// ---- This device: cards made before cards were stored online, and the FREE cards made here ----
+
+const LEGACY_KEY = "kartubisnisku.cards.v1";
+const FREE_KEY = "kartubisnisku.free.v1";
+
+/** A card published on this device before cards moved online. */
+export function loadLocalCard(slug: string): CardData | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, StoredCard>) : {};
+    const raw = window.localStorage.getItem(LEGACY_KEY);
+    const all = raw ? (JSON.parse(raw) as Record<string, StoredCard>) : {};
+    const stored = all[slug];
+    return stored ? parseStoredCard(stored) : null;
   } catch {
-    return {};
+    return null;
   }
 }
 
-export function loadCard(slug: string): CardData | null {
-  const demo = DEMO_CARDS.find((c) => c.slug === slug);
-  if (demo) return demo;
-  const stored = readAll()[slug];
-  return stored ? upgradeStored(stored) : null;
+/** Addresses of the FREE cards published from this device (they are locked, not editable). */
+export function myFreeCards(): string[] {
+  try {
+    const raw = window.localStorage.getItem(FREE_KEY);
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.filter((s): s is string => typeof s === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
-/** Saves the card under a free slug and returns the stored card. */
-export function publishCard(draft: CardData): CardData {
-  const all = readAll();
-  const base = slugify(draft.businessName) || slugify(draft.fullName) || "kartu";
-  const taken = (s: string) => DEMO_CARDS.some((c) => c.slug === s) || s in all;
-  let slug = base;
-  for (let i = 2; taken(slug); i++) slug = `${base}-${i}`;
-  const card: CardData = { ...applyTierRules(draft), slug };
-  all[slug] = { ...card };
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
-  return card;
+export function rememberFreeCard(slug: string): void {
+  try {
+    window.localStorage.setItem(FREE_KEY, JSON.stringify([...new Set([...myFreeCards(), slug])]));
+  } catch {
+    // Storage unavailable: the card is still published, only the "ini kartu kamu" bar is lost.
+  }
 }
 
 export function initials(card: CardData): string {

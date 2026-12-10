@@ -12,8 +12,8 @@ interface Props {
   fileName?: string;
 }
 
-function buildMatrix(value: string) {
-  const qr = qrcode(0, "M");
+function buildMatrix(value: string, level: "M" | "Q" = "M") {
+  const qr = qrcode(0, level);
   qr.addData(value);
   qr.make();
   return { count: qr.getModuleCount(), isDark: (r: number, c: number) => qr.isDark(r, c) };
@@ -21,9 +21,10 @@ function buildMatrix(value: string) {
 
 const QUIET = 2;
 
-function downloadPng(value: string, fileName: string) {
-  const { count, isDark } = buildMatrix(value);
-  const scale = Math.ceil(600 / (count + QUIET * 2));
+/** Saves a clean black-on-white QR as PNG; pass a large `px` for print. */
+export function downloadQrPng(value: string, fileName: string, px = 600) {
+  const { count, isDark } = buildMatrix(value, px > 1000 ? "Q" : "M");
+  const scale = Math.ceil(px / (count + QUIET * 2));
   const size = (count + QUIET * 2) * scale;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -100,7 +101,7 @@ export function CardQr({
         {interactive ? (
           <button
             type="button"
-            onClick={() => downloadPng(value, fileName)}
+            onClick={() => downloadQrPng(value, fileName)}
             className={`${btn} cursor-pointer`}
           >
             <Download className="size-3.5 shrink-0" aria-hidden />

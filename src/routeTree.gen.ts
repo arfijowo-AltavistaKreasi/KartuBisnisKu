@@ -15,6 +15,7 @@ import { Route as AkunRouteImport } from './routes/akun'
 import { Route as BuatRouteImport } from './routes/buat'
 import { Route as KSlugRouteImport } from './routes/k.$slug'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
+import { Route as ApiPublicJobsExpiryRemindersRouteImport } from './routes/api/public/jobs/expiry-reminders'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +47,12 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicJobsExpiryRemindersRoute =
+  ApiPublicJobsExpiryRemindersRouteImport.update({
+    id: '/api/public/jobs/expiry-reminders',
+    path: '/api/public/jobs/expiry-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByFullPath {
   '/buat': typeof BuatRoute
   '/k/$slug': typeof KSlugRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +70,7 @@ export interface FileRoutesByTo {
   '/buat': typeof BuatRoute
   '/k/$slug': typeof KSlugRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,14 +80,36 @@ export interface FileRoutesById {
   '/buat': typeof BuatRoute
   '/k/$slug': typeof KSlugRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/akun' | '/buat' | '/k/$slug' | '/api/auth/$'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/akun'
+    | '/buat'
+    | '/k/$slug'
+    | '/api/auth/$'
+    | '/api/public/jobs/expiry-reminders'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/akun' | '/buat' | '/k/$slug' | '/api/auth/$'
+  to:
+    | '/'
+    | '/admin'
+    | '/akun'
+    | '/buat'
+    | '/k/$slug'
+    | '/api/auth/$'
+    | '/api/public/jobs/expiry-reminders'
   id:
-    '__root__' | '/' | '/admin' | '/akun' | '/buat' | '/k/$slug' | '/api/auth/$'
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/akun'
+    | '/buat'
+    | '/k/$slug'
+    | '/api/auth/$'
+    | '/api/public/jobs/expiry-reminders'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -88,6 +119,7 @@ export interface RootRouteChildren {
   BuatRoute: typeof BuatRoute
   KSlugRoute: typeof KSlugRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiPublicJobsExpiryRemindersRoute: typeof ApiPublicJobsExpiryRemindersRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -134,6 +166,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/expiry-reminders': {
+      id: '/api/public/jobs/expiry-reminders'
+      path: '/api/public/jobs/expiry-reminders'
+      fullPath: '/api/public/jobs/expiry-reminders'
+      preLoaderRoute: typeof ApiPublicJobsExpiryRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -144,6 +183,7 @@ const rootRouteChildren: RootRouteChildren = {
   BuatRoute: BuatRoute,
   KSlugRoute: KSlugRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiPublicJobsExpiryRemindersRoute: ApiPublicJobsExpiryRemindersRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

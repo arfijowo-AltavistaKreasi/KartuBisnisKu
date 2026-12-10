@@ -15,6 +15,13 @@
       "when": 1796725136420,
       "tag": "0001_invite_first_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796867108371,
+      "tag": "0002_cards_events_email_status",
+      "breakpoints": true
     }
   ]
 }

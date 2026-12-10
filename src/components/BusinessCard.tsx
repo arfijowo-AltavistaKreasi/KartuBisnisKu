@@ -63,6 +63,8 @@ interface Props {
   /** Preview only: also show dimmed buttons and placeholders for fields not filled in yet. */
   showEmpty?: boolean;
   onSaveContact?: () => void;
+  /** Live mode: called when a visitor taps a link button. */
+  onAction?: (type: LinkType) => void;
   footer?: ReactNode;
   className?: string;
 }
@@ -73,6 +75,7 @@ export function BusinessCard({
   size = "full",
   showEmpty = false,
   onSaveContact,
+  onAction,
   footer,
   className,
 }: Props) {
@@ -272,7 +275,10 @@ export function BusinessCard({
                 <button
                   key={a.type}
                   type="button"
-                  onClick={onSaveContact}
+                  onClick={() => {
+                    onAction?.("contact");
+                    onSaveContact?.();
+                  }}
                   className={cn(btnBase, "cursor-pointer")}
                   style={style}
                 >
@@ -290,6 +296,7 @@ export function BusinessCard({
                 href={a.href}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => onAction?.(a.type)}
                 className={btnBase}
                 style={style}
               >
@@ -415,6 +422,7 @@ export function BusinessCard({
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Chat WhatsApp"
+            onClick={() => onAction?.("wa")}
             className="fixed bottom-5 right-[max(1.25rem,calc(50%-13rem))] z-20 flex size-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg transition-transform active:scale-95"
           >
             <MessageCircle className="size-7" aria-hidden />

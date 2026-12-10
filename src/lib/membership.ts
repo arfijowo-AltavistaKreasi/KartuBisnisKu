@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable-client";
-import type { Membership, MembershipStatus } from "./pricing";
+import type { EmailStatus, Membership, MembershipStatus } from "./pricing";
 import type { PaidTier, Tier } from "./templates";
 
 const COLUMNS =
-  "user_id,name,email,tier,status,requested_tier,requested_founder,requested_at,is_founder,expires_at";
+  "user_id,name,email,tier,status,requested_tier,requested_founder,requested_at,is_founder,expires_at,approval_email_status,reminder_email_status";
 
 interface Row {
   user_id: string;
@@ -18,6 +18,8 @@ interface Row {
   requested_at: string | null;
   is_founder: boolean;
   expires_at: string | null;
+  approval_email_status: string | null;
+  reminder_email_status: string | null;
 }
 
 function toMembership(row: Row): Membership {
@@ -32,6 +34,8 @@ function toMembership(row: Row): Membership {
     requestedAt: row.requested_at,
     isFounder: row.is_founder,
     expiresAt: row.expires_at,
+    approvalEmail: row.approval_email_status as EmailStatus | null,
+    reminderEmail: row.reminder_email_status as EmailStatus | null,
   };
 }
 
@@ -108,10 +112,4 @@ export async function listMemberships(): Promise<Membership[]> {
     .limit(1000);
   if (error) throw error;
   return (data ?? []).map(toMembership);
-}
-
-/** Admin only: a paid plan becomes active for one year from now; "free" removes it. */
-export async function adminSetMembership(userId: string, tier: Tier): Promise<void> {
-  const { error } = await supabase.rpc("admin_set_membership", { _user_id: userId, _tier: tier });
-  if (error) throw error;
 }

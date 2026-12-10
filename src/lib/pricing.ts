@@ -66,6 +66,17 @@ export interface Membership {
   requestedAt: string | null;
   isFounder: boolean;
   expiresAt: string | null;
+  /** Whether the "Pembayaran Disetujui" email reached the mail service; null when none was sent yet. */
+  approvalEmail: EmailStatus | null;
+  /** Same for the "Pengingat Masa Berlaku" email. */
+  reminderEmail: EmailStatus | null;
+}
+
+export type EmailStatus = "sent" | "failed";
+
+/** Whole days until the plan ends, rounded up; 0 once it has ended. */
+export function daysLeft(expiresAt: string, now: Date = new Date()): number {
+  return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - now.getTime()) / 86_400_000));
 }
 
 /** The plan a user may publish with today: a paid plan counts only until its expiry date. */
