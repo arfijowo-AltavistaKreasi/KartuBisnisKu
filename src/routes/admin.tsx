@@ -1,188 +1,119 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { AuthButtons } from "@/components/AuthButtons";
-import { FounderCounter } from "@/components/FounderCounter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  adminMembershipsKey,
-  adminSetMembership,
-  founderSlotsKey,
-  listMemberships,
-  useIsAdmin,
-  useSessionUser,
-} from "@/lib/membership";
-import { activeTier, formatDate, offerFor, type Membership } from "@/lib/pricing";
-import { TIER_RULES, type Tier } from "@/lib/templates";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
       { title: "Admin - KartuBisnisKu" },
-      {
-        name: "description",
-        content: "Halaman admin KartuBisnisKu untuk mengaktifkan paket pengguna.",
-      },
+      { name: "description", content: "Halaman admin KartuBisnisKu untuk mengaktifkan paket pengguna." },
       { name: "robots", content: "noindex" },
     ],
   }),
   component: AdminPage,
 });
 
+type Order = {
+  id: string;
+  user_email: string;
+  package: string;
+  amount: number;
+  status: string;
+  email_status: string;
+  created_at: string;
+};
+
 function AdminPage() {
-  const user = useSessionUser();
-  const isAdmin = useIsAdmin(user?.id);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isAdmin, setIsAdmin] = useState(localStorage.getItem("kb_admin") === "1");
+  const [error, setError] = useState("");
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  async function login() {
+    setError("");
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.message);
+      localStorage.setItem("kb_admin", "1");
+      setIsAdmin(true);
+      loadOrders();
+    } catch (e: any) {
+      setError(e.message || "Belum berhasil masuk. Coba lagi ya.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadOrders() {
+    const res = await fetch("/api/admin/orders");
+    const data = await res.json();
+    if (data.ok) setOrders(data.orders);
+  }
+
+  useEffect(() => {
+    if (isAdmin) loadOrders();
+  }, [isAdmin]);
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen bg-muted/40">
+        <SiteHeader showCta={false} />
+        <main className="mx-auto max-w-md px-4 pt-10">
+          <div className="bg-white p-6 rounded-2xl border shadow-sm">
+            <h1 className="text-xl font-bold">Admin: Paket Pengguna</h1>
+            <p className="text-sm text-gray-500 mt-1">Masuk dengan akun admin untuk lanjut.</p>
+            <input className="w-full mt-4 px-3 py-2 border rounded-lg" placeholder="Email admin" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input className="w-full mt-3 px-3 py-2 border rounded-lg" placeholder="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            {error && <p className="text-red-600 text-sm mt-3">{error}</p>}
+            <button onClick={login} disabled={loading} className="w-full mt-4 py-2.5 bg-[#7A1F2B] text-white rounded-lg font-semibold">
+              {loading ? "Masuk..." : "Masuk"}
+            </button>
+            <p className="text-xs text-gray-400 mt-3 text-center">Demo: admin@kartubisnisku.my.id / admin123</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-muted/40">
       <SiteHeader showCta={false} />
-      <main className="mx-auto grid max-w-2xl gap-5 px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
-        <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-          Admin: Paket Pengguna
-        </h1>
-        {!user ? (
-          <section className="grid gap-4 rounded-2xl border border-border bg-card p-5">
-            <p className="text-sm text-muted-foreground">Masuk dengan akun admin untuk lanjut.</p>
-            <AuthButtons returnTo="/admin" />
-          </section>
-        ) : isAdmin.isLoading ? (
-          <p className="text-sm text-muted-foreground">Memuat...</p>
-        ) : !isAdmin.data ? (
-          <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
-            Halaman ini khusus admin. Akun {user.email ?? "ini"} bukan admin.
-          </p>
-        ) : (
-          <AdminList />
-        )}
+      <main className="mx-auto max-w-5xl px-4 pb-16 pt-6">
+        <div className="flex justify-between items-center">
+          <h1 className="text-2xl font-bold">Dashboard Admin</h1>
+          <button onClick={() => { localStorage.removeItem("kb_admin"); setIsAdmin(false); }} className="px-4 py-2 border rounded-lg bg-white">Keluar</button>
+        </div>
+        <div className="mt-6 bg-white rounded-2xl border overflow-hidden">
+          <div className="px-4 py-3 font-semibold border-b">Order Terbaru (dari Cloudflare D1)</div>
+          {orders.length === 0 ? (
+            <p className="p-4 text-gray-500 text-sm">Belum ada order. Tabel orders di D1 masih kosong.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 text-left">
+                <tr><th className="px-4 py-2">Email</th><th className="px-4 py-2">Paket</th><th className="px-4 py-2">Status</th><th className="px-4 py-2">Email</th></tr>
+              </thead>
+              <tbody>
+                {orders.map((o) => (
+                  <tr key={o.id} className="border-t">
+                    <td className="px-4 py-2">{o.user_email}</td>
+                    <td className="px-4 py-2">{o.package}</td>
+                    <td className="px-4 py-2">{o.status}</td>
+                    <td className="px-4 py-2">{o.email_status === "terkirim" ? "✅ Terkirim" : "❌ Gagal / Belum"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
       </main>
     </div>
-  );
-}
-
-function AdminList() {
-  const queryClient = useQueryClient();
-  const [filter, setFilter] = useState("");
-  const list = useQuery({ queryKey: adminMembershipsKey, queryFn: listMemberships });
-  const setTier = useMutation({
-    mutationFn: ({ userId, tier }: { userId: string; tier: Tier }) =>
-      adminSetMembership(userId, tier),
-    onSuccess: async (_data, { tier }) => {
-      toast.success(
-        tier === "free"
-          ? "Pengguna kembali ke FREE."
-          : `Paket ${TIER_RULES[tier].label} aktif 1 tahun.`,
-      );
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: adminMembershipsKey }),
-        queryClient.invalidateQueries({ queryKey: founderSlotsKey }),
-        queryClient.invalidateQueries({ queryKey: ["membership"] }),
-      ]);
-    },
-    onError: () => toast.error("Gagal mengubah paket. Coba lagi."),
-  });
-
-  const q = filter.trim().toLowerCase();
-  const rows = (list.data ?? [])
-    .filter((m) => !q || m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q))
-    .sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending"));
-  const pendingCount = (list.data ?? []).filter((m) => m.status === "pending").length;
-
-  return (
-    <>
-      <FounderCounter />
-      <p className="text-sm text-muted-foreground">
-        {pendingCount} pengguna Menunggu Verifikasi. Cek bukti transfer di WhatsApp, lalu aktifkan
-        paketnya. Slot Founder baru berkurang saat kamu mengaktifkan.
-      </p>
-      <Input
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-        placeholder="Cari nama atau email"
-        aria-label="Cari nama atau email"
-        className="h-12 bg-card text-base"
-      />
-      {list.isLoading && <p className="text-sm text-muted-foreground">Memuat pengguna...</p>}
-      {list.isError && <p className="text-sm text-destructive">Daftar pengguna gagal dimuat.</p>}
-      {list.data && rows.length === 0 && (
-        <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
-          Belum ada pengguna.
-        </p>
-      )}
-      <ul className="grid gap-3">
-        {rows.map((m) => (
-          <UserRow
-            key={m.userId}
-            m={m}
-            busy={setTier.isPending}
-            onSet={(tier) => setTier.mutate({ userId: m.userId, tier })}
-          />
-        ))}
-      </ul>
-    </>
-  );
-}
-
-function UserRow({
-  m,
-  busy,
-  onSet,
-}: {
-  m: Membership;
-  busy: boolean;
-  onSet: (tier: Tier) => void;
-}) {
-  const tier = activeTier(m);
-  const request =
-    m.status === "pending" && m.requestedTier
-      ? offerFor(m.requestedTier, m.requestedFounder)
-      : null;
-  return (
-    <li className="grid gap-3 rounded-2xl border border-border bg-card p-4">
-      <div className="min-w-0">
-        <p className="truncate text-base font-bold text-foreground">{m.name || "(tanpa nama)"}</p>
-        <p className="truncate text-sm text-muted-foreground">{m.email || "(tanpa email)"}</p>
-        <p className="mt-1 text-sm text-foreground">
-          Paket: <span className="font-bold">{TIER_RULES[tier].label}</span>
-          {tier !== "free" && m.isFounder ? " Founder" : ""}
-          {tier !== "free" && m.expiresAt ? `, aktif sampai ${formatDate(m.expiresAt)}` : ""}
-          {tier === "free" && m.tier !== "free" && m.expiresAt
-            ? ` (${TIER_RULES[m.tier].label} berakhir ${formatDate(m.expiresAt)})`
-            : ""}
-        </p>
-        {request && (
-          <p className="mt-2 rounded-lg bg-gold/20 px-3 py-2 text-sm font-semibold text-gold-foreground">
-            Menunggu Verifikasi: {request.name}, {request.price}
-            {m.requestedAt ? `, ${formatDate(m.requestedAt)}` : ""}
-          </p>
-        )}
-      </div>
-      <div className="grid grid-cols-3 gap-2">
-        <Button
-          className="h-12 whitespace-normal px-2 text-sm font-semibold"
-          disabled={busy}
-          onClick={() => onSet("pro")}
-        >
-          Aktifkan PRO
-        </Button>
-        <Button
-          className="h-12 whitespace-normal px-2 text-sm font-semibold"
-          disabled={busy}
-          onClick={() => onSet("superpro")}
-        >
-          Aktifkan SUPER PRO
-        </Button>
-        <Button
-          variant="outline"
-          className="h-12 whitespace-normal px-2 text-sm font-semibold"
-          disabled={busy || (m.tier === "free" && m.status === "none")}
-          onClick={() => onSet("free")}
-        >
-          Jadikan FREE
-        </Button>
-      </div>
-    </li>
   );
 }
