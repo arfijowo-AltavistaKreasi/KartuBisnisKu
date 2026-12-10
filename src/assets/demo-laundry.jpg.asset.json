@@ -1,11 +1,7 @@
 {
-  "version": 1,
-  "asset_id": "292fd14a-237e-4906-a787-784232142502",
-  "project_id": "550b59d0-b302-42a0-a658-48a3b633ee4c",
-  "url": "/__l5e/assets-v1/292fd14a-237e-4906-a787-784232142502/demo-laundry.jpg",
-  "r2_key": "a/v1/550b59d0-b302-42a0-a658-48a3b633ee4c/292fd14a-237e-4906-a787-784232142502/demo-laundry.jpg",
-  "original_filename": "demo-laundry.jpg",
-  "size": 42618,
-  "content_type": "image/jpeg",
-  "created_at": "2026-12-07T15:44:04Z"
+  "url": "https://images.unsplash.com/photo-1545173168-9f1947eebb7f?w=800&q=80",
+  "alt": "Laundry Bersih Cepat",
+  "type": "image",
+  "width": 800,
+  "height": 600
 }
