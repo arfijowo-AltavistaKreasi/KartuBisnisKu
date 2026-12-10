@@ -113,15 +113,30 @@ export async function listMemberships(): Promise<Membership[]> {
   if (error) throw error;
   return (data ?? []).map(toMembership);
 }
-// === FIX V5.1 - Tanpa Supabase dulu ===
-export async function adminSetMembership(userId: string, tier: string, days: number = 365) {
+export async function adminSetMembership(
+  userId: string,
+  tier: string,
+  days: number = 365,
+): Promise<
+  | {
+      success: true;
+      data: { user_id: string; tier: string; expires_at: string };
+    }
+  | {
+      success: false;
+      error: string;
+    }
+> {
   try {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + days);
     const data = { user_id: userId, tier: tier, expires_at: expiresAt.toISOString() };
     localStorage.setItem("membership-" + userId, JSON.stringify(data));
     return { success: true, data };
-  } catch (e: any) {
-    return { success: false, error: e?.message || "Gagal set membership" };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Gagal set membership",
+    };
   }
 }

@@ -5,7 +5,7 @@ export function LogoMark({ className }: { className?: string }) {
     <span
       className={cn(
         "size-9 shrink-0 rounded-[22%] flex items-center justify-center bg-[#7A1F2B] text-[#E8B44A] font-bold text-xl font-serif leading-none",
-        className
+        className,
       )}
       aria-hidden
     >

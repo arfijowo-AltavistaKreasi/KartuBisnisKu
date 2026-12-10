@@ -432,28 +432,81 @@ export function initials(card: CardData): string {
     .map((w) => w.charAt(0).toUpperCase())
     .join("");
 }
-// === FIX V5.1 - Tanpa Supabase dulu, biar build lolos ===
-export async function loadCard(slug: string) {
+function isStoredCard(value: unknown): value is StoredCard {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function loadCard(slug: string): CardData | null {
+  if (typeof window === "undefined") return null;
+
   try {
-    const raw = localStorage.getItem("kartu-" + slug);
-    if (raw) return JSON.parse(raw);
-    const all = localStorage.getItem("kartubisnisku-cards");
-    if (all) {
-      const list = JSON.parse(all);
-      return list[slug] || null;
+    const raw = window.localStorage.getItem(`kartu-${slug}`);
+    if (raw) {
+      const saved: unknown = JSON.parse(raw);
+      return isStoredCard(saved) ? parseStoredCard(saved) : null;
     }
-    return null;
+
+    const all = window.localStorage.getItem("kartubisnisku-cards");
+    if (!all) return null;
+
+    const cards: unknown = JSON.parse(all);
+    if (!isStoredCard(cards)) return null;
+
+    const saved = cards[slug];
+    return isStoredCard(saved) ? parseStoredCard(saved) : null;
   } catch {
     return null;
   }
 }
 
-export async function publishCard(cardData: any) {
+export type PublishCardResult =
+  | {
+      success: true;
+      data: CardData;
+      slug: string;
+    }
+  | {
+      success: false;
+      error: string;
+    };
+
+function isLocalCardSlugTaken(slug: string): boolean {
+  if (DEMO_CARDS.some((card) => card.slug === slug)) return true;
+  if (window.localStorage.getItem(`kartu-${slug}`)) return true;
+
+  const cardsJson = window.localStorage.getItem("kartubisnisku-cards");
+  if (cardsJson) {
+    try {
+      const cards: unknown = JSON.parse(cardsJson);
+      if (isStoredCard(cards) && Object.hasOwn(cards, slug)) return true;
+    } catch {
+      // An unreadable legacy index should not prevent publishing a new card.
+    }
+  }
+
+  const legacyJson = window.localStorage.getItem(LEGACY_KEY);
+  if (legacyJson) {
+    try {
+      const cards: unknown = JSON.parse(legacyJson);
+      if (isStoredCard(cards) && Object.hasOwn(cards, slug)) return true;
+    } catch {
+      // Ignore corrupt legacy data when checking whether a new slug is available.
+    }
+  }
+
+  return false;
+}
+
+export function publishCard(cardData: CardData): PublishCardResult {
   try {
-    const slug = cardData.slug || cardData.username || "kartu";
-    localStorage.setItem("kartu-" + slug, JSON.stringify(cardData));
-    return { success: true, data: cardData };
-  } catch (e: any) {
-    return { success: false, error: e?.message || "Gagal publish kartu" };
+    const slug = cardData.slug || freeSlug(slugBase(cardData), isLocalCardSlugTaken);
+    const data = applyTierRules({ ...cardData, slug });
+    window.localStorage.setItem(`kartu-${slug}`, JSON.stringify(data));
+    return { success: true, data, slug };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Gagal publish kartu",
+    };
   }
 }

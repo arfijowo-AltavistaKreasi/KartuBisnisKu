@@ -275,13 +275,14 @@ function BuatPage() {
       setUpgradeTier(card.tier);
       return;
     }
-    try {
-      const saved = publishCard(card);
-      toast.success("Kartu kamu sudah terbit!");
-      void navigate({ to: "/k/$slug", params: { slug: saved.slug } });
-    } catch {
-      toast.error("Kartu gagal disimpan. Coba pakai foto yang lebih kecil.");
+    const saved = publishCard(card);
+    if (!saved.success) {
+      toast.error(saved.error || "Kartu gagal disimpan. Coba pakai foto yang lebih kecil.");
+      return;
     }
+
+    toast.success("Kartu kamu sudah terbit!");
+    void navigate({ to: "/k/$slug", params: { slug: saved.slug } });
   };
 
   return (
