@@ -26,10 +26,18 @@ type Order = {
 function AdminPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [isAdmin, setIsAdmin] = useState(localStorage.getItem("kb_admin") === "1");
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [checked, setChecked] = useState(false);
   const [error, setError] = useState("");
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && localStorage.getItem("kb_admin") === "1") {
+      setIsAdmin(true);
+    }
+    setChecked(true);
+  }, []);
 
   async function login() {
     setError("");
@@ -44,13 +52,16 @@ function AdminPage() {
     setLoading(false);
   }
 
-  async function loadOrders() {
-    setOrders([]);
+  if (!checked) {
+    return (
+      <div className="min-h-screen bg-muted/40">
+        <SiteHeader showCta={false} />
+        <main className="mx-auto max-w-md px-4 pt-10">
+          <p className="text-sm text-gray-500">Memuat...</p>
+        </main>
+      </div>
+    );
   }
-
-  useEffect(() => {
-    if (isAdmin) loadOrders();
-  }, [isAdmin]);
 
   if (!isAdmin) {
     return (
@@ -88,4 +99,22 @@ function AdminPage() {
           ) : (
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-left">
-                <tr><th className="px-4 py-2">Email</th><th className="px-
+                <tr><th className="px-4 py-2">Email</th><th className="px-4 py-2">Paket</th><th className="px-4 py-2">Status</th><th className="px-4 py-2">Email</th></tr>
+              </thead>
+              <tbody>
+                {orders.map((o) => (
+                  <tr key={o.id} className="border-t">
+                    <td className="px-4 py-2">{o.user_email}</td>
+                    <td className="px-4 py-2">{o.package}</td>
+                    <td className="px-4 py-2">{o.status}</td>
+                    <td className="px-4 py-2">{o.email_status === "terkirim" ? "✅ Terkirim" : "❌ Gagal / Belum"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
