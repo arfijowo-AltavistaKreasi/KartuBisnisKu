@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   applyTierRules,
   cardActions,
   DESCRIPTION_MAX,
   EMPTY_CARD,
+  loadCard,
   linkHref,
   normalizeWhatsApp,
+  publishCard,
   qrValue,
   type CardData,
   type CardLink,
@@ -24,6 +26,28 @@ const EIGHT_LINKS: CardLink[] = [
 ];
 
 const card = (patch: Partial<CardData>): CardData => ({ ...EMPTY_CARD, ...patch });
+
+const localStorageData = new Map<string, string>();
+
+beforeEach(() => {
+  Object.defineProperty(window, "localStorage", {
+    configurable: true,
+    value: {
+      clear: () => localStorageData.clear(),
+      getItem: (key: string) => localStorageData.get(key) ?? null,
+      key: (index: number) => Array.from(localStorageData.keys())[index] ?? null,
+      removeItem: (key: string) => localStorageData.delete(key),
+      setItem: (key: string, value: string) => localStorageData.set(key, value),
+      get length() {
+        return localStorageData.size;
+      },
+    },
+  });
+});
+
+afterEach(() => {
+  localStorageData.clear();
+});
 
 describe("templates per tier", () => {
   it("gives FREE only Coklat Krem and Putih Grey", () => {
@@ -62,6 +86,40 @@ describe("templates per tier", () => {
     expect(applyTierRules(card({ tier: "pro", templateId: "burgundy-gold" })).templateId).toBe(
       "burgundy-gold",
     );
+  });
+});
+
+describe("local card storage", () => {
+  it("publishes a typed card with a unique, reusable slug", () => {
+    const first = publishCard(
+      card({ fullName: "Dewi Lestari", businessName: "Bersih Kilat Laundry" }),
+    );
+
+    expect(first.success).toBe(true);
+    if (!first.success) return;
+
+    expect(first.slug).toBe("bersih-kilat-laundry");
+    expect(first.data.slug).toBe(first.slug);
+    expect(loadCard(first.slug)).toEqual(first.data);
+
+    const second = publishCard(
+      card({ fullName: "Dewi Lestari", businessName: "Bersih Kilat Laundry" }),
+    );
+
+    expect(second.success).toBe(true);
+    if (!second.success) return;
+    expect(second.slug).toBe("bersih-kilat-laundry-2");
+  });
+
+  it("loads cards from the legacy index and returns null for missing or invalid values", () => {
+    const savedCard = card({ slug: "toko-lama", fullName: "Pemilik Toko" });
+    window.localStorage.setItem("kartubisnisku-cards", JSON.stringify({ "toko-lama": savedCard }));
+
+    expect(loadCard("toko-lama")).toEqual(applyTierRules(savedCard));
+    expect(loadCard("not-found")).toBeNull();
+
+    window.localStorage.setItem("kartu-rusak", "not-json");
+    expect(loadCard("rusak")).toBeNull();
   });
 });
 

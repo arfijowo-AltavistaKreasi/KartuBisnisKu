@@ -84,7 +84,9 @@ export async function sendApprovalEmail(row: PaidRow): Promise<EmailStatus> {
 }
 
 /** "Pengingat Masa Berlaku": one email per plan period, to plans ending within REMINDER_DAYS. */
-export async function sendDueReminders(now: Date = new Date()): Promise<{ sent: number; failed: number }> {
+export async function sendDueReminders(
+  now: Date = new Date(),
+): Promise<{ sent: number; failed: number }> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const until = new Date(now.getTime() + REMINDER_DAYS * 86_400_000);
   const { data, error } = await supabaseAdmin

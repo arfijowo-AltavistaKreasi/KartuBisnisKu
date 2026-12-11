@@ -27,6 +27,14 @@ function publicClient() {
   });
 }
 
+function toCardJson(card: CardData): NonNullable<Json> {
+  const parsed: unknown = JSON.parse(JSON.stringify(card));
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("Card data must be a JSON object.");
+  }
+  return parsed as NonNullable<Json>;
+}
+
 /** The card as visitors see it today, or null when no card has that address. */
 export async function fetchPublicCard(slug: string): Promise<CardData | null> {
   const { data, error } = await publicClient().rpc("public_card", { _slug: slug });
@@ -54,10 +62,11 @@ export async function insertCard(card: CardData, ownerId: string | null): Promis
     const slug = freeSlug(base, (s) => taken.has(s));
     const { error: insertError } = await supabaseAdmin
       .from("cards")
-      .insert({ slug, owner_id: ownerId, data: { ...card, slug } as unknown as Json });
+      .insert({ slug, owner_id: ownerId, data: toCardJson({ ...card, slug }) });
     if (!insertError) return slug;
     // Someone took the address in between: try the next one.
-    if (insertError.code !== "23505") throw new Error(`Could not save card: ${insertError.message}`);
+    if (insertError.code !== "23505")
+      throw new Error(`Could not save card: ${insertError.message}`);
     taken.add(slug);
   }
   throw new Error("Could not find a free card address");
@@ -67,7 +76,7 @@ export async function updateCard(slug: string, card: CardData): Promise<void> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { error } = await supabaseAdmin
     .from("cards")
-    .update({ data: { ...card, slug } as unknown as Json, updated_at: new Date().toISOString() })
+    .update({ data: toCardJson({ ...card, slug }), updated_at: new Date().toISOString() })
     .eq("slug", slug);
   if (error) throw new Error(`Could not save card: ${error.message}`);
 }

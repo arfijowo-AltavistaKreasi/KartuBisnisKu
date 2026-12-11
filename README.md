@@ -24,3 +24,14 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Cloudflare Workers
+
+The TanStack Start/Nitro build is configured for Cloudflare Workers. Run `npm run build` to create
+the Worker bundle, or `npm run deploy:worker` to build and deploy it with Nitro. Authenticate the
+Cloudflare CLI before deploying. Setup instructions for the D1-backed admin routes are in
+[`CLOUDFLARE_ACCESS_SETUP.md`](./CLOUDFLARE_ACCESS_SETUP.md).
+
+The user-facing application continues to use its existing Lovable Auth and Supabase setup. The
+separate `/dashboard` and `/master` admin routes use Cloudflare Access and D1. Admin D1 records are
+metadata only; they do not update live user accounts, memberships, or cards.

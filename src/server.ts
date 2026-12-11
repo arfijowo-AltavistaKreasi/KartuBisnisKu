@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { handleAdminWorkerRequest } from "./lib/admin-worker";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -50,9 +51,13 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const adminResponse = await handleAdminWorkerRequest(request, env);
+      if (adminResponse) return adminResponse;
+
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const normalizedResponse = await normalizeCatastrophicSsrResponse(response);
+      return isAdminPageRequest(request) ? preventCaching(normalizedResponse) : normalizedResponse;
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {
@@ -62,3 +67,18 @@ export default {
     }
   },
 };
+
+function isAdminPageRequest(request: Request): boolean {
+  const pathname = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
+  return pathname === "/dashboard" || pathname === "/master";
+}
+
+function preventCaching(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "private, no-store");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
