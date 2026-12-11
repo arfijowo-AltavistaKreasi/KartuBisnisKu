@@ -14,7 +14,7 @@ export async function handleAdminWorkerRequest(
   workerEnvironment?: unknown,
 ): Promise<Response | null> {
   const url = new URL(request.url);
-  const environment = toAdminEnvironment(workerEnvironment);
+  const environment = await resolveAdminEnvironment(workerEnvironment);
   const isAdminApi = ADMIN_API_PATH.test(url.pathname);
   const pathname = url.pathname.replace(/\/+$/, "") || "/";
   const isAdminEntry = pathname === "/admin" || pathname.startsWith("/admin/");
@@ -59,9 +59,9 @@ export async function handleAdminWorkerRequest(
   return null;
 }
 
-function toAdminEnvironment(
+async function resolveAdminEnvironment(
   value: unknown,
-): AdminAccessEnvironment & AdminD1Environment {
+): Promise<AdminAccessEnvironment & AdminD1Environment> {
   const passed =
     typeof value === "object" && value !== null
       ? (value as Record<string, unknown>)
@@ -70,9 +70,22 @@ function toAdminEnvironment(
     typeof process !== "undefined" && typeof process.env === "object" && process.env !== null
       ? (process.env as Record<string, unknown>)
       : {};
+
+  let cfRuntimeEnv: Record<string, unknown> = {};
+  try {
+    const modName = "cloudflare:workers";
+    const cfWorkers = await import(/* @vite-ignore */ modName);
+    if (cfWorkers && typeof cfWorkers.env === "object" && cfWorkers.env !== null) {
+      cfRuntimeEnv = cfWorkers.env as Record<string, unknown>;
+    }
+  } catch {
+    // Abaikan jika berjalan di luar runtime Cloudflare Workers
+  }
+
   return {
     ...procEnv,
     ...passed,
+    ...cfRuntimeEnv,
   } as AdminAccessEnvironment & AdminD1Environment;
 }
 
