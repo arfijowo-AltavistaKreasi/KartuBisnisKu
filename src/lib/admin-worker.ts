@@ -1,3 +1,4 @@
+import { env as cfEnv } from "cloudflare:workers";
 import {
   getCloudflareAccessLoginUrl,
   handleCustomAdminAuthRoute,
@@ -11,7 +12,7 @@ const ADMIN_API_PATH = /^\/(?:dashboard|master)\/api\/.+$/;
 
 export async function handleAdminWorkerRequest(
   request: Request,
-  workerEnvironment: unknown,
+  workerEnvironment?: unknown,
 ): Promise<Response | null> {
   const url = new URL(request.url);
   const environment = toAdminEnvironment(workerEnvironment);
@@ -62,8 +63,18 @@ export async function handleAdminWorkerRequest(
 function toAdminEnvironment(
   value: unknown,
 ): AdminAccessEnvironment & AdminD1Environment {
-  if (typeof value !== "object" || value === null) return {};
-  return value as AdminAccessEnvironment & AdminD1Environment;
+  const passed =
+    typeof value === "object" && value !== null
+      ? (value as Record<string, unknown>)
+      : {};
+  const globalEnv =
+    typeof cfEnv === "object" && cfEnv !== null
+      ? (cfEnv as Record<string, unknown>)
+      : {};
+  return {
+    ...globalEnv,
+    ...passed,
+  } as AdminAccessEnvironment & AdminD1Environment;
 }
 
 function htmlResponse(title: string, message: string, status: number): Response {
