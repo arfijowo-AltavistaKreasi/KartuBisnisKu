@@ -39,11 +39,14 @@ class FakeStatement implements D1PreparedStatement {
 class FakeDatabase implements D1Database {
   readonly batchCalls: string[][] = [];
   readonly standaloneWrites: string[] = [];
+  readonly preparedQueries: FakeStatement[] = [];
   failBatch = false;
   userRows: Array<Record<string, unknown>> = [];
 
   prepare(query: string): D1PreparedStatement {
-    return new FakeStatement(this, query);
+    const statement = new FakeStatement(this, query);
+    this.preparedQueries.push(statement);
+    return statement;
   }
 
   async batch(statements: D1PreparedStatement[]): Promise<D1Result[]> {
@@ -82,6 +85,70 @@ function makeUserRow(index: number): Record<string, unknown> {
 }
 
 describe("D1 admin API", () => {
+  it("returns D1-backed overview statistics", async () => {
+    const response = await handleAdminApiRequest(
+      new Request("https://example.com/api/admin/stats"),
+      { DB: new FakeDatabase() },
+      ACTOR_EMAIL,
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      totalOrders: 0,
+      totalRevenue: 0,
+      totalCustomers: 0,
+      pendingOrders: 0,
+    });
+  });
+
+  it("filters and paginates recent orders with a customer join", async () => {
+    const database = new FakeDatabase();
+    const response = await handleAdminApiRequest(
+      new Request("https://example.com/api/admin/orders?status=paid&page=2&limit=5"),
+      { DB: database },
+      ACTOR_EMAIL,
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      data: [],
+      page: 2,
+      limit: 5,
+      total: 0,
+    });
+    expect(database.preparedQueries[0]?.query).toContain("LEFT JOIN admin_users");
+    expect(database.preparedQueries[0]?.query).toContain("WHERE o.status = ?");
+    expect(database.preparedQueries[0]?.values).toEqual(["paid", 5, 5]);
+  });
+
+  it("inserts a test order and audit record as an authenticated admin action", async () => {
+    const database = new FakeDatabase();
+    const response = await handleAdminApiRequest(
+      new Request("https://example.com/api/admin/orders/test", {
+        method: "POST",
+        headers: { Origin: "https://example.com" },
+      }),
+      { DB: database },
+      ACTOR_EMAIL,
+    );
+
+    expect(response.status).toBe(201);
+    await expect(response.json()).resolves.toMatchObject({ id: expect.any(String) });
+    expect(database.batchCalls).toHaveLength(1);
+    expect(database.batchCalls[0]?.[0]).toContain("INSERT INTO admin_orders");
+    expect(database.batchCalls[0]?.[1]).toContain("INSERT INTO admin_logs");
+  });
+
+  it("rejects unsupported order statuses", async () => {
+    const response = await handleAdminApiRequest(
+      new Request("https://example.com/api/admin/orders?status=not-a-status"),
+      { DB: new FakeDatabase() },
+      ACTOR_EMAIL,
+    );
+
+    expect(response.status).toBe(400);
+  });
+
   it("pages beyond the former user limit and returns a stable next offset", async () => {
     const database = new FakeDatabase();
     database.userRows = Array.from({ length: PAGE_SIZE + 1 }, (_, index) => makeUserRow(index));

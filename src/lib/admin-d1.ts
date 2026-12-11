@@ -56,6 +56,29 @@ export interface AdminOrder {
   status: AdminOrderStatus;
   email_status: string;
   created_at: string;
+  customer_name?: string | null;
+  customer_business?: string | null;
+}
+
+export interface AdminStats {
+  totalOrders: number;
+  totalRevenue: number;
+  totalCustomers: number;
+  pendingOrders: number;
+}
+
+export interface AdminOrderPage {
+  data: AdminOrder[];
+  page: number;
+  limit: number;
+  total: number;
+}
+
+export interface AdminCustomerPage {
+  data: AdminUser[];
+  page: number;
+  limit: number;
+  total: number;
 }
 
 export interface AdminCard {
@@ -340,6 +363,29 @@ export async function handleAdminApiRequest(
     const database = getDB(environment);
     const url = new URL(request.url);
 
+    if (url.pathname.startsWith("/api/admin/")) {
+      if (request.method === "GET" && url.pathname === "/api/admin/stats") {
+        return jsonResponse(await getAdminStats(database));
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/admin/orders") {
+        return jsonResponse(await getAdminOrders(database, url));
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/admin/customers") {
+        return jsonResponse(await getAdminCustomers(database, url));
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/admin/orders/test") {
+        if (request.headers.get("origin") !== url.origin) {
+          throw new AdminApiError("Permintaan lintas origin ditolak.", 403);
+        }
+        return jsonResponse(await createTestOrder(database, actorEmail), 201);
+      }
+
+      return jsonResponse({ error: "Admin endpoint not found." }, 404);
+    }
+
     const apiBase = url.pathname.startsWith("/master/api/") ? "/master/api" : "/dashboard/api";
 
     if (request.method === "GET" && url.pathname === `${apiBase}/data`) {
@@ -385,6 +431,136 @@ export async function handleAdminApiRequest(
     console.error("D1 admin request failed", error);
     return jsonResponse({ error: "D1 admin request failed." }, 500);
   }
+}
+
+async function getAdminStats(database: D1Database): Promise<AdminStats> {
+  const [orders, customers] = await Promise.all([
+    database
+      .prepare(
+        `SELECT COUNT(*) AS totalOrders,
+          COALESCE(SUM(CASE WHEN status = 'paid' THEN amount ELSE 0 END), 0) AS totalRevenue,
+          COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS pendingOrders
+         FROM admin_orders`,
+      )
+      .first<Pick<AdminStats, "totalOrders" | "totalRevenue" | "pendingOrders">>(),
+    database.prepare("SELECT COUNT(*) AS totalCustomers FROM admin_users").first<{
+      totalCustomers: number;
+    }>(),
+  ]);
+
+  return {
+    totalOrders: Number(orders?.totalOrders ?? 0),
+    totalRevenue: Number(orders?.totalRevenue ?? 0),
+    totalCustomers: Number(customers?.totalCustomers ?? 0),
+    pendingOrders: Number(orders?.pendingOrders ?? 0),
+  };
+}
+
+async function getAdminOrders(database: D1Database, url: URL): Promise<AdminOrderPage> {
+  const { page, limit, offset } = readPage(url);
+  const statusValue = url.searchParams.get("status");
+  if (statusValue && !["pending", "paid", "refunded", "free"].includes(statusValue)) {
+    throw new AdminApiError("Invalid order status.", 400);
+  }
+
+  const whereClause = statusValue ? "WHERE o.status = ?" : "";
+  const values = statusValue ? [statusValue] : [];
+  const [orders, count] = await Promise.all([
+    database
+      .prepare(
+        `SELECT o.id, o.user_email, o.package, o.amount, o.status, o.email_status,
+          o.created_at, u.name AS customer_name, u.business AS customer_business
+         FROM admin_orders o
+         LEFT JOIN admin_users u ON lower(u.email) = lower(o.user_email)
+         ${whereClause}
+         ORDER BY o.created_at DESC, o.id DESC LIMIT ? OFFSET ?`,
+      )
+      .bind(...values, limit, offset)
+      .all<AdminOrder>(),
+    database
+      .prepare(`SELECT COUNT(*) AS total FROM admin_orders o ${whereClause}`)
+      .bind(...values)
+      .first<{ total: number }>(),
+  ]);
+
+  return {
+    data: orders.results ?? [],
+    page,
+    limit,
+    total: Number(count?.total ?? 0),
+  };
+}
+
+async function getAdminCustomers(database: D1Database, url: URL): Promise<AdminCustomerPage> {
+  const { page, limit, offset } = readPage(url);
+  const [customers, count] = await Promise.all([
+    database
+      .prepare(
+        `SELECT id, name, email, business, card_link AS cardLink, tier,
+          joined_month AS joinedMonth, joined_year AS joinedYear,
+          expires_at AS expiresAt, warnings, card_status AS cardStatus,
+          is_founder AS isFounder, last_updated_by AS lastUpdatedBy,
+          created_at AS createdAt
+         FROM admin_users ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      )
+      .bind(limit, offset)
+      .all<AdminUser>(),
+    database.prepare("SELECT COUNT(*) AS total FROM admin_users").first<{ total: number }>(),
+  ]);
+
+  return {
+    data: (customers.results ?? []).map((customer) => ({
+      ...customer,
+      isFounder: Boolean(customer.isFounder),
+    })),
+    page,
+    limit,
+    total: Number(count?.total ?? 0),
+  };
+}
+
+async function createTestOrder(database: D1Database, actorEmail: string): Promise<{ id: string }> {
+  const id = crypto.randomUUID();
+  const customer = await database
+    .prepare("SELECT email FROM admin_users ORDER BY created_at ASC, id ASC LIMIT 1")
+    .first<{ email: string }>();
+  const email = customer?.email ?? `order-test-${id}@example.invalid`;
+  const createdAt = nowIso();
+  await saveLoggedAction(
+    database,
+    [
+      database
+        .prepare(
+          `INSERT INTO admin_orders
+            (id, user_email, package, amount, status, email_status, created_at)
+           VALUES (?, ?, 'test', 0, 'pending', 'belum_kirim', ?)`,
+        )
+        .bind(id, email, createdAt),
+    ],
+    actorEmail,
+    "order.test.create",
+    "order",
+    id,
+  );
+  return { id };
+}
+
+function readPage(url: URL): { page: number; limit: number; offset: number } {
+  const pageValue = url.searchParams.get("page") ?? "1";
+  const limitValue = url.searchParams.get("limit") ?? "10";
+  const page = Number(pageValue);
+  const limit = Number(limitValue);
+  if (
+    !/^[1-9]\d*$/.test(pageValue) ||
+    !/^[1-9]\d*$/.test(limitValue) ||
+    !Number.isSafeInteger(page) ||
+    !Number.isSafeInteger(limit) ||
+    limit > 100 ||
+    page - 1 > Math.floor(Number.MAX_SAFE_INTEGER / limit)
+  ) {
+    throw new AdminApiError("Invalid pagination.", 400);
+  }
+  return { page, limit, offset: (page - 1) * limit };
 }
 
 async function getAdminData(database: D1Database, offset: number): Promise<AdminDatabasePage> {

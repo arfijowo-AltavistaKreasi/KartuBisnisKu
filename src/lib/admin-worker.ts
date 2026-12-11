@@ -1,8 +1,9 @@
 import { verifyCloudflareAccess } from "./admin-access";
 import { handleAdminApiRequest, type AdminD1Environment } from "./admin-d1";
 
-const ADMIN_PAGES = new Set(["/dashboard", "/master"]);
-const ADMIN_API_PATH = /^\/(?:dashboard|master)\/api\/.+$/;
+const ADMIN_PAGES = new Set(["/admin", "/dashboard", "/master"]);
+const ADMIN_API_PATH = /^(?:\/api\/admin(?:\/.*)?|\/(?:dashboard|master)\/api\/.+)$/;
+const D1_ADMIN_API_PATH = /^\/api\/admin(?:\/|$)/;
 
 export async function handleAdminWorkerRequest(
   request: Request,
@@ -11,6 +12,7 @@ export async function handleAdminWorkerRequest(
   const url = new URL(request.url);
   const environment = toAdminEnvironment(workerEnvironment);
   const isAdminApi = ADMIN_API_PATH.test(url.pathname);
+  const isD1AdminApi = D1_ADMIN_API_PATH.test(url.pathname);
   const isAdminPage = ADMIN_PAGES.has(url.pathname.replace(/\/+$/, "") || "/");
 
   if (!isAdminApi && !isAdminPage) return null;
@@ -19,7 +21,7 @@ export async function handleAdminWorkerRequest(
     if (isAdminApi) {
       return Response.json(
         { error: "Mode Dev - Aktifkan Cloudflare Access di production." },
-        { status: 403, headers: { "Cache-Control": "no-store" } },
+        { status: isD1AdminApi ? 401 : 403, headers: { "Cache-Control": "no-store" } },
       );
     }
     return htmlResponse(
@@ -34,7 +36,7 @@ export async function handleAdminWorkerRequest(
     if (isAdminApi) {
       return Response.json(
         { error: "Akses Ditolak - Login Admin Diperlukan." },
-        { status: 403, headers: { "Cache-Control": "no-store" } },
+        { status: isD1AdminApi ? 401 : 403, headers: { "Cache-Control": "no-store" } },
       );
     }
     return htmlResponse(
