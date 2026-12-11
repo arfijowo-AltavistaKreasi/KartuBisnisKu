@@ -11,4 +11,16 @@
       "migrations_dir": "cloudflare/migrations",
     },
   ],
+  "previews": {
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_id": "810bfe82-9db2-4a8e-ae73-cb91329957dc"
+      },
+      {
+        "binding": "DB-kartubisnisku",
+        "database_id": "810bfe82-9db2-4a8e-ae73-cb91329957dc"
+      }
+    ]
+  }
 }
