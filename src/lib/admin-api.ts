@@ -8,7 +8,7 @@ interface ApiResponse {
 
 export type AdminScope = "dashboard" | "master";
 
-export async function loadAdminDatabase(scope: AdminScope = "dashboard"): Promise<AdminDatabase> {
+export async function loadAdminData(scope: AdminScope = "dashboard"): Promise<AdminDatabase> {
   const response = await fetch(`/${scope}/api/data`, {
     credentials: "include",
     cache: "no-store",
