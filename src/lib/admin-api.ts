@@ -1,4 +1,10 @@
-import type { AdminAction, AdminDatabase, AdminDatabasePage } from "./admin-d1";
+import type {
+  AdminAction,
+  AdminDatabase,
+  AdminDatabasePage,
+  AdminOrderPage,
+  AdminStats,
+} from "./admin-d1";
 
 interface DataPageResponse extends AdminDatabasePage {
   error?: string;
@@ -9,7 +15,39 @@ interface ActionResponse {
   error?: string;
 }
 
+export interface AdminOverview {
+  stats: AdminStats;
+  orders: AdminOrderPage;
+}
+
+interface ApiError {
+  error?: string;
+}
+
 type AdminApiScope = "dashboard" | "master";
+
+export async function loadAdminOverview(): Promise<AdminOverview> {
+  const [statsResponse, ordersResponse] = await Promise.all([
+    fetch("/api/admin/stats", { cache: "no-store" }),
+    fetch("/api/admin/orders?page=1&limit=8", { cache: "no-store" }),
+  ]);
+  const [stats, orders] = await Promise.all([
+    readJson<AdminStats>(statsResponse, "Statistik admin tidak dapat dimuat."),
+    readJson<AdminOrderPage>(ordersResponse, "Order terbaru tidak dapat dimuat."),
+  ]);
+  return { stats, orders };
+}
+
+export async function createAdminTestOrder(): Promise<void> {
+  const response = await fetch("/api/admin/orders/test", {
+    method: "POST",
+    cache: "no-store",
+  });
+  const payload = (await response.json()) as { id?: string; error?: string };
+  if (!response.ok || !payload.id) {
+    throw new Error(payload.error ?? "Order tes tidak dapat dibuat.");
+  }
+}
 
 export async function loadAdminData(scope: AdminApiScope = "dashboard"): Promise<AdminDatabase> {
   const data: AdminDatabase = {
@@ -79,4 +117,12 @@ async function readDataPage(response: Response): Promise<AdminDatabasePage> {
     data: payload.data,
     nextOffset: payload.nextOffset,
   };
+}
+
+async function readJson<T>(response: Response, fallback: string): Promise<T> {
+  const payload = (await response.json()) as T & ApiError;
+  if (!response.ok) {
+    throw new Error(payload.error ?? fallback);
+  }
+  return payload;
 }

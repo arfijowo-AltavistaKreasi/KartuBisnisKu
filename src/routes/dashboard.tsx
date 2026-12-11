@@ -2,7 +2,13 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { loadAdminData, sendAdminAction } from "@/lib/admin-api";
+import {
+  createAdminTestOrder,
+  loadAdminData,
+  loadAdminOverview,
+  sendAdminAction,
+  type AdminOverview,
+} from "@/lib/admin-api";
 import {
   type AdminAction,
   type AdminDatabase,
@@ -82,9 +88,10 @@ interface UserForm {
   expiresAt: string;
 }
 
-function DashboardPage() {
+export function DashboardPage() {
   const [runtime, setRuntime] = useState<RuntimeState>("checking");
   const [data, setData] = useState<AdminDatabase | null>(null);
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>("database");
@@ -173,7 +180,9 @@ function DashboardPage() {
   const loadDatabase = useCallback(async (): Promise<void> => {
     setLoadError("");
     try {
-      setData(await loadAdminData());
+      const [database, adminOverview] = await Promise.all([loadAdminData(), loadAdminOverview()]);
+      setData(database);
+      setOverview(adminOverview);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Data admin tidak dapat dimuat.";
       setLoadError(message);
@@ -193,13 +202,33 @@ function DashboardPage() {
   async function runAction(action: AdminAction, successMessage: string): Promise<boolean> {
     setBusy(true);
     try {
-      setData(await sendAdminAction(action));
+      const database = await sendAdminAction(action);
+      const adminOverview = await loadAdminOverview();
+      setData(database);
+      setOverview(adminOverview);
       toast.success(successMessage);
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Perubahan belum berhasil disimpan.";
       toast.error(message);
       return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addTestOrder(): Promise<void> {
+    setBusy(true);
+    try {
+      await createAdminTestOrder();
+      const [database, adminOverview] = await Promise.all([loadAdminData(), loadAdminOverview()]);
+      setLoadError("");
+      setData(database);
+      setOverview(adminOverview);
+      toast.success("Order tes berhasil dibuat.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Order tes tidak dapat dibuat.";
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -378,6 +407,67 @@ function DashboardPage() {
             Muat ulang
           </Button>
         </header>
+
+        <section className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <StatCard label="Total order" value={overview?.stats.totalOrders ?? "—"} />
+            <StatCard
+              label="Total revenue"
+              value={formatRupiah(overview?.stats.totalRevenue ?? 0)}
+            />
+            <StatCard label="Total customer" value={overview?.stats.totalCustomers ?? "—"} />
+            <StatCard label="Order pending" value={overview?.stats.pendingOrders ?? "—"} />
+          </div>
+        </section>
+
+        <section className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+          <h2 className="text-lg font-bold text-foreground">Order Terbaru</h2>
+          {!overview ? (
+            <p className="text-sm text-muted-foreground">Memuat order...</p>
+          ) : overview.orders.data.length === 0 ? (
+            <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-border px-4 py-8 text-center">
+              <p className="font-medium text-foreground">Belum ada order</p>
+              <p className="text-sm text-muted-foreground">
+                Order yang tersimpan di D1 akan muncul di sini.
+              </p>
+              <Button type="button" disabled={busy} onClick={() => void addTestOrder()}>
+                Buat Order Tes
+              </Button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead className="border-b border-border text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Customer</th>
+                    <th className="px-3 py-2 font-medium">Paket</th>
+                    <th className="px-3 py-2 font-medium">Jumlah</th>
+                    <th className="px-3 py-2 font-medium">Status</th>
+                    <th className="px-3 py-2 font-medium">Tanggal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {overview.orders.data.map((order) => (
+                    <tr key={order.id} className="border-b border-border last:border-0">
+                      <td className="px-3 py-3">
+                        <p className="font-medium text-foreground">
+                          {order.customer_name || order.user_email}
+                        </p>
+                        {order.customer_name && (
+                          <p className="text-xs text-muted-foreground">{order.user_email}</p>
+                        )}
+                      </td>
+                      <td className="px-3 py-3">{order.package}</td>
+                      <td className="px-3 py-3">{formatRupiah(order.amount)}</td>
+                      <td className="px-3 py-3 capitalize">{order.status}</td>
+                      <td className="px-3 py-3">{formatDate(order.created_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
 
         <nav className="flex gap-2 overflow-x-auto pb-2" aria-label="Tab dashboard admin">
           {TABS.map((tab) => (
