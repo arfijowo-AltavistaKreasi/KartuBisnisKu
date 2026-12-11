@@ -1,4 +1,9 @@
-import { getCloudflareAccessLoginUrl, verifyCloudflareAccess } from "./admin-access";
+import {
+  getCloudflareAccessLoginUrl,
+  handleCustomAdminAuthRoute,
+  verifyCloudflareAccess,
+  type AdminAccessEnvironment,
+} from "./admin-access";
 import { handleAdminApiRequest, type AdminD1Environment } from "./admin-d1";
 
 const ADMIN_PAGES = new Set(["/admin", "/dashboard", "/master"]);
@@ -17,23 +22,12 @@ export async function handleAdminWorkerRequest(
 
   if (!isAdminApi && !isAdminPage) return null;
 
-  if (isLocalhost(url.hostname)) {
-    if (isAdminApi) {
-      return Response.json(
-        { error: "Mode Dev - Aktifkan Cloudflare Access di production." },
-        { status: 403, headers: { "Cache-Control": "no-store" } },
-      );
-    }
-    return htmlResponse(
-      "Mode Dev - Aktifkan Cloudflare Access di production",
-      "Akses admin hanya tersedia melalui Cloudflare Access di production.",
-      200,
-    );
-  }
+  const authResponse = await handleCustomAdminAuthRoute(request, environment);
+  if (authResponse) return authResponse;
 
   const identity = await verifyCloudflareAccess(request, environment);
   if (!identity) {
-    if (isAdminEntry) {
+    if (isAdminPage) {
       const loginUrl = getCloudflareAccessLoginUrl(request, environment);
       if (loginUrl) {
         return new Response(null, {
@@ -54,7 +48,7 @@ export async function handleAdminWorkerRequest(
     }
     return htmlResponse(
       "Akses Ditolak - Login Admin Diperlukan",
-      "Silakan masuk melalui Cloudflare Access menggunakan akun admin.",
+      "Silakan masuk melalui halaman login menggunakan akun admin.",
       403,
     );
   }
@@ -65,13 +59,11 @@ export async function handleAdminWorkerRequest(
   return null;
 }
 
-function toAdminEnvironment(value: unknown): AdminD1Environment {
+function toAdminEnvironment(
+  value: unknown,
+): AdminAccessEnvironment & AdminD1Environment {
   if (typeof value !== "object" || value === null) return {};
-  return value as AdminD1Environment;
-}
-
-function isLocalhost(hostname: string): boolean {
-  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+  return value as AdminAccessEnvironment & AdminD1Environment;
 }
 
 function htmlResponse(title: string, message: string, status: number): Response {
