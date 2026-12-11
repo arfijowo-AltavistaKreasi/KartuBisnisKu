@@ -1,7 +1,7 @@
-import { verifyCloudflareAccess } from "./admin-access";
+import { getCloudflareAccessLoginUrl, verifyCloudflareAccess } from "./admin-access";
 import { handleAdminApiRequest, type AdminD1Environment } from "./admin-d1";
 
-const ADMIN_PAGES = new Set(["/dashboard", "/master"]);
+const ADMIN_PAGES = new Set(["/admin", "/dashboard", "/master"]);
 const ADMIN_API_PATH = /^\/(?:dashboard|master)\/api\/.+$/;
 
 export async function handleAdminWorkerRequest(
@@ -11,7 +11,9 @@ export async function handleAdminWorkerRequest(
   const url = new URL(request.url);
   const environment = toAdminEnvironment(workerEnvironment);
   const isAdminApi = ADMIN_API_PATH.test(url.pathname);
-  const isAdminPage = ADMIN_PAGES.has(url.pathname.replace(/\/+$/, "") || "/");
+  const pathname = url.pathname.replace(/\/+$/, "") || "/";
+  const isAdminEntry = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isAdminPage = ADMIN_PAGES.has(pathname) || isAdminEntry;
 
   if (!isAdminApi && !isAdminPage) return null;
 
@@ -31,6 +33,19 @@ export async function handleAdminWorkerRequest(
 
   const identity = await verifyCloudflareAccess(request, environment);
   if (!identity) {
+    if (isAdminEntry) {
+      const loginUrl = getCloudflareAccessLoginUrl(request, environment);
+      if (loginUrl) {
+        return new Response(null, {
+          status: 302,
+          headers: {
+            "Cache-Control": "private, no-store",
+            Location: loginUrl,
+          },
+        });
+      }
+    }
+
     if (isAdminApi) {
       return Response.json(
         { error: "Akses Ditolak - Login Admin Diperlukan." },

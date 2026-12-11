@@ -1,6 +1,7 @@
 export interface AdminAccessEnvironment {
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
+  CF_ACCESS_ADMIN_AUD?: string;
   CF_ACCESS_ALLOWED_EMAILS?: string;
 }
 
@@ -136,6 +137,22 @@ function normalizeTeamDomain(value: string | undefined): string | null {
     return null;
   }
   return domain;
+}
+
+export function getCloudflareAccessLoginUrl(
+  request: Request,
+  environment: AdminAccessEnvironment,
+): string | null {
+  const teamDomain = normalizeTeamDomain(environment.CF_ACCESS_TEAM_DOMAIN);
+  const audience = environment.CF_ACCESS_ADMIN_AUD?.trim();
+  if (!teamDomain || !audience) return null;
+
+  const loginUrl = new URL(
+    `/cdn-cgi/access/login/${encodeURIComponent(audience)}`,
+    `https://${teamDomain}`,
+  );
+  loginUrl.searchParams.set("redirect_url", request.url);
+  return loginUrl.toString();
 }
 
 function decodeJsonSegment(segment: string): Record<string, unknown> | null {
