@@ -69,7 +69,6 @@ export async function handleCustomAdminAuthRoute(
   const url = new URL(request.url);
   const pathname = url.pathname.replace(/\/+$/, "") || "/";
 
-  // 1. Proses Logout (/admin/logout)
   if (pathname === "/admin/logout") {
     return new Response(null, {
       status: 302,
@@ -81,20 +80,42 @@ export async function handleCustomAdminAuthRoute(
     });
   }
 
-  // 2. Halaman & Proses Login (/admin/login)
   if (pathname === "/admin/login") {
     const redirectTarget = sanitizeRedirect(url.searchParams.get("redirect"));
 
     if (request.method === "POST") {
       const formData = await request.formData();
       const email = String(formData.get("email") ?? "").trim().toLowerCase();
-      const password = String(formData.get("password") ?? "");
+      const password = String(formData.get("password") ?? "").trim();
       const target = sanitizeRedirect(String(formData.get("redirect") ?? redirectTarget));
 
-      const users = parseAdminUsers(environment.ADMIN_USERS);
+      const rawUsers = environment.ADMIN_USERS;
       const secret = environment.JWT_SECRET?.trim();
 
-      if (secret && email && Object.prototype.hasOwnProperty.call(users, email) && users[email] === password) {
+      if (!rawUsers) {
+        return new Response(
+          renderLoginHtml("Konfigurasi Error: Secret ADMIN_USERS tidak terbaca di Worker.", target),
+          { status: 500, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
+        );
+      }
+
+      if (!secret) {
+        return new Response(
+          renderLoginHtml("Konfigurasi Error: Secret JWT_SECRET tidak terbaca di Worker.", target),
+          { status: 500, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
+        );
+      }
+
+      const users = parseAdminUsers(rawUsers);
+      const userCount = Object.keys(users).length;
+      if (userCount === 0) {
+        return new Response(
+          renderLoginHtml("Konfigurasi Error: Format JSON ADMIN_USERS tidak valid.", target),
+          { status: 500, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
+        );
+      }
+
+      if (email && Object.prototype.hasOwnProperty.call(users, email) && users[email] === password) {
         const token = await createSessionToken(email, secret);
         return new Response(null, {
           status: 302,
@@ -132,12 +153,13 @@ export async function handleCustomAdminAuthRoute(
 function parseAdminUsers(raw: string | undefined): Record<string, string> {
   if (!raw) return {};
   try {
-    const parsed = JSON.parse(raw) as unknown;
+    const cleaned = raw.replace(/[\u201C\u201D]/g, '"').trim();
+    const parsed = JSON.parse(cleaned) as unknown;
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
     const normalized: Record<string, string> = {};
     for (const [key, val] of Object.entries(parsed)) {
       if (typeof val === "string") {
-        normalized[key.trim().toLowerCase()] = val;
+        normalized[key.trim().toLowerCase()] = val.trim();
       }
     }
     return normalized;
