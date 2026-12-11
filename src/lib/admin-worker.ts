@@ -1,4 +1,3 @@
-import { env as cfEnv } from "cloudflare:workers";
 import {
   getCloudflareAccessLoginUrl,
   handleCustomAdminAuthRoute,
@@ -67,12 +66,12 @@ function toAdminEnvironment(
     typeof value === "object" && value !== null
       ? (value as Record<string, unknown>)
       : {};
-  const globalEnv =
-    typeof cfEnv === "object" && cfEnv !== null
-      ? (cfEnv as Record<string, unknown>)
+  const procEnv =
+    typeof process !== "undefined" && typeof process.env === "object" && process.env !== null
+      ? (process.env as Record<string, unknown>)
       : {};
   return {
-    ...globalEnv,
+    ...procEnv,
     ...passed,
   } as AdminAccessEnvironment & AdminD1Environment;
 }
