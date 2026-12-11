@@ -132,6 +132,13 @@ export interface AdminDatabase {
   logs: AdminLog[];
 }
 
+export interface AdminDatabasePage {
+  data: AdminDatabase;
+  nextOffset: number | null;
+}
+
+const ADMIN_DATA_PAGE_SIZE = 250;
+
 const userCreateSchema = z.object({
   type: z.literal("user.create"),
   name: z.string().trim().min(1).max(120),
@@ -336,7 +343,17 @@ export async function handleAdminApiRequest(
     const apiBase = url.pathname.startsWith("/master/api/") ? "/master/api" : "/dashboard/api";
 
     if (request.method === "GET" && url.pathname === `${apiBase}/data`) {
-      return jsonResponse({ data: await getAdminData(database) });
+      const offsetValue = url.searchParams.get("offset") ?? "0";
+      const offset = Number(offsetValue);
+      if (
+        !/^\d+$/.test(offsetValue) ||
+        !Number.isSafeInteger(offset) ||
+        offset > Number.MAX_SAFE_INTEGER - ADMIN_DATA_PAGE_SIZE
+      ) {
+        throw new AdminApiError("Invalid data page offset.", 400);
+      }
+
+      return jsonResponse(await getAdminData(database, offset));
     }
 
     if (request.method === "POST" && url.pathname === `${apiBase}/action`) {
@@ -357,7 +374,7 @@ export async function handleAdminApiRequest(
       }
 
       await applyAdminAction(database, parsed.data, actorEmail);
-      return jsonResponse({ data: await getAdminData(database) });
+      return jsonResponse({ success: true });
     }
 
     return jsonResponse({ error: "Admin endpoint not found." }, 404);
@@ -370,7 +387,7 @@ export async function handleAdminApiRequest(
   }
 }
 
-async function getAdminData(database: D1Database): Promise<AdminDatabase> {
+async function getAdminData(database: D1Database, offset: number): Promise<AdminDatabasePage> {
   const [users, orders, cards, vouchers, reports, tickets, broadcasts, blockedEmails, logs] =
     await Promise.all([
       database
@@ -380,81 +397,115 @@ async function getAdminData(database: D1Database): Promise<AdminDatabase> {
             expires_at AS expiresAt, warnings, card_status AS cardStatus,
             is_founder AS isFounder, last_updated_by AS lastUpdatedBy,
             created_at AS createdAt
-           FROM admin_users ORDER BY created_at DESC LIMIT 1000`,
+           FROM admin_users ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
         )
+        .bind(ADMIN_DATA_PAGE_SIZE, offset)
         .all<AdminUser>(),
       database
         .prepare(
           `SELECT id, user_email, package, amount, status, email_status, created_at
-           FROM admin_orders ORDER BY created_at DESC LIMIT 1000`,
+           FROM admin_orders ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
         )
+        .bind(ADMIN_DATA_PAGE_SIZE, offset)
         .all<AdminOrder>(),
       database
         .prepare(
           `SELECT id, user_email AS userEmail, card_link AS cardLink,
             card_data AS cardData, status, created_at AS createdAt
-           FROM admin_cards ORDER BY created_at DESC LIMIT 1000`,
+           FROM admin_cards ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
         )
+        .bind(ADMIN_DATA_PAGE_SIZE, offset)
         .all<AdminCard>(),
       database
         .prepare(
           `SELECT id, code, discount_amount AS discountAmount,
             used_count AS usedCount, max_use AS maxUse,
             is_active AS isActive, created_at AS createdAt
-           FROM admin_vouchers ORDER BY created_at DESC LIMIT 1000`,
+           FROM admin_vouchers ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
         )
+        .bind(ADMIN_DATA_PAGE_SIZE, offset)
         .all<AdminVoucher>(),
       database
         .prepare(
           `SELECT id, reporter, reported_card AS reportedCard, reason, status,
             created_at AS createdAt
-           FROM admin_reports ORDER BY created_at DESC LIMIT 1000`,
+           FROM admin_reports ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
         )
+        .bind(ADMIN_DATA_PAGE_SIZE, offset)
         .all<AdminReport>(),
       database
         .prepare(
           `SELECT id, user_email AS userEmail, subject, message, status,
             created_at AS createdAt
-           FROM admin_tickets ORDER BY created_at DESC LIMIT 1000`,
+           FROM admin_tickets ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
         )
+        .bind(ADMIN_DATA_PAGE_SIZE, offset)
         .all<AdminTicket>(),
       database
         .prepare(
           `SELECT id, title, body, created_by AS createdBy, created_at AS createdAt
-           FROM admin_broadcasts ORDER BY created_at DESC LIMIT 1000`,
+           FROM admin_broadcasts ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
         )
+        .bind(ADMIN_DATA_PAGE_SIZE, offset)
         .all<AdminBroadcast>(),
       database
         .prepare(
           `SELECT email, reason, created_by AS createdBy, created_at AS createdAt
-           FROM admin_blocked_emails ORDER BY created_at DESC LIMIT 1000`,
+           FROM admin_blocked_emails ORDER BY created_at DESC, email DESC LIMIT ? OFFSET ?`,
         )
+        .bind(ADMIN_DATA_PAGE_SIZE, offset)
         .all<AdminBlockedEmail>(),
       database
         .prepare(
           `SELECT id, actor_email AS actorEmail, action, target_type AS targetType,
             target_id AS targetId, reason, created_at AS createdAt
-           FROM admin_logs ORDER BY created_at DESC LIMIT 2000`,
+           FROM admin_logs ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
         )
+        .bind(ADMIN_DATA_PAGE_SIZE, offset)
         .all<AdminLog>(),
     ]);
 
+  const userRows = users.results ?? [];
+  const orderRows = orders.results ?? [];
+  const cardRows = cards.results ?? [];
+  const voucherRows = vouchers.results ?? [];
+  const reportRows = reports.results ?? [];
+  const ticketRows = tickets.results ?? [];
+  const broadcastRows = broadcasts.results ?? [];
+  const blockedEmailRows = blockedEmails.results ?? [];
+  const logRows = logs.results ?? [];
+
   return {
-    users: (users.results ?? []).map((user) => ({
-      ...user,
-      isFounder: Boolean(user.isFounder),
-    })),
-    orders: orders.results ?? [],
-    cards: cards.results ?? [],
-    vouchers: (vouchers.results ?? []).map((voucher) => ({
-      ...voucher,
-      isActive: Boolean(voucher.isActive),
-    })),
-    reports: reports.results ?? [],
-    tickets: tickets.results ?? [],
-    broadcasts: broadcasts.results ?? [],
-    blockedEmails: blockedEmails.results ?? [],
-    logs: logs.results ?? [],
+    data: {
+      users: userRows.map((user) => ({
+        ...user,
+        isFounder: Boolean(user.isFounder),
+      })),
+      orders: orderRows,
+      cards: cardRows,
+      vouchers: voucherRows.map((voucher) => ({
+        ...voucher,
+        isActive: Boolean(voucher.isActive),
+      })),
+      reports: reportRows,
+      tickets: ticketRows,
+      broadcasts: broadcastRows,
+      blockedEmails: blockedEmailRows,
+      logs: logRows,
+    },
+    nextOffset: [
+      userRows,
+      orderRows,
+      cardRows,
+      voucherRows,
+      reportRows,
+      ticketRows,
+      broadcastRows,
+      blockedEmailRows,
+      logRows,
+    ].some((result) => result.length === ADMIN_DATA_PAGE_SIZE)
+      ? offset + ADMIN_DATA_PAGE_SIZE
+      : null,
   };
 }
 
