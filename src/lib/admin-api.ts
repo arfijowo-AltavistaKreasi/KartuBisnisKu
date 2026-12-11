@@ -1,82 +1,48 @@
-import type { AdminAction, AdminDatabase, AdminDatabasePage } from "./admin-d1";
+import type { AdminAction, AdminDatabase } from "./admin-d1";
 
-interface DataPageResponse extends AdminDatabasePage {
+interface ApiResponse {
+  data?: AdminDatabase;
+  nextOffset?: number | null;
   error?: string;
 }
 
-interface ActionResponse {
-  success?: boolean;
-  error?: string;
-}
+export type AdminScope = "dashboard" | "master";
 
-type AdminApiScope = "dashboard" | "master";
-
-export async function loadAdminData(scope: AdminApiScope = "dashboard"): Promise<AdminDatabase> {
-  const data: AdminDatabase = {
-    users: [],
-    orders: [],
-    cards: [],
-    vouchers: [],
-    reports: [],
-    tickets: [],
-    broadcasts: [],
-    blockedEmails: [],
-    logs: [],
-  };
-  let offset = 0;
-
-  while (true) {
-    const url = new URL(`/${scope}/api/data`, window.location.origin);
-    url.searchParams.set("offset", String(offset));
-    const response = await fetch(url, { cache: "no-store" });
-    const page = await readDataPage(response);
-
-    data.users.push(...page.data.users);
-    data.orders.push(...page.data.orders);
-    data.cards.push(...page.data.cards);
-    data.vouchers.push(...page.data.vouchers);
-    data.reports.push(...page.data.reports);
-    data.tickets.push(...page.data.tickets);
-    data.broadcasts.push(...page.data.broadcasts);
-    data.blockedEmails.push(...page.data.blockedEmails);
-    data.logs.push(...page.data.logs);
-
-    if (page.nextOffset === null) return data;
-    if (page.nextOffset <= offset) {
-      throw new Error("Respons pagination database tidak valid.");
-    }
-    offset = page.nextOffset;
-  }
+export async function loadAdminDatabase(scope: AdminScope = "dashboard"): Promise<AdminDatabase> {
+  const response = await fetch(`/${scope}/api/data`, {
+    credentials: "include",
+    cache: "no-store",
+  });
+  return readDatabaseResponse(response);
 }
 
 export async function sendAdminAction(
   action: AdminAction,
-  scope: AdminApiScope = "dashboard",
+  scope: AdminScope = "dashboard",
 ): Promise<AdminDatabase> {
   const response = await fetch(`/${scope}/api/action`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+    },
     cache: "no-store",
     body: JSON.stringify(action),
   });
-  const payload = (await response.json()) as ActionResponse;
-  if (!response.ok || payload.success !== true) {
-    throw new Error(payload.error ?? "Perubahan admin tidak berhasil disimpan.");
-  }
-  return loadAdminData(scope);
+  return readDatabaseResponse(response);
 }
 
-async function readDataPage(response: Response): Promise<AdminDatabasePage> {
-  const payload = (await response.json()) as DataPageResponse;
-  if (
-    !response.ok ||
-    !payload.data ||
-    (payload.nextOffset !== null && typeof payload.nextOffset !== "number")
-  ) {
-    throw new Error(payload.error ?? "Data admin tidak dapat dimuat.");
+async function readDatabaseResponse(response: Response): Promise<AdminDatabase> {
+  const rawText = await response.text();
+  let payload: ApiResponse | null = null;
+  try {
+    payload = JSON.parse(rawText) as ApiResponse;
+  } catch {
+    throw new Error(`HTTP ${response.status}: ${rawText.slice(0, 140) || "Respon kosong dari server"}`);
   }
-  return {
-    data: payload.data,
-    nextOffset: payload.nextOffset,
-  };
+
+  if (!response.ok || !payload?.data) {
+    throw new Error(payload?.error || `HTTP ${response.status}: D1 admin request failed.`);
+  }
+  return payload.data;
 }
