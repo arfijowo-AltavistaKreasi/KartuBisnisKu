@@ -9,14 +9,17 @@ mengubah akun atau kartu live yang masih dikelola aplikasi user.
 1. Masuk ke Cloudflare Dashboard dan buka **Zero Trust**.
 2. Selesaikan setup organisasi Zero Trust. Paket Free cukup untuk membuat Access Application.
 3. Buka **Access > Applications > Add an application > Self-hosted**.
-4. Buat aplikasi untuk hostname `kartubisnisku.my.id` dengan path `/dashboard*`. Ini melindungi
+4. Buat aplikasi untuk hostname `kartubisnisku.my.id` dengan path `/admin*`. Ini melindungi
+   entry point admin; permintaan tanpa sesi Access akan diarahkan ke halaman login Cloudflare.
+5. Buat aplikasi untuk hostname `kartubisnisku.my.id` dengan path `/dashboard*`. Ini melindungi
    halaman dashboard beserta endpoint API admin di bawah path yang sama.
-5. Buat aplikasi kedua untuk hostname `kartubisnisku.my.id` dengan path `/master*`. Ini juga
+6. Buat aplikasi untuk hostname `kartubisnisku.my.id` dengan path `/master*`. Ini juga
    melindungi halaman Master dan endpoint API-nya.
-6. Untuk masing-masing aplikasi, buat policy **Allow** dengan selector **Emails** yang hanya berisi
+7. Untuk masing-masing aplikasi, buat policy **Allow** dengan selector **Emails** yang hanya berisi
    alamat email admin Anda. Jangan gunakan policy `Everyone`.
-7. Simpan kedua aplikasi dan salin **Application Audience (AUD) Tag** masing-masing. Worker menerima
-   kedua audience tersebut melalui variabel `CF_ACCESS_AUD`, dipisahkan dengan koma.
+8. Simpan aplikasi dan salin **Application Audience (AUD) Tag** masing-masing. Worker menerima
+   ketiga audience tersebut melalui `CF_ACCESS_AUD` (dipisahkan koma) dan memakai audience aplikasi
+   `/admin*` untuk membuat URL login.
 
 Worker juga memverifikasi JWT Access, issuer, audience, masa berlaku, header email, dan daftar email
 yang diizinkan. Policy Access saja bukan satu-satunya lapisan otorisasi.
@@ -43,7 +46,9 @@ Di Worker **Settings > Variables and Secrets**, isi variabel berikut. Nilai tida
 ke chat atau dimasukkan ke repository:
 
 - `CF_ACCESS_TEAM_DOMAIN`: team domain Access, misalnya `nama-tim.cloudflareaccess.com` tanpa `https://`.
-- `CF_ACCESS_AUD`: audience tag dari kedua Access Application, dipisahkan dengan koma.
+- `CF_ACCESS_AUD`: audience tag ketiga Access Application, dipisahkan dengan koma.
+- `CF_ACCESS_ADMIN_AUD`: audience tag khusus aplikasi `/admin*`, dipakai untuk mengarahkan pengguna
+  yang belum login ke halaman login Cloudflare Access.
 - `CF_ACCESS_ALLOWED_EMAILS`: email admin yang sama dengan policy Access. Beberapa email dapat
   dipisahkan dengan koma.
 
@@ -61,7 +66,7 @@ npm run deploy:worker
 
 Setelah deploy:
 
-1. Buka `https://kartubisnisku.my.id/dashboard` dan `https://kartubisnisku.my.id/master`.
+1. Buka `https://kartubisnisku.my.id/admin`, `/dashboard`, dan `/master`.
 2. Pastikan Cloudflare Access meminta login dan hanya email yang diizinkan dapat melanjutkan.
 3. Coba akses URL Worker/API tanpa sesi Access; halaman harus ditolak dan API tidak boleh membaca
    atau menulis D1.

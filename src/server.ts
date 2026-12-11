@@ -70,7 +70,7 @@ export default {
 
 function isAdminPageRequest(request: Request): boolean {
   const pathname = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
-  return pathname === "/dashboard" || pathname === "/master";
+  return pathname === "/admin" || pathname === "/dashboard" || pathname === "/master";
 }
 
 function preventCaching(response: Response): Response {

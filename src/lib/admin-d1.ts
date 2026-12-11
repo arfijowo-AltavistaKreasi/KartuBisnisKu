@@ -24,6 +24,7 @@ export interface AdminD1Environment {
   DB?: D1Database;
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
+  CF_ACCESS_ADMIN_AUD?: string;
   CF_ACCESS_ALLOWED_EMAILS?: string;
 }
 
