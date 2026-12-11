@@ -1,4 +1,6 @@
 export interface AdminAccessEnvironment {
+  ADMIN_USERS?: string;
+  JWT_SECRET?: string;
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
   CF_ACCESS_ADMIN_AUD?: string;
@@ -9,200 +11,217 @@ export interface AdminIdentity {
   email: string;
 }
 
-interface AccessJwk extends JsonWebKey {
-  kid?: string;
-}
-
-interface CachedKeys {
-  issuer: string;
-  expiresAt: number;
-  keys: AccessJwk[];
-}
-
-let cachedKeys: CachedKeys | undefined;
+const COOKIE_NAME = "admin_session";
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 jam
 
 export async function verifyCloudflareAccess(
   request: Request,
   environment: AdminAccessEnvironment,
-): Promise<AdminIdentity | null> {
-  const teamDomain = normalizeTeamDomain(environment.CF_ACCESS_TEAM_DOMAIN);
-  const expectedAudiences = (environment.CF_ACCESS_AUD ?? "")
-    .split(",")
-    .map((audience) => audience.trim())
-    .filter(Boolean);
-  const allowedEmails = new Set(
-    (environment.CF_ACCESS_ALLOWED_EMAILS ?? "")
-      .split(",")
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean),
-  );
-  const token = request.headers.get("cf-access-jwt-assertion");
-  const headerEmail = request.headers.get("cf-access-authenticated-user-email");
+): Promise {
+  const secret = environment.JWT_SECRET?.trim();
+  if (!secret) return null;
 
-  if (
-    !teamDomain ||
-    expectedAudiences.length === 0 ||
-    allowedEmails.size === 0 ||
-    !token ||
-    !headerEmail
-  ) {
-    return null;
-  }
+  const cookieHeader = request.headers.get("Cookie") ?? "";
+  const match = cookieHeader.match(/(?:^|;\s*)admin_session=([^;]+)/);
+  if (!match || !match[1]) return null;
+
+  const [encodedPayload, signature] = match[1].split(".");
+  if (!encodedPayload || !signature) return null;
 
   try {
-    const segments = token.split(".");
-    if (segments.length !== 3) return null;
-    const [encodedHeader, encodedClaims, encodedSignature] = segments;
-    if (!encodedHeader || !encodedClaims || !encodedSignature) return null;
+    const expectedSig = await signHmac(encodedPayload, secret);
+    if (signature !== expectedSig) return null;
 
-    const header = decodeJsonSegment(encodedHeader);
-    const claims = decodeJsonSegment(encodedClaims);
-    const signature = decodeBase64Url(encodedSignature);
-    if (!header || !claims || !signature || header["alg"] !== "RS256") return null;
-
-    const kid = header["kid"];
-    if (typeof kid !== "string") return null;
-
-    const issuer = `https://${teamDomain}`;
-    if (!isValidClaims(claims, issuer, expectedAudiences)) return null;
-
-    const email = claims["email"];
-    if (typeof email !== "string") return null;
-    const normalizedEmail = email.trim().toLowerCase();
-    if (
-      normalizedEmail !== headerEmail.trim().toLowerCase() ||
-      !allowedEmails.has(normalizedEmail)
-    ) {
+    const jsonStr = new TextDecoder().decode(decodeBase64Url(encodedPayload));
+    const data = JSON.parse(jsonStr) as { email?: string; exp?: number };
+    if (!data.email || typeof data.exp !== "number" || Date.now() > data.exp) {
       return null;
     }
 
-    const jwk = await findAccessKey(issuer, kid);
-    if (!jwk) return null;
+    const users = parseAdminUsers(environment.ADMIN_USERS);
+    const normalizedEmail = data.email.trim().toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(users, normalizedEmail)) {
+      return null;
+    }
 
-    const publicKey = await crypto.subtle.importKey(
-      "jwk",
-      jwk,
-      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-      false,
-      ["verify"],
-    );
-    const signedContent = new TextEncoder().encode(`${encodedHeader}.${encodedClaims}`);
-    const signatureBuffer = new ArrayBuffer(signature.byteLength);
-    new Uint8Array(signatureBuffer).set(signature);
-    const validSignature = await crypto.subtle.verify(
-      "RSASSA-PKCS1-v1_5",
-      publicKey,
-      signatureBuffer,
-      signedContent,
-    );
-    return validSignature ? { email: normalizedEmail } : null;
+    return { email: normalizedEmail };
   } catch {
     return null;
   }
-}
-
-function isValidClaims(
-  claims: Record<string, unknown>,
-  issuer: string,
-  expectedAudiences: string[],
-): boolean {
-  const now = Math.floor(Date.now() / 1000);
-  const expiration = claims["exp"];
-  const notBefore = claims["nbf"];
-  const audience = claims["aud"];
-
-  const tokenAudiences = typeof audience === "string" ? [audience] : audience;
-  const hasAudience =
-    Array.isArray(tokenAudiences) &&
-    expectedAudiences.some((expected) => tokenAudiences.includes(expected));
-
-  return (
-    claims["iss"] === issuer &&
-    hasAudience &&
-    typeof expiration === "number" &&
-    expiration > now &&
-    (typeof notBefore !== "number" || notBefore <= now)
-  );
-}
-
-function normalizeTeamDomain(value: string | undefined): string | null {
-  if (!value) return null;
-  const domain = value
-    .trim()
-    .replace(/^https?:\/\//i, "")
-    .replace(/\/+$/, "")
-    .toLowerCase();
-
-  if (!/^[a-z0-9.-]+$/.test(domain) || !domain.endsWith(".cloudflareaccess.com")) {
-    return null;
-  }
-  return domain;
 }
 
 export function getCloudflareAccessLoginUrl(
   request: Request,
-  environment: AdminAccessEnvironment,
+  _environment: AdminAccessEnvironment,
 ): string | null {
-  const teamDomain = normalizeTeamDomain(environment.CF_ACCESS_TEAM_DOMAIN);
-  const audience = environment.CF_ACCESS_ADMIN_AUD?.trim();
-  if (!teamDomain || !audience) return null;
-
-  const loginUrl = new URL(
-    `/cdn-cgi/access/login/${encodeURIComponent(audience)}`,
-    `https://${teamDomain}`,
-  );
-  loginUrl.searchParams.set("redirect_url", request.url);
+  const url = new URL(request.url);
+  const loginUrl = new URL("/admin/login", url.origin);
+  if (url.pathname !== "/admin/login" && url.pathname !== "/admin/logout") {
+    loginUrl.searchParams.set("redirect", url.pathname + url.search);
+  }
   return loginUrl.toString();
 }
 
-function decodeJsonSegment(segment: string): Record<string, unknown> | null {
-  try {
-    const decoded = new TextDecoder().decode(decodeBase64Url(segment));
-    const value: unknown = JSON.parse(decoded);
-    return isRecord(value) ? value : null;
-  } catch {
-    return null;
+export async function handleCustomAdminAuthRoute(
+  request: Request,
+  environment: AdminAccessEnvironment,
+): Promise<Response | null> {
+  const url = new URL(request.url);
+  const pathname = url.pathname.replace(/\/+$/, "") || "/";
+
+  // 1. Proses Logout (/admin/logout)
+  if (pathname === "/admin/logout") {
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: "/admin/login",
+        "Set-Cookie": `${COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
+        "Cache-Control": "no-store",
+      },
+    });
   }
+
+  // 2. Halaman & Proses Login (/admin/login)
+  if (pathname === "/admin/login") {
+    const redirectTarget = sanitizeRedirect(url.searchParams.get("redirect"));
+
+    if (request.method === "POST") {
+      const formData = await request.formData();
+      const email = String(formData.get("email") ?? "").trim().toLowerCase();
+      const password = String(formData.get("password") ?? "");
+      const target = sanitizeRedirect(String(formData.get("redirect") ?? redirectTarget));
+
+      const users = parseAdminUsers(environment.ADMIN_USERS);
+      const secret = environment.JWT_SECRET?.trim();
+
+      if (secret && email && Object.prototype.hasOwnProperty.call(users, email) && users[email] === password) {
+        const token = await createSessionToken(email, secret);
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: target,
+            "Set-Cookie": `${COOKIE_NAME}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=86400`,
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+
+      return new Response(renderLoginHtml("Email atau password salah!", target), {
+        status: 401,
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+      });
+    }
+
+    const existing = await verifyCloudflareAccess(request, environment);
+    if (existing) {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: redirectTarget, "Cache-Control": "no-store" },
+      });
+    }
+
+    return new Response(renderLoginHtml("", redirectTarget), {
+      status: 200,
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
+
+  return null;
+}
+
+function parseAdminUsers(raw: string | undefined): Record<string, string> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    const normalized: Record<string, string> = {};
+    for (const [key, val] of Object.entries(parsed)) {
+      if (typeof val === "string") {
+        normalized[key.trim().toLowerCase()] = val;
+      }
+    }
+    return normalized;
+  } catch {
+    return {};
+  }
+}
+
+function sanitizeRedirect(value: string | null): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/admin";
+  if (value.startsWith("/admin/login") || value.startsWith("/admin/logout")) return "/admin";
+  return value;
+}
+
+async function createSessionToken(email: string, secret: string): Promise<string> {
+  const payloadObj = { email, exp: Date.now() + SESSION_TTL_MS };
+  const payloadBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
+  const encodedPayload = encodeBase64Url(payloadBytes);
+  const signature = await signHmac(encodedPayload, secret);
+  return `${encodedPayload}.${signature}`;
+}
+
+async function signHmac(data: string, secret: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sigBuffer = await crypto.subtle.sign("HMAC", key, encoder.encode(data));
+  return encodeBase64Url(new Uint8Array(sigBuffer));
+}
+
+function encodeBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]!);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 function decodeBase64Url(value: string): Uint8Array {
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
   const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
   const binary = atob(padded);
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 }
 
-async function findAccessKey(issuer: string, kid: string): Promise<AccessJwk | null> {
-  const now = Date.now();
-  if (!cachedKeys || cachedKeys.issuer !== issuer || cachedKeys.expiresAt <= now) {
-    const response = await fetch(`${issuer}/cdn-cgi/access/certs`, {
-      headers: { Accept: "application/json" },
-    });
-    if (!response.ok) return null;
-
-    const payload: unknown = await response.json();
-    if (!isRecord(payload) || !Array.isArray(payload["keys"])) return null;
-    const keys = payload["keys"].filter(isAccessJwk);
-    cachedKeys = {
-      issuer,
-      expiresAt: now + 5 * 60 * 1000,
-      keys,
-    };
-  }
-
-  return cachedKeys.keys.find((key) => key.kid === kid) ?? null;
-}
-
-function isAccessJwk(value: unknown): value is AccessJwk {
-  return (
-    isRecord(value) &&
-    value["kty"] === "RSA" &&
-    typeof value["kid"] === "string" &&
-    typeof value["n"] === "string" &&
-    typeof value["e"] === "string"
-  );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function renderLoginHtml(errorMessage: string, redirectTo: string): string {
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login Admin - KartuBisnisKu</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; background: #f3f4f6; margin: 0; padding: 16px; }
+    .card { background: #ffffff; padding: 28px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); width: 100%; max-width: 360px; }
+    h2 { margin: 0 0 6px; font-size: 1.35rem; color: #111827; }
+    p.sub { margin: 0 0 20px; font-size: 0.875rem; color: #6b7280; }
+    label { display: block; font-size: 0.875rem; font-weight: 500; color: #374151; margin-bottom: 6px; }
+    input { width: 100%; padding: 10px 12px; margin-bottom: 16px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.95rem; box-sizing: border-box; }
+    input:focus { outline: none; border-color: #f6821f; box-shadow: 0 0 0 3px rgba(246,130,31,0.15); }
+    button { width: 100%; padding: 11px; background: #f6821f; color: #ffffff; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+    button:hover { background: #e07112; }
+    .err { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 10px 12px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Login Admin</h2>
+    <p class="sub">Masuk ke Dashboard KartuBisnisKu</p>
+    ${errorMessage ? `<div class="err">${errorMessage}</div>` : ""}
+    <form method="POST" action="/admin/login">
+      <input type="hidden" name="redirect" value="${redirectTo}">
+      <label for="email">Email Admin</label>
+      <input id="email" type="email" name="email" required autocomplete="email" placeholder="nama@gmail.com">
+      <label for="password">Password</label>
+      <input id="password" type="password" name="password" required autocomplete="current-password" placeholder="••••••••">
+      <button type="submit">Masuk</button>
+    </form>
+  </div>
+</body>
+</html>`;
 }
