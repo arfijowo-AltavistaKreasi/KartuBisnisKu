@@ -1,14 +1,11 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
 User-agent: *
 Allow: /
+
+# Halaman privat dan API tidak perlu diindeks.
+Disallow: /akun
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /master
+Disallow: /api/
+
+Sitemap: https://kartubisnisku.my.id/sitemap.xml
