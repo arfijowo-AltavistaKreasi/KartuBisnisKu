@@ -86,6 +86,10 @@ const FAQ: { q: string; a: string }[] = [
     q: "Apakah pilihan template kartu akan bertambah di masa depan?",
     a: "Ya, tim AltavistaKreasi akan terus menambahkan desain template baru secara berkala untuk semua tingkatan paket (FREE, PRO, maupun SUPER PRO).",
   },
+  {
+    q: "Siapa saja yang cocok menggunakan kartu nama digital KartuBisnisKu?",
+    a: "KartuBisnisKu dirancang fleksibel untuk berbagai profesi dan skala usaha di Indonesia—mulai dari pelaku UMKM, pemilik kafe & kuliner, fotografer, makeup artist (MUA), content creator, influencer, tim sales & marketing, hingga tenaga profesional seperti dokter, konsultan, dan pengacara. Sebagai produk asli karya anak bangsa, tampilannya disesuaikan dengan kebiasaan pelanggan Indonesia yang mengutamakan kemudahan akses WhatsApp dan lokasi Maps dalam satu klik.",
+  },
 ];
 
 const CTA_DARK =

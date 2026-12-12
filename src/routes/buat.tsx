@@ -926,6 +926,27 @@ function BuatPage() {
             </Accordion>
           </section>
 
+          <section aria-labelledby="faq-editor" className={SECTION}>
+            <h2 id="faq-editor" className={HEADING}>
+              Pertanyaan Umum
+            </h2>
+            <Accordion type="single" collapsible className="mt-3">
+              <AccordionItem value="profesi-cocok" className="last:border-b-0">
+                <AccordionTrigger className="text-left text-base font-semibold text-foreground">
+                  Profesi dan jenis bisnis apa yang paling pas memakai KartuBisnisKu?
+                </AccordionTrigger>
+                <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
+                  Mulai dari perintis bisnis lokal, freelancer kreatif (fotografer, MUA, desainer),
+                  kreator konten media sosial, agen properti &amp; otomotif, hingga praktisi
+                  profesional (dokter, pengacara, terapis) bisa memanfaatkan KartuBisnisKu sebagai
+                  pusat tautan profil resmi mereka. Karena dikembangkan langsung di Indonesia,
+                  seluruh fitur kartu ini dioptimalkan untuk mempercepat interaksi pelanggan lokal
+                  melalui WhatsApp, katalog layanan, dan simpan kontak otomatis.
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          </section>
+
           <button
             type="button"
             onClick={() => setPreviewOpen(true)}
