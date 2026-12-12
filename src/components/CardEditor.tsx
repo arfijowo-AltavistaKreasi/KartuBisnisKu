@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Camera, Check, Crop, Lock, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AiCopyBlock } from "@/components/AiCopyBlock";
+import { AiThemeBuilder } from "@/components/AiThemeBuilder";
 import { PhotoCropDialog } from "@/components/PhotoCropDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,13 @@ import {
   type CardData,
   type LinkType,
 } from "@/lib/cards";
-import { templatesFor, TIER_RULES, type CardTemplate, type Tier } from "@/lib/templates";
+import {
+  CUSTOM_AI_TEMPLATE_ID,
+  templatesFor,
+  TIER_RULES,
+  type CardTemplate,
+  type Tier,
+} from "@/lib/templates";
 import { cn } from "@/lib/utils";
 
 const SELECT =
@@ -26,6 +33,8 @@ interface Props {
   card: CardData;
   tier: Tier;
   onSaved: (card: CardData) => void;
+  /** Opens the SUPER PRO upgrade; used by the locked AI theme card. */
+  onUpgrade?: () => void;
 }
 
 /** A template tile: the card colours, the tier label and a check when it is chosen. */
@@ -97,7 +106,7 @@ export function TemplateTile({
 }
 
 /** Edit form of a paid card: data, photo crop and buttons (including custom ones). */
-export function CardEditor({ card: initial, tier, onSaved }: Props) {
+export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
   const [card, setCard] = useState<CardData>(initial);
   const [cropImage, setCropImage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -201,6 +210,15 @@ export function CardEditor({ card: initial, tier, onSaved }: Props) {
             />
           ))}
         </div>
+        <AiThemeBuilder
+          className="pt-1"
+          tier={tier}
+          businessName={card.businessName || card.fullName}
+          theme={card.customTheme}
+          selected={card.templateId === CUSTOM_AI_TEMPLATE_ID}
+          onApply={(theme) => update({ templateId: CUSTOM_AI_TEMPLATE_ID, customTheme: theme })}
+          onUpgrade={() => onUpgrade?.()}
+        />
       </div>
 
       <div className="grid gap-2">

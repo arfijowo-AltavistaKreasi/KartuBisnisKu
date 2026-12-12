@@ -2,7 +2,9 @@ import type { D1Database } from "./admin-d1";
 import { readSessionUser } from "./auth.server";
 import { getDB, HttpError, nowIso, workerBindings } from "./d1";
 import { activeTier } from "./pricing";
-import { DESCRIPTION_MAX } from "./cards";
+import { DESCRIPTION_MAX, readableOn } from "./cards";
+import { customThemeSchema } from "./card-schema";
+import { BUTTON_RADII, normalizeCustomTheme, type CustomTheme } from "./templates";
 
 /** Model used for the copywriting helper. */
 const GEMINI_MODEL = "gemini-2.5-flash";
@@ -118,6 +120,136 @@ export interface AiCopyResult {
 function readText(body: Record<string, unknown>, key: string): string {
   const value = body[key];
   return typeof value === "string" ? value.trim() : "";
+}
+
+const THEME_SYSTEM_INSTRUCTION = [
+  "Kamu adalah desainer visual untuk kartu nama digital UMKM Indonesia.",
+  "Gaya acuan: Bento.me yang hangat, minimalis, bersih, dan mudah dibaca.",
+  "Balas HANYA dengan JSON valid, tanpa markdown dan tanpa penjelasan tambahan.",
+  'Bentuk JSON: {"themeName": "...", "cardBg": "...", "bannerBg": "...", "textPrimary": "...", "textSecondary": "...", "buttonBg": "...", "buttonText": "...", "buttonRadius": "...", "fontFamily": "..."}',
+  "themeName: nama tema singkat, maksimal 30 karakter.",
+  "cardBg: warna hex (#RRGGBB) atau linear-gradient CSS sederhana untuk latar kartu.",
+  "bannerBg: warna hex atau linear-gradient CSS sederhana untuk pita gradien di atas kartu.",
+  "textPrimary: warna hex teks nama dan judul, harus kontras jelas terhadap cardBg.",
+  "textSecondary: warna hex teks jabatan dan deskripsi, tetap terbaca terhadap cardBg.",
+  "buttonBg: warna hex latar tombol tautan.",
+  "buttonText: warna hex teks tombol tautan, kontras tinggi terhadap buttonBg.",
+  `buttonRadius: salah satu dari ${BUTTON_RADII.join(", ")}.`,
+  "fontFamily: salah satu dari poppins, playfair, montserrat, greatvibes, oswald.",
+  "Gradien hanya boleh memakai linear-gradient dengan warna hex, derajat, dan persen. Jangan pakai url(), gambar, atau tanda kutip.",
+].join("\n");
+
+function parseTheme(raw: string): CustomTheme {
+  const start = raw.indexOf("{");
+  const end = raw.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("Gemini tidak mengembalikan JSON.");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw.slice(start, end + 1));
+  } catch {
+    throw new Error("JSON tidak valid.");
+  }
+  const result = customThemeSchema.safeParse(parsed);
+  if (!result.success) {
+    console.error("Gemini theme failed validation", result.error.issues.slice(0, 3));
+    throw new Error("Tema tidak lolos validasi.");
+  }
+  const theme = normalizeCustomTheme(result.data);
+  // Contrast guard: a hex background gets the readable ink, whatever the model picked.
+  return {
+    ...theme,
+    textPrimary: result.data.cardBg.startsWith("#")
+      ? readableOn(result.data.cardBg)
+      : theme.textPrimary,
+    buttonText: result.data.buttonBg.startsWith("#")
+      ? readableOn(result.data.buttonBg)
+      : theme.buttonText,
+  };
+}
+
+async function askGeminiTheme(apiKey: string, prompt: string): Promise<CustomTheme> {
+  const response = await fetch(`${GEMINI_URL}?key=${encodeURIComponent(apiKey)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: THEME_SYSTEM_INSTRUCTION }] },
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.85,
+        maxOutputTokens: 600,
+        responseMimeType: "application/json",
+      },
+    }),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("Gemini theme request failed", response.status, detail.slice(0, 300));
+    throw new HttpError("Fitur AI sedang sibuk. Coba lagi sebentar lagi.", 502);
+  }
+
+  const payload = (await response.json()) as GeminiResponse;
+  const text =
+    payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+  try {
+    return parseTheme(text);
+  } catch (error) {
+    console.error("Gemini returned an unusable theme", error, text.slice(0, 300));
+    throw new HttpError("AI belum bisa membuat desain yang aman. Coba ubah gayanya.", 502);
+  }
+}
+
+export interface AiThemeResult {
+  customTheme: CustomTheme;
+  remaining: number;
+}
+
+/** SUPER PRO only: turns a style prompt into the one AI theme slot of the caller's card. */
+export async function generateCustomTemplate(
+  request: Request,
+  body: Record<string, unknown>,
+): Promise<AiThemeResult> {
+  const user = await readSessionUser(request);
+  if (!user) throw new HttpError("Masuk dulu untuk membuat template dengan AI.", 401);
+  const plan = activeTier({ tier: user.tier, expiresAt: user.expiresAt });
+  if (plan !== "superpro") {
+    throw new HttpError(
+      "Template Kreasiku dengan AI khusus paket SUPER PRO. Upgrade dulu ya, lalu coba lagi.",
+      403,
+    );
+  }
+
+  const key = (await workerBindings()).GEMINI_API_KEY;
+  if (!key) {
+    throw new HttpError(
+      "Fitur AI sedang dalam konfigurasi. Coba lagi nanti atau pakai template bawaan.",
+      503,
+    );
+  }
+
+  const style = readText(body, "promptGaya").slice(0, 400);
+  const business = readText(body, "namaBisnis").slice(0, 120) || "bisnis saya";
+  if (style.length < 3) {
+    throw new HttpError("Tulis dulu gaya desain yang kamu inginkan.", 400);
+  }
+
+  const db = await getDB();
+  const day = jakartaDay();
+  const quotaKey = countKeyOf(user.id, request);
+  const used = await readUsed(db, quotaKey, day);
+  if (used >= PAID_DAILY_LIMIT) {
+    throw new HttpError("Batas AI hari ini sudah habis. Coba lagi besok.", 429);
+  }
+
+  const prompt = [
+    `Nama bisnis: ${business}`,
+    `Gaya desain yang diminta pemilik: ${style}`,
+    "Buat satu tema kartu yang aman, kontras, dan sesuai gaya tersebut.",
+  ].join("\n");
+
+  const customTheme = await askGeminiTheme(key, prompt);
+  await addUsed(db, quotaKey, day);
+  return { customTheme, remaining: Math.max(0, PAID_DAILY_LIMIT - used - 1) };
 }
 
 /** Writes a bio and a promo for a card, within the daily limit of the caller's plan. */

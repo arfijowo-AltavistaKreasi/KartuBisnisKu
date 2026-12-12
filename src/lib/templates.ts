@@ -178,6 +178,8 @@ export interface CardTemplate {
   galleryTitle?: string;
   /** Template has a promo banner above the buttons. */
   promoBanner?: boolean;
+  /** Exact gradient of the top ribbon; when empty the ribbon follows the ring colour. */
+  bannerBg?: string;
 }
 
 const blob = (size: string, at: string, colour: string) =>
@@ -416,4 +418,102 @@ export function tierAllows(tier: Tier, required: Tier): boolean {
 
 export function templatesFor(tier: Tier): CardTemplate[] {
   return TEMPLATES.filter((t) => tierAllows(tier, t.tier));
+}
+
+// ---- Template Kreasiku (AI): one SUPER PRO theme per card, stored in the card data ----
+
+/** Template id of the AI-made theme. It is not in TEMPLATES: its colours come from the card. */
+export const CUSTOM_AI_TEMPLATE_ID = "custom_ai";
+
+export const BUTTON_RADII = ["rounded-full", "rounded-2xl", "rounded-lg"] as const;
+export type ButtonRadius = (typeof BUTTON_RADII)[number];
+
+/** Colours the AI returns for the card; validated before it is stored or rendered. */
+export interface CustomTheme {
+  themeName: string;
+  cardBg: string;
+  bannerBg: string;
+  textPrimary: string;
+  textSecondary: string;
+  buttonBg: string;
+  buttonText: string;
+  buttonRadius: ButtonRadius;
+  fontFamily: FontId;
+}
+
+export const EMPTY_CUSTOM_THEME: CustomTheme = {
+  themeName: "Kreasiku",
+  cardBg: "#F7F7F5",
+  bannerBg: "linear-gradient(120deg, #D1FAE5 0%, #F0FDF4 60%, #ECFDF5 100%)",
+  textPrimary: "#18181B",
+  textSecondary: "#52525B",
+  buttonBg: "#047857",
+  buttonText: "#FFFFFF",
+  buttonRadius: "rounded-2xl",
+  fontFamily: "poppins",
+};
+
+const HEX_COLOUR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+/**
+ * Only a hex colour or a plain linear-gradient is accepted: no url(), quotes or semicolons,
+ * so a theme value can never inject more CSS than a background colour.
+ */
+export function isSafeThemeColor(value: string): boolean {
+  const colour = value.trim();
+  if (HEX_COLOUR.test(colour)) return true;
+  if (!colour.toLowerCase().startsWith("linear-gradient(")) return false;
+  if (colour.length > 180) return false;
+  return /^linear-gradient\([0-9a-zA-Z#%.,()\s-]+\)$/.test(colour);
+}
+
+/** Keeps a stored or generated theme inside the safe values; bad fields fall back to the default. */
+export function normalizeCustomTheme(input: Partial<CustomTheme> | undefined): CustomTheme {
+  const theme = input ?? {};
+  const colour = (value: unknown, fallback: string): string =>
+    typeof value === "string" && isSafeThemeColor(value) ? value.trim() : fallback;
+  const radius = BUTTON_RADII.find((value) => value === theme.buttonRadius);
+  return {
+    themeName:
+      typeof theme.themeName === "string" && theme.themeName.trim()
+        ? theme.themeName.trim().slice(0, 30)
+        : EMPTY_CUSTOM_THEME.themeName,
+    cardBg: colour(theme.cardBg, EMPTY_CUSTOM_THEME.cardBg),
+    bannerBg: colour(theme.bannerBg, EMPTY_CUSTOM_THEME.bannerBg),
+    textPrimary: colour(theme.textPrimary, EMPTY_CUSTOM_THEME.textPrimary),
+    textSecondary: colour(theme.textSecondary, EMPTY_CUSTOM_THEME.textSecondary),
+    buttonBg: colour(theme.buttonBg, EMPTY_CUSTOM_THEME.buttonBg),
+    buttonText: colour(theme.buttonText, EMPTY_CUSTOM_THEME.buttonText),
+    buttonRadius: radius ?? EMPTY_CUSTOM_THEME.buttonRadius,
+    fontFamily: theme.fontFamily && theme.fontFamily in FONTS ? theme.fontFamily : "poppins",
+  };
+}
+
+const RADIUS_CSS: Record<ButtonRadius, string> = {
+  "rounded-full": "9999px",
+  "rounded-2xl": "1rem",
+  "rounded-lg": "0.5rem",
+};
+
+/** Renders a custom theme through the same template fields as the built-in templates. */
+export function templateFromTheme(theme: CustomTheme): CardTemplate {
+  return {
+    id: CUSTOM_AI_TEMPLATE_ID,
+    name: theme.themeName,
+    palette: "Template Kreasiku",
+    tier: "superpro",
+    background: theme.cardBg,
+    bannerBg: theme.bannerBg,
+    text: theme.textPrimary,
+    muted: theme.textSecondary,
+    ring: theme.buttonBg,
+    accent: theme.textPrimary,
+    primaryBg: theme.buttonBg,
+    primaryText: theme.buttonText,
+    buttonBg: theme.buttonBg,
+    buttonText: theme.buttonText,
+    buttonBorder: theme.buttonBg,
+    headingWeight: 700,
+    radius: RADIUS_CSS[theme.buttonRadius],
+  };
 }

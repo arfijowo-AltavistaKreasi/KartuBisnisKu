@@ -2,11 +2,15 @@ import sotoPhoto from "@/assets/demo-soto.jpg.asset.json";
 import barberPhoto from "@/assets/demo-barber.jpg.asset.json";
 import laundryPhoto from "@/assets/demo-laundry.jpg.asset.json";
 import {
+  CUSTOM_AI_TEMPLATE_ID,
   DEFAULT_FONT,
   DEFAULT_TEMPLATE,
+  EMPTY_CUSTOM_THEME,
   getTemplate,
+  normalizeCustomTheme,
   TIER_RULES,
   tierAllows,
+  type CustomTheme,
   type FontId,
   type Tier,
 } from "./templates";
@@ -56,6 +60,8 @@ export interface CardData {
   qrTarget: QrTarget;
   floatingWa: boolean;
   promo: string;
+  /** One SUPER PRO slot: the AI-made theme used when templateId is CUSTOM_AI_TEMPLATE_ID. */
+  customTheme: CustomTheme;
 }
 
 export const EMPTY_CARD: CardData = {
@@ -79,6 +85,7 @@ export const EMPTY_CARD: CardData = {
   qrTarget: "page",
   floatingWa: true,
   promo: "",
+  customTheme: EMPTY_CUSTOM_THEME,
 };
 
 export const DEMO_CARDS: CardData[] = [
@@ -267,6 +274,8 @@ export function linkHref(link: CardLink): string | null {
  */
 export function applyTierRules(card: CardData): CardData {
   const rules = TIER_RULES[card.tier];
+  // The AI theme is a SUPER PRO slot; every other tier falls back to a built-in template.
+  const aiTheme = card.tier === "superpro" && card.templateId === CUSTOM_AI_TEMPLATE_ID;
   const template = getTemplate(card.templateId);
   const seen = new Set<LinkType>();
   let customCount = 0;
@@ -285,13 +294,18 @@ export function applyTierRules(card: CardData): CardData {
     .slice(0, rules.maxLinks);
   return {
     ...card,
-    templateId: tierAllows(card.tier, template.tier) ? template.id : DEFAULT_TEMPLATE.id,
+    templateId: aiTheme
+      ? CUSTOM_AI_TEMPLATE_ID
+      : tierAllows(card.tier, template.tier)
+        ? template.id
+        : DEFAULT_TEMPLATE.id,
     links,
     font: rules.fonts.includes(card.font) ? card.font : DEFAULT_FONT,
     buttonColor: rules.customButtonColor ? card.buttonColor : "",
     gallery: card.gallery.slice(0, rules.maxGalleryPhotos),
     floatingWa: rules.floatingWa && card.floatingWa,
     description: card.description.slice(0, DESCRIPTION_MAX),
+    customTheme: normalizeCustomTheme(card.customTheme),
   };
 }
 
@@ -409,7 +423,12 @@ export function parseStoredCard(raw: StoredCard): CardData {
       .filter((l) => l.value.trim());
     links.push({ type: "contact", value: "" });
   }
-  return applyTierRules({ ...EMPTY_CARD, ...(raw as Partial<CardData>), links });
+  return applyTierRules({
+    ...EMPTY_CARD,
+    ...(raw as Partial<CardData>),
+    customTheme: normalizeCustomTheme((raw as Partial<CardData>).customTheme),
+    links,
+  });
 }
 
 // ---- This device: cards made before cards were stored online, and the FREE cards made here ----

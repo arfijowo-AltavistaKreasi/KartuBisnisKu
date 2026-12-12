@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { DESCRIPTION_MAX, EMPTY_CARD, LINK_TYPE_ORDER, type CardData } from "./cards";
-import { FONTS, TIER_ORDER, type FontId, type Tier } from "./templates";
+import {
+  BUTTON_RADII,
+  FONTS,
+  isSafeThemeColor,
+  TIER_ORDER,
+  type FontId,
+  type Tier,
+} from "./templates";
 
 /** Largest compressed photo the server accepts, in bytes. */
 export const MAX_PHOTO_BYTES = 350 * 1024;
@@ -21,6 +28,27 @@ const photo = z
   .string()
   .max(MAX_PHOTO_CHARS)
   .refine((v) => v === "" || v.startsWith("data:image/jpeg;base64,"), "Foto tidak valid");
+
+/** A colour or a plain linear-gradient; the same rule the renderer uses. */
+const themeColour = z
+  .string()
+  .max(180)
+  .refine((value) => isSafeThemeColor(value), "Warna tema tidak valid");
+
+/** The AI-made card theme, validated strictly before it is stored or rendered. */
+export const customThemeSchema = z
+  .object({
+    themeName: z.string().trim().min(1).max(30),
+    cardBg: themeColour,
+    bannerBg: themeColour,
+    textPrimary: themeColour,
+    textSecondary: themeColour,
+    buttonBg: themeColour,
+    buttonText: themeColour,
+    buttonRadius: z.enum(BUTTON_RADII),
+    fontFamily: z.string().refine((v): v is FontId => v in FONTS),
+  })
+  .strict();
 
 /** What the editor may send when publishing or saving a card. */
 export const cardInput = z.object({
@@ -47,6 +75,7 @@ export const cardInput = z.object({
   qrTarget: z.enum(["wa", "ig", "page"]),
   floatingWa: z.boolean(),
   promo: z.string().max(60),
+  customTheme: customThemeSchema,
 });
 
 export function toCard(input: z.infer<typeof cardInput>): CardData {

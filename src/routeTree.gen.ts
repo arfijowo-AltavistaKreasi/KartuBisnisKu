@@ -18,6 +18,7 @@ import { Route as MasterRouteImport } from './routes/master'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as KSlugRouteImport } from './routes/k.$slug'
 import { Route as ApiAiCopywriteRouteImport } from './routes/api/ai/copywrite'
+import { Route as ApiAiCustomTemplateRouteImport } from './routes/api/ai/custom-template'
 import { Route as ApiCardsSlugRouteImport } from './routes/api/cards/$slug'
 import { Route as ApiCardsPublishRouteImport } from './routes/api/cards/publish'
 import { Route as ApiCardsStatsRouteImport } from './routes/api/cards/stats'
@@ -71,6 +72,11 @@ const KSlugRoute = KSlugRouteImport.update({
 const ApiAiCopywriteRoute = ApiAiCopywriteRouteImport.update({
   id: '/api/ai/copywrite',
   path: '/api/ai/copywrite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAiCustomTemplateRoute = ApiAiCustomTemplateRouteImport.update({
+  id: '/api/ai/custom-template',
+  path: '/api/ai/custom-template',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCardsSlugRoute = ApiCardsSlugRouteImport.update({
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/k/$slug': typeof KSlugRoute
   '/api/ai/copywrite': typeof ApiAiCopywriteRoute
+  '/api/ai/custom-template': typeof ApiAiCustomTemplateRoute
   '/api/cards/$slug': typeof ApiCardsSlugRoute
   '/api/cards/publish': typeof ApiCardsPublishRoute
   '/api/cards/stats': typeof ApiCardsStatsRoute
@@ -150,6 +157,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/k/$slug': typeof KSlugRoute
   '/api/ai/copywrite': typeof ApiAiCopywriteRoute
+  '/api/ai/custom-template': typeof ApiAiCustomTemplateRoute
   '/api/cards/$slug': typeof ApiCardsSlugRoute
   '/api/cards/publish': typeof ApiCardsPublishRoute
   '/api/cards/stats': typeof ApiCardsStatsRoute
@@ -171,6 +179,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/k/$slug': typeof KSlugRoute
   '/api/ai/copywrite': typeof ApiAiCopywriteRoute
+  '/api/ai/custom-template': typeof ApiAiCustomTemplateRoute
   '/api/cards/$slug': typeof ApiCardsSlugRoute
   '/api/cards/publish': typeof ApiCardsPublishRoute
   '/api/cards/stats': typeof ApiCardsStatsRoute
@@ -193,6 +202,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/k/$slug'
     | '/api/ai/copywrite'
+    | '/api/ai/custom-template'
     | '/api/cards/$slug'
     | '/api/cards/publish'
     | '/api/cards/stats'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/k/$slug'
     | '/api/ai/copywrite'
+    | '/api/ai/custom-template'
     | '/api/cards/$slug'
     | '/api/cards/publish'
     | '/api/cards/stats'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/k/$slug'
     | '/api/ai/copywrite'
+    | '/api/ai/custom-template'
     | '/api/cards/$slug'
     | '/api/cards/publish'
     | '/api/cards/stats'
@@ -254,6 +266,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   KSlugRoute: typeof KSlugRoute
   ApiAiCopywriteRoute: typeof ApiAiCopywriteRoute
+  ApiAiCustomTemplateRoute: typeof ApiAiCustomTemplateRoute
   ApiCardsSlugRoute: typeof ApiCardsSlugRoute
   ApiCardsPublishRoute: typeof ApiCardsPublishRoute
   ApiCardsStatsRoute: typeof ApiCardsStatsRoute
@@ -328,6 +341,13 @@ declare module '@tanstack/react-router' {
       path: '/api/ai/copywrite'
       fullPath: '/api/ai/copywrite'
       preLoaderRoute: typeof ApiAiCopywriteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/ai/custom-template': {
+      id: '/api/ai/custom-template'
+      path: '/api/ai/custom-template'
+      fullPath: '/api/ai/custom-template'
+      preLoaderRoute: typeof ApiAiCustomTemplateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/cards/$slug': {
@@ -406,6 +426,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   KSlugRoute: KSlugRoute,
   ApiAiCopywriteRoute: ApiAiCopywriteRoute,
+  ApiAiCustomTemplateRoute: ApiAiCustomTemplateRoute,
   ApiCardsSlugRoute: ApiCardsSlugRoute,
   ApiCardsPublishRoute: ApiCardsPublishRoute,
   ApiCardsStatsRoute: ApiCardsStatsRoute,

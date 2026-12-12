@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Camera, Check, Eye, ImagePlus, Lock, Plus, Rocket, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AiCopyBlock } from "@/components/AiCopyBlock";
+import { AiThemeBuilder } from "@/components/AiThemeBuilder";
 import { BusinessCard } from "@/components/BusinessCard";
 import { SiteHeader } from "@/components/SiteHeader";
 import { FounderCounter } from "@/components/FounderCounter";
@@ -38,6 +39,7 @@ import {
   type QrTarget,
 } from "@/lib/cards";
 import {
+  CUSTOM_AI_TEMPLATE_ID,
   FONTS,
   FREE_PERKS,
   getTemplate,
@@ -464,6 +466,24 @@ function BuatPage() {
                 />
               ))}
             </div>
+            <AiThemeBuilder
+              className="mt-3"
+              tier={myTier}
+              businessName={card.businessName || card.fullName}
+              theme={card.customTheme}
+              selected={card.templateId === CUSTOM_AI_TEMPLATE_ID}
+              onApply={(theme) =>
+                setCard((current) =>
+                  applyTierRules({
+                    ...current,
+                    tier: "superpro",
+                    templateId: CUSTOM_AI_TEMPLATE_ID,
+                    customTheme: theme,
+                  }),
+                )
+              }
+              onUpgrade={() => setUpgradeTier("superpro")}
+            />
           </section>
 
           <section aria-labelledby="data-kartu" className={SECTION}>

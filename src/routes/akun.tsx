@@ -3,6 +3,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { BarChart3, Clock, Download, Lock, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import { AiThemeBuilder } from "@/components/AiThemeBuilder";
 import { AuthButtons } from "@/components/AuthButtons";
 import { CardEditor, TemplateTile } from "@/components/CardEditor";
 import { downloadQrPng } from "@/components/CardQr";
@@ -199,6 +200,7 @@ function AkunPage() {
                 card={myCard.data}
                 tier={paidTier}
                 onSaved={(saved) => queryClient.setQueryData(myCardKey(user.id), saved)}
+                onUpgrade={() => setPayTier("superpro")}
               />
             )}
 
@@ -243,6 +245,14 @@ function AkunPage() {
                     />
                   ))}
                 </div>
+                <AiThemeBuilder
+                  tier="free"
+                  businessName={myCard.data.businessName || myCard.data.fullName}
+                  theme={myCard.data.customTheme}
+                  selected={false}
+                  onApply={() => undefined}
+                  onUpgrade={() => setPayTier("superpro")}
+                />
                 <Button className={BTN_DARK} onClick={() => setPayTier("pro")}>
                   Upgrade ke PRO
                 </Button>

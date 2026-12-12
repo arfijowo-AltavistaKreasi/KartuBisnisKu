@@ -30,7 +30,14 @@ import {
   type LinkType,
   type QrTarget,
 } from "@/lib/cards";
-import { DEFAULT_FONT, FONTS, getTemplate, TIER_RULES } from "@/lib/templates";
+import {
+  CUSTOM_AI_TEMPLATE_ID,
+  DEFAULT_FONT,
+  FONTS,
+  getTemplate,
+  templateFromTheme,
+  TIER_RULES,
+} from "@/lib/templates";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<LinkType, typeof MapPin> = {
@@ -83,11 +90,13 @@ export function BusinessCard({
   className,
 }: Props) {
   const card = applyTierRules(raw);
-  const t = getTemplate(card.templateId);
+  // "Template Kreasiku": the SUPER PRO card carries its own colour tokens.
+  const aiTheme = card.templateId === CUSTOM_AI_TEMPLATE_ID ? card.customTheme : null;
+  const t = aiTheme ? templateFromTheme(aiTheme) : getTemplate(card.templateId);
   const rules = TIER_RULES[card.tier];
   const preview = mode === "preview";
   const compact = size === "compact";
-  const font = FONTS[card.font];
+  const font = aiTheme ? FONTS[aiTheme.fontFamily] : FONTS[card.font];
   const bodyFont = font.headingOnly ? FONTS[DEFAULT_FONT].family : font.family;
   const actions = cardActions(card).filter(
     (a) => a.type === "contact" || a.href || (preview && showEmpty),
@@ -149,7 +158,9 @@ export function BusinessCard({
         aria-hidden
         className={cn("w-full shrink-0", compact ? "h-16" : "h-24")}
         style={{
-          background: `linear-gradient(120deg, color-mix(in oklab, ${t.ring} 30%, #ffffff) 0%, color-mix(in oklab, ${t.accent ?? t.ring} 16%, #ffffff) 55%, color-mix(in oklab, ${t.ring} 26%, #ffffff) 100%)`,
+          background:
+            t.bannerBg ??
+            `linear-gradient(120deg, color-mix(in oklab, ${t.ring} 30%, #ffffff) 0%, color-mix(in oklab, ${t.accent ?? t.ring} 16%, #ffffff) 55%, color-mix(in oklab, ${t.ring} 26%, #ffffff) 100%)`,
         }}
       />
       {t.ornament && (
