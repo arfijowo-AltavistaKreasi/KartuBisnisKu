@@ -9,7 +9,9 @@ export const Route = createFileRoute("/api/user/auth")({
         try {
           return jsonResponse(await accountState(request));
         } catch (error) {
-          return errorResponse(error);
+          // A signed-out visitor or an empty database is not an error: answer as a guest.
+          console.error("Account state unavailable", error);
+          return jsonResponse({ user: null, membership: null, founderUsed: 0 });
         }
       },
       POST: async ({ request }) => {

@@ -288,7 +288,7 @@ function Index() {
                 href={WA_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 text-sm font-bold text-white transition-colors hover:bg-[#1EBE5A]"
+                className="inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-green-700 px-4 text-sm font-bold text-white transition-colors hover:bg-green-800"
               >
                 <MessageCircle className="size-5 shrink-0" aria-hidden />
                 <span className="min-w-0">Chat WhatsApp: {BRAND_WA_LABEL}</span>

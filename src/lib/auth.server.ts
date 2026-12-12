@@ -155,12 +155,19 @@ export function membershipOf(user: AppUser | null): Membership | null {
 export async function founderSlotsUsed(db?: D1Database): Promise<number> {
   const database = db ?? (await getDB());
   const row = await database
-    .prepare(
-      `SELECT (SELECT COUNT(*) FROM app_users WHERE is_founder = 1)
-        + (SELECT COUNT(*) FROM admin_users WHERE is_founder = 1) AS used`,
-    )
+    .prepare("SELECT COUNT(*) AS used FROM app_users WHERE is_founder = 1")
     .first<{ used: number }>();
-  return Number(row?.used ?? 0);
+  let used = Number(row?.used ?? 0);
+  try {
+    // The admin table may not exist in an older database; that is not an error.
+    const adminRow = await database
+      .prepare("SELECT COUNT(*) AS used FROM admin_users WHERE is_founder = 1")
+      .first<{ used: number }>();
+    used += Number(adminRow?.used ?? 0);
+  } catch {
+    // Ignore: admin_users is optional for the public slot count.
+  }
+  return used;
 }
 
 export interface AccountState {

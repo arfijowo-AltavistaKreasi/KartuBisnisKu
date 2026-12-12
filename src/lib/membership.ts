@@ -60,8 +60,8 @@ export function useFounderSlotsUsed() {
   return useQuery({
     queryKey: ["founder-slots"],
     queryFn: async () => {
-      const meta = await apiRequest<{ founderUsed: number }>("/api/public/meta");
-      return meta.founderUsed;
+      const meta = await apiRequest<{ founderSlotsUsed: number }>("/api/public/meta");
+      return meta.founderSlotsUsed;
     },
     staleTime: 60_000,
   });

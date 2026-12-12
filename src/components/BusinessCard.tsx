@@ -411,7 +411,7 @@ export function BusinessCard({
           <span
             aria-hidden
             className={cn(
-              "absolute flex items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg",
+              "absolute flex items-center justify-center rounded-full bg-green-700 text-white shadow-lg",
               compact ? "bottom-3 right-3 size-11" : "bottom-5 right-5 size-14",
               !waHref && "opacity-50",
             )}
@@ -425,7 +425,7 @@ export function BusinessCard({
             rel="noopener noreferrer"
             aria-label="Chat WhatsApp"
             onClick={() => onAction?.("wa")}
-            className="fixed bottom-5 right-[max(1.25rem,calc(50%-13rem))] z-20 flex size-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg transition-transform active:scale-95"
+            className="fixed bottom-5 right-[max(1.25rem,calc(50%-13rem))] z-20 flex size-14 items-center justify-center rounded-full bg-green-700 text-white shadow-lg transition-colors hover:bg-green-800 active:scale-95"
           >
             <MessageCircle className="size-7" aria-hidden />
           </a>
