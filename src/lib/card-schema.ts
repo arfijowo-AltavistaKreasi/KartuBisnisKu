@@ -2,10 +2,24 @@ import { z } from "zod";
 import { DESCRIPTION_MAX, EMPTY_CARD, LINK_TYPE_ORDER, type CardData } from "./cards";
 import { FONTS, TIER_ORDER, type FontId, type Tier } from "./templates";
 
+/** Largest compressed photo the server accepts, in bytes. */
+export const MAX_PHOTO_BYTES = 350 * 1024;
+/** Base64 characters that hold MAX_PHOTO_BYTES, plus room for the data URL prefix. */
+export const MAX_PHOTO_CHARS = Math.ceil((MAX_PHOTO_BYTES / 3) * 4) + 64;
+
+/** Bytes a "data:image/jpeg;base64,..." string really carries. */
+export function photoBytes(dataUrl: string): number {
+  const comma = dataUrl.indexOf(",");
+  if (comma < 0) return 0;
+  const base64 = dataUrl.slice(comma + 1);
+  const padding = base64.endsWith("==") ? 2 : base64.endsWith("=") ? 1 : 0;
+  return Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
+}
+
 /** Photos are shrunk in the browser before upload, so a larger value is not one of ours. */
 const photo = z
   .string()
-  .max(400_000)
+  .max(MAX_PHOTO_CHARS)
   .refine((v) => v === "" || v.startsWith("data:image/jpeg;base64,"), "Foto tidak valid");
 
 /** What the editor may send when publishing or saving a card. */
@@ -25,6 +39,7 @@ export const cardInput = z.object({
       z.object({
         type: z.enum(LINK_TYPE_ORDER as [string, ...string[]]),
         value: z.string().max(300),
+        label: z.string().trim().max(40).optional(),
       }),
     )
     .max(LINK_TYPE_ORDER.length),

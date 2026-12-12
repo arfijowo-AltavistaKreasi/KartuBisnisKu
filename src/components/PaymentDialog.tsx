@@ -111,6 +111,7 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn }: Props
                     alt={`QRIS ${offer.name} ${offer.price}, Altavista Kreasi`}
                     width={1765}
                     height={2480}
+                    loading="lazy"
                     className="mx-auto h-auto w-full max-w-72 rounded-xl border border-border bg-white"
                   />
                 ) : (

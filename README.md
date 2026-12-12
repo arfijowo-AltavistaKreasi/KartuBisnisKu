@@ -32,6 +32,23 @@ the Worker bundle, or `npm run deploy:worker` to build and deploy it with Nitro.
 Cloudflare CLI before deploying. Setup instructions for the D1-backed admin routes are in
 [`CLOUDFLARE_ACCESS_SETUP.md`](./CLOUDFLARE_ACCESS_SETUP.md).
 
-The user-facing application continues to use its existing Lovable Auth and Supabase setup. The
-separate `/dashboard` and `/master` admin routes use Cloudflare Access and D1. Admin D1 records are
-metadata only; they do not update live user accounts, memberships, or cards.
+The user-facing application stores everything in the same Cloudflare D1 database: accounts and
+sessions (`app_users`, `user_sessions`), cards (`public_cards`, `card_images`), visit and click
+counters (`card_analytics`) and upgrade requests (`card_upgrades`). Sign-in is email and password
+with an HttpOnly `kb_session` cookie; no Supabase or Lovable runtime is used.
+
+Apply the schema once per environment:
+
+```sh
+npx wrangler d1 migrations apply DB-kartubisku --remote
+```
+
+API routes: `POST /api/cards/publish`, `GET /api/cards/:slug`, `POST /api/cards/track`,
+`GET /api/cards/stats`, `GET|POST /api/user/auth`, `GET|POST /api/user/card`,
+`POST /api/user/upgrade` and `POST /api/ai/copywrite`.
+
+The "Racik Bio & Promo AI" feature calls Gemini (`gemini-2.5-flash`) from the Worker. Set
+`GEMINI_API_KEY` as a Worker secret. Without it the endpoint answers 503 and asks the user to write
+the text by hand. FREE accounts may call it twice a day; PRO and SUPER PRO up to 30 times a day
+(`ai_copy_usage`). The `/dashboard` and `/master` admin routes read the same D1 tables, so
+activated plans, published cards, orders and statistics show up there.

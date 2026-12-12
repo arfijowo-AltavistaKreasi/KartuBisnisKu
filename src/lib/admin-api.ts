@@ -38,7 +38,9 @@ async function readDatabaseResponse(response: Response): Promise<AdminDatabase> 
   try {
     payload = JSON.parse(rawText) as ApiResponse;
   } catch {
-    throw new Error(`HTTP ${response.status}: ${rawText.slice(0, 140) || "Respon kosong dari server"}`);
+    throw new Error(
+      `HTTP ${response.status}: ${rawText.slice(0, 140) || "Respon kosong dari server"}`,
+    );
   }
 
   if (!response.ok || !payload?.data) {

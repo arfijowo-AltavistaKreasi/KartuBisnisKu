@@ -1,43 +1,143 @@
+import { useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { LogIn, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { lovable } from "@/integrations/lovable-client";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { postJson } from "@/lib/api";
+import { accountKey } from "@/lib/membership";
 
 interface Props {
   /** Page to land on after signing in. */
   returnTo: "/akun" | "/buat" | "/admin";
-  /** Runs right before leaving for the sign-in page, e.g. to keep a draft. */
+  /** Runs right before the form is sent, e.g. to keep a draft. */
   onBeforeSignIn?: () => void;
 }
 
-/** "Masuk" and "Buat Akun Baru"; the method (Google, email code, ...) is chosen on the sign-in page. */
-export function AuthButtons({ returnTo, onBeforeSignIn }: Props) {
+/** Email and password sign-in, stored in Cloudflare D1. */
+export function AuthButtons({ onBeforeSignIn }: Props) {
   const router = useRouter();
-  const start = (kind: "signIn" | "signUp") => {
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [business, setBusiness] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
     onBeforeSignIn?.();
-    const options = { callbackURL: returnTo, errorCallbackURL: "/akun", locale: "id" };
-    const run = kind === "signIn" ? lovable.auth.signIn(options) : lovable.auth.signUp(options);
-    void run.then(({ error }) => {
-      if (error) toast.error("Belum berhasil masuk. Coba lagi ya.");
-      else void router.invalidate();
-    });
+    setBusy(true);
+    setError("");
+    const body =
+      mode === "login"
+        ? { action: "login", email, password }
+        : { action: "register", email, password, name, business };
+    void postJson("/api/user/auth", body)
+      .then(async () => {
+        await queryClient.invalidateQueries({ queryKey: accountKey });
+        await queryClient.invalidateQueries({ queryKey: ["founder-slots"] });
+        await router.invalidate();
+        toast.success(mode === "login" ? "Kamu sudah masuk." : "Akun dibuat. Kamu sudah masuk.");
+        setPassword("");
+      })
+      .catch((caught: unknown) => {
+        const message =
+          caught instanceof Error ? caught.message : "Belum berhasil masuk. Coba lagi.";
+        setError(message);
+        toast.error(message);
+      })
+      .finally(() => setBusy(false));
   };
+
   return (
-    <div className="grid gap-2">
-      <Button size="lg" className="h-14 text-base font-semibold" onClick={() => start("signIn")}>
+    <form onSubmit={submit} className="grid gap-3">
+      {error && (
+        <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {mode === "register" && (
+        <>
+          <div className="grid gap-1.5">
+            <Label htmlFor="auth-name" className="text-sm font-medium">
+              Nama
+            </Label>
+            <Input
+              id="auth-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              autoComplete="name"
+              className="h-12 text-base"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="auth-business" className="text-sm font-medium">
+              Nama Bisnis (opsional)
+            </Label>
+            <Input
+              id="auth-business"
+              value={business}
+              onChange={(event) => setBusiness(event.target.value)}
+              autoComplete="organization"
+              className="h-12 text-base"
+            />
+          </div>
+        </>
+      )}
+      <div className="grid gap-1.5">
+        <Label htmlFor="auth-email" className="text-sm font-medium">
+          Email
+        </Label>
+        <Input
+          id="auth-email"
+          type="email"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          autoComplete="email"
+          placeholder="nama@gmail.com"
+          className="h-12 text-base"
+        />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="auth-password" className="text-sm font-medium">
+          Password
+        </Label>
+        <Input
+          id="auth-password"
+          type="password"
+          required
+          minLength={8}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          autoComplete={mode === "login" ? "current-password" : "new-password"}
+          placeholder="Minimal 8 karakter"
+          className="h-12 text-base"
+        />
+      </div>
+      <Button type="submit" size="lg" className="h-14 text-base font-semibold" disabled={busy}>
         <LogIn className="size-5" aria-hidden />
-        Masuk
+        {busy ? "Memproses..." : mode === "login" ? "Masuk" : "Buat Akun"}
       </Button>
       <Button
+        type="button"
         variant="outline"
         size="lg"
         className="h-14 text-base font-semibold"
-        onClick={() => start("signUp")}
+        disabled={busy}
+        onClick={() => {
+          setMode(mode === "login" ? "register" : "login");
+          setError("");
+        }}
       >
         <UserPlus className="size-5" aria-hidden />
-        Buat Akun Baru
+        {mode === "login" ? "Buat Akun Baru" : "Sudah punya akun? Masuk"}
       </Button>
-    </div>
+    </form>
   );
 }

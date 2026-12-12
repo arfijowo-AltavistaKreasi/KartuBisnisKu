@@ -203,7 +203,7 @@ function MasterPage() {
             <div className="rounded-xl border border-border bg-background p-4">
               <h3 className="font-bold">Preview kartu dari metadata D1</h3>
               <p className="mt-2 text-sm text-muted-foreground">
-                Preview ini bukan renderer kartu live dan tidak membaca Supabase.
+                Preview ini bukan renderer kartu live dan tidak membaca data D1.
               </p>
               <div className="mt-3 rounded-xl border border-border p-5 text-center">
                 <p className="text-xl font-bold">{selectedUser.name}</p>

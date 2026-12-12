@@ -1,21 +1,38 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Camera, Check, ImagePlus, Lock, Plus, Rocket, Trash2 } from "lucide-react";
+import { Camera, Check, Eye, ImagePlus, Lock, Plus, Rocket, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { AiCopyBlock } from "@/components/AiCopyBlock";
 import { BusinessCard } from "@/components/BusinessCard";
 import { SiteHeader } from "@/components/SiteHeader";
 import { FounderCounter } from "@/components/FounderCounter";
 import { PaymentDialog } from "@/components/PaymentDialog";
+import { PhotoCropDialog } from "@/components/PhotoCropDialog";
+import { PlanPrice, PromoCountdown, PromoTerms } from "@/components/Promo";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { postJson } from "@/lib/api";
 import {
   applyTierRules,
+  buildVCard,
   DESCRIPTION_MAX,
   EMPTY_CARD,
   LINK_TYPE_ORDER,
   LINK_TYPES,
-  publishCard,
   type CardData,
   type LinkType,
   type QrTarget,
@@ -24,7 +41,6 @@ import {
   FONTS,
   FREE_PERKS,
   getTemplate,
-  PLAN_DURATION,
   PLANS,
   templatesFor,
   tierAllows,
@@ -34,8 +50,8 @@ import {
   type PaidTier,
   type Tier,
 } from "@/lib/templates";
-import { useFounderSlotsUsed, useMembership, useSessionUser } from "@/lib/membership";
-import { activeTier, planOffer } from "@/lib/pricing";
+import { useMembership, useSessionUser } from "@/lib/membership";
+import { activeTier } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
 const TITLE = "Buat Kartu Gratis - KartuBisnisKu";
@@ -112,6 +128,18 @@ function resizePhoto(file: File, size = 360, quality = 0.82): Promise<string> {
   });
 }
 
+function saveContactFile(card: CardData) {
+  const blob = new Blob([buildVCard(card)], { type: "text/vcard;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${card.slug || "kontak"}.vcf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
 function TemplateTile({
   t,
   selected,
@@ -186,8 +214,12 @@ function BuatPage() {
   const navigate = useNavigate();
   const [card, setCard] = useState<CardData>(EMPTY_CARD);
   const [upgradeTier, setUpgradeTier] = useState<PaidTier | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  const [cropImage, setCropImage] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewWide, setPreviewWide] = useState(false);
+  const [confirmFree, setConfirmFree] = useState(false);
   const user = useSessionUser();
-  const slots = useFounderSlotsUsed();
   const membership = useMembership(user?.id);
   const myTier = activeTier(membership.data);
 
@@ -220,10 +252,17 @@ function BuatPage() {
     );
 
   const usedTypes = card.links.map((l) => l.type);
-  const freeTypes = LINK_TYPE_ORDER.filter((type) => !usedTypes.includes(type));
+  const customCount = card.links.filter((l) => l.type === "custom").length;
+  const freeTypes = LINK_TYPE_ORDER.filter(
+    (type) => type !== "custom" && !usedTypes.includes(type),
+  );
   const canAddLink = card.links.length < rules.maxLinks && freeTypes.length > 0;
+  const canAddCustom = card.links.length < rules.maxLinks && customCount < rules.maxCustomLinks;
 
-  const setLink = (index: number, patch: Partial<{ type: LinkType; value: string }>) =>
+  const setLink = (
+    index: number,
+    patch: Partial<{ type: LinkType; value: string; label: string }>,
+  ) =>
     setCard((c) => ({
       ...c,
       links: c.links.map((l, i) => (i === index ? { ...l, ...patch } : l)),
@@ -233,17 +272,22 @@ function BuatPage() {
     if (!type || !canAddLink) return;
     setCard((c) => ({ ...c, links: [...c.links, { type, value: "" }] }));
   };
+  const addCustomLink = () => {
+    if (!canAddCustom) return;
+    setCard((c) => ({ ...c, links: [...c.links, { type: "custom", value: "", label: "" }] }));
+  };
   const removeLink = (index: number) =>
     setCard((c) => ({ ...c, links: c.links.filter((_, i) => i !== index) }));
 
-  const onPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
+  // The photo goes through the crop dialog before it becomes the profile picture.
+  const onPhoto = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    try {
-      update({ photo: await resizePhoto(file) });
-    } catch {
-      toast.error("Foto tidak bisa dibaca. Coba foto lain.");
-    }
+    const reader = new FileReader();
+    reader.onload = () => setCropImage(typeof reader.result === "string" ? reader.result : null);
+    reader.onerror = () => toast.error("Foto tidak bisa dibaca. Coba foto lain.");
+    reader.readAsDataURL(file);
   };
 
   const onGallery = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -264,6 +308,20 @@ function BuatPage() {
     }
   };
 
+  // The card is stored in Cloudflare D1, so the link works on any phone.
+  const doPublish = async () => {
+    setPublishing(true);
+    try {
+      const saved = await postJson<{ slug: string }>("/api/cards/publish", { card });
+      toast.success("Kartu kamu sudah terbit!");
+      void navigate({ to: "/k/$slug", params: { slug: saved.slug } });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Kartu gagal disimpan. Coba lagi.");
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!card.fullName.trim()) {
@@ -275,14 +333,12 @@ function BuatPage() {
       setUpgradeTier(card.tier);
       return;
     }
-    const saved = publishCard(card);
-    if (!saved.success) {
-      toast.error(saved.error || "Kartu gagal disimpan. Coba pakai foto yang lebih kecil.");
+    // A FREE card is locked after publishing, so ask first.
+    if (card.tier === "free") {
+      setConfirmFree(true);
       return;
     }
-
-    toast.success("Kartu kamu sudah terbit!");
-    void navigate({ to: "/k/$slug", params: { slug: saved.slug } });
+    void doPublish();
   };
 
   return (
@@ -315,8 +371,6 @@ function BuatPage() {
             >
               {TIER_ORDER.map((tier) => {
                 const active = card.tier === tier;
-                const offer =
-                  tier !== "free" && slots.data !== undefined ? planOffer(tier, slots.data) : null;
                 return (
                   <button
                     key={tier}
@@ -331,27 +385,26 @@ function BuatPage() {
                         : "border-border hover:border-primary/40",
                     )}
                   >
-                    <span className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="text-base font-bold tracking-wide text-foreground">
-                        {TIER_RULES[tier].label}
-                      </span>
-                      <span className="text-sm font-semibold tabular-nums text-primary">
-                        {tier === "free"
-                          ? "Gratis"
-                          : offer
-                            ? `${offer.price} / ${PLAN_DURATION}`
-                            : "..."}
-                      </span>
+                    <span className="text-base font-bold tracking-wide text-foreground">
+                      {TIER_RULES[tier].label}
                     </span>
-                    {offer && (
-                      <span className="mt-0.5 text-[11px] font-bold uppercase leading-tight tracking-wide text-gold-foreground">
-                        {offer.note}
+                    {tier === "free" ? (
+                      <span className="mt-0.5 text-sm font-extrabold text-primary">
+                        GRATIS SELAMANYA
+                      </span>
+                    ) : (
+                      <span className="mt-1 block">
+                        <PlanPrice tier={tier} />
                       </span>
                     )}
                     <span className="mt-1 text-xs text-muted-foreground">{TIER_PERKS[tier]}</span>
                   </button>
                 );
               })}
+            </div>
+            <div className="mt-3 grid gap-2">
+              <PromoCountdown />
+              <PromoTerms />
             </div>
             {card.tier !== "free" && (
               <p className="mt-3 text-sm text-muted-foreground">
@@ -375,12 +428,24 @@ function BuatPage() {
             <div className="mx-auto max-w-sm overflow-hidden rounded-[2rem] border border-border shadow-card">
               <BusinessCard card={card} mode="preview" size="compact" showEmpty />
             </div>
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(true)}
+              className="mx-auto mt-3 inline-flex h-12 w-full max-w-sm items-center justify-center gap-2 rounded-full border-2 border-primary text-base font-bold text-primary transition-colors hover:bg-primary/5"
+            >
+              <Eye className="size-5" aria-hidden />
+              Preview Kartu
+            </button>
           </aside>
 
           <section aria-labelledby="pilih-template" className={SECTION}>
             <h2 id="pilih-template" className={HEADING}>
               Pilih Template
             </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              AltavistaKreasi akan menambah pilihan template baru untuk semua Tier (FREE, PRO &amp;
+              SUPER PRO) secara berkala.
+            </p>
             <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3">
               {templatesFor(card.tier).map((t) => (
                 <TemplateTile
@@ -409,7 +474,9 @@ function BuatPage() {
                   {card.photo ? (
                     <img
                       src={card.photo}
-                      alt=""
+                      alt="Pratinjau foto profil"
+                      width={48}
+                      height={48}
                       className="size-12 shrink-0 rounded-full object-cover"
                     />
                   ) : (
@@ -471,6 +538,20 @@ function BuatPage() {
                   className="text-base"
                 />
               </div>
+              <AiCopyBlock
+                className="sm:col-span-2"
+                tier={card.tier}
+                businessName={card.businessName || card.fullName}
+                bidangUsaha={card.role}
+                onApply={(copy) =>
+                  update({
+                    description: copy.bio.slice(0, DESCRIPTION_MAX),
+                    ...(card.tier === "superpro" && copy.promo
+                      ? { promo: copy.promo.slice(0, 60) }
+                      : {}),
+                  })
+                }
+              />
             </div>
           </section>
 
@@ -496,7 +577,7 @@ function BuatPage() {
                         aria-label={`Jenis tombol ${i + 1}`}
                         value={link.type}
                         onChange={(e) =>
-                          setLink(i, { type: e.target.value as LinkType, value: "" })
+                          setLink(i, { type: e.target.value as LinkType, value: "", label: "" })
                         }
                         className={SELECT}
                       >
@@ -508,6 +589,17 @@ function BuatPage() {
                           </option>
                         ))}
                       </select>
+                      {link.type === "custom" && (
+                        <Input
+                          aria-label="Nama tombol custom"
+                          value={link.label ?? ""}
+                          onChange={(e) => setLink(i, { label: e.target.value })}
+                          placeholder="Nama Tombol, mis. Lihat Katalog"
+                          maxLength={40}
+                          autoComplete="off"
+                          className="h-12 text-base"
+                        />
+                      )}
                       {info.field ? (
                         <Input
                           aria-label={info.field}
@@ -545,6 +637,20 @@ function BuatPage() {
               <Plus className="size-5" aria-hidden />
               Tambah Tombol
             </button>
+            <button
+              type="button"
+              onClick={addCustomLink}
+              disabled={!canAddCustom}
+              className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-input text-base font-semibold text-foreground transition-colors hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Plus className="size-5" aria-hidden />
+              Tambah Tombol Custom
+            </button>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Tombol custom memakai nama dan link tujuanmu sendiri. Paket FREE tidak bisa memakai
+              tombol custom; PRO sampai {TIER_RULES.pro.maxCustomLinks} tombol, SUPER PRO sampai{" "}
+              {TIER_RULES.superpro.maxCustomLinks} tombol.
+            </p>
             {card.links.length >= rules.maxLinks && (
               <LockedNote>
                 {card.tier === "superpro"
@@ -743,15 +849,163 @@ function BuatPage() {
             </section>
           )}
 
+          <section aria-labelledby="syarat" className={SECTION}>
+            <h2 id="syarat" className={HEADING}>
+              Harga &amp; Syarat Ketentuan
+            </h2>
+            <Accordion type="single" collapsible className="mt-3">
+              <AccordionItem value="tahunan">
+                <AccordionTrigger className="text-left text-base font-semibold text-foreground">
+                  Harga per tahun, bukan per bulan
+                </AccordionTrigger>
+                <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
+                  Paket PRO dan SUPER PRO dibayar 1 kali untuk masa aktif 1 tahun (365 hari). Tidak
+                  ada tagihan bulanan dan tidak ada perpanjangan otomatis.
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="promo58">
+                <AccordionTrigger className="text-left text-base font-semibold text-foreground">
+                  Ketentuan kuota &amp; masa berlaku PROMO58
+                </AccordionTrigger>
+                <AccordionContent className="grid gap-2 text-sm leading-relaxed text-muted-foreground">
+                  <p>
+                    PROMO58 berlaku untuk 58 pengguna pertama (Founder) hingga 28 Februari 2027
+                    pukul 23.59 WIB, atau sampai kuota 58 terpenuhi, mana yang lebih dulu.
+                  </p>
+                  <p>
+                    Harga promo: PRO Rp 14.900/tahun (normal Rp 29.000) dan SUPER PRO Rp
+                    24.900/tahun (normal Rp 49.000). Setelah kuota habis atau masa promo berakhir,
+                    harga normal berlaku.
+                  </p>
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="larangan">
+                <AccordionTrigger className="text-left text-base font-semibold text-foreground">
+                  Aturan &amp; sanksi konten terlarang
+                </AccordionTrigger>
+                <AccordionContent className="grid gap-2 text-sm leading-relaxed text-muted-foreground">
+                  <p>
+                    Dilarang mencantumkan link atau konten terlarang: judi online, penipuan,
+                    phishing, pornografi, atau aktivitas ilegal lainnya.
+                  </p>
+                  <p>
+                    Akun dan kartu yang melanggar akan diblokir permanen tanpa refund. Kartu yang
+                    diblokir tidak bisa dibuka oleh pengunjung.
+                  </p>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+            <PromoTerms className="mt-3" />
+          </section>
+
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-full border-2 border-primary text-base font-bold text-primary transition-colors hover:bg-primary/5 lg:col-start-1"
+          >
+            <Eye className="size-5" aria-hidden />
+            Preview Kartu Sebelum Terbit
+          </button>
+
           <button
             type="submit"
-            className="inline-flex h-16 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-lg font-bold text-primary-foreground shadow-cta transition-transform hover:bg-primary/90 active:scale-[0.98] lg:col-start-1"
+            disabled={publishing}
+            className="inline-flex h-16 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-lg font-bold text-primary-foreground shadow-cta transition-transform hover:bg-primary/90 active:scale-[0.98] disabled:opacity-60 lg:col-start-1"
           >
             <Rocket className="size-5" aria-hidden />
-            Terbitkan Kartu Saya
+            {publishing ? "Menerbitkan..." : "Terbitkan Kartu Saya"}
           </button>
         </form>
       </main>
+
+      <PhotoCropDialog
+        image={cropImage}
+        onClose={() => setCropImage(null)}
+        onSave={(photo) => {
+          update({ photo });
+          setCropImage(null);
+        }}
+      />
+
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-h-[92dvh] max-w-3xl overflow-y-auto rounded-2xl p-4">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-xl">Preview Kartu</DialogTitle>
+            <DialogDescription>
+              Simulasi kartu final. Cek tombol, foto, dan tata letaknya sebelum terbit.
+            </DialogDescription>
+          </DialogHeader>
+          <div
+            role="group"
+            aria-label="Lebar pratinjau"
+            className="grid grid-cols-2 gap-2 rounded-xl bg-muted p-1"
+          >
+            <button
+              type="button"
+              aria-pressed={!previewWide}
+              onClick={() => setPreviewWide(false)}
+              className={cn(
+                "h-10 rounded-lg text-sm font-semibold transition-colors",
+                !previewWide ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
+              )}
+            >
+              Tampilan HP
+            </button>
+            <button
+              type="button"
+              aria-pressed={previewWide}
+              onClick={() => setPreviewWide(true)}
+              className={cn(
+                "h-10 rounded-lg text-sm font-semibold transition-colors",
+                previewWide ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
+              )}
+            >
+              Tampilan Desktop
+            </button>
+          </div>
+          <div
+            className={cn(
+              "mx-auto w-full overflow-hidden rounded-[2rem] border border-border shadow-card",
+              previewWide ? "max-w-2xl" : "max-w-sm",
+            )}
+          >
+            <BusinessCard card={card} mode="live" onSaveContact={() => saveContactFile(card)} />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={confirmFree} onOpenChange={setConfirmFree}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-xl">Kartu FREE akan terkunci</DialogTitle>
+            <DialogDescription>
+              Setelah terbit, kartu paket FREE tidak bisa diedit lagi. Kamu hanya bisa mengubahnya
+              setelah upgrade ke PRO atau SUPER PRO.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmFree(false);
+                void doPublish();
+              }}
+              disabled={publishing}
+              className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-primary text-base font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+            >
+              <Rocket className="size-5" aria-hidden />
+              Ya, Terbitkan &amp; Kunci Kartu
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmFree(false)}
+              className="inline-flex h-12 w-full items-center justify-center rounded-full text-base font-semibold text-foreground hover:bg-muted"
+            >
+              Nanti Dulu
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <PaymentDialog
         tier={upgradeTier}

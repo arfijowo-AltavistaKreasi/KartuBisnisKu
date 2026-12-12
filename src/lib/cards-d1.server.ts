@@ -1,0 +1,400 @@
+import type { D1Database } from "./admin-d1";
+import {
+  applyTierRules,
+  cardForPlan,
+  DEMO_CARDS,
+  freeSlug,
+  parseStoredCard,
+  slugBase,
+  type CardData,
+  type LinkType,
+} from "./cards";
+import { cardInput, MAX_PHOTO_BYTES, photoBytes } from "./card-schema";
+import { type AppUser, readSessionUser } from "./auth.server";
+import { getDB, HttpError, jsonResponse, nowIso, readJsonBody } from "./d1";
+import { activeTier } from "./pricing";
+import { TIER_RULES, tierAllows, type Tier } from "./templates";
+
+const SLUG_PATTERN = /^[a-z0-9-]{1,60}$/;
+
+function planOf(user: AppUser | null): Tier {
+  return activeTier(user ? { tier: user.tier, expiresAt: user.expiresAt } : null);
+}
+
+function parseCard(body: Record<string, unknown>): CardData {
+  const parsed = cardInput.safeParse(body["card"]);
+  if (!parsed.success) throw new HttpError("Data kartu belum valid.", 400);
+  return { ...(parsed.data as Omit<CardData, "slug">), slug: "" };
+}
+
+/** Refuses a photo that is too large or a gallery that the plan does not allow. */
+function assertCardMedia(card: CardData, planTier: Tier): void {
+  const photos: [string, string][] = [];
+  if (card.photo) photos.push(["Foto profil", card.photo]);
+  card.gallery.forEach((src, index) => {
+    if (src) photos.push([`Foto galeri ${index + 1}`, src]);
+  });
+  for (const [label, src] of photos) {
+    if (photoBytes(src) > MAX_PHOTO_BYTES) {
+      throw new HttpError(
+        `${label} terlalu besar. Maksimal 350 KB per foto setelah dikompresi. Perkecil fotonya lalu coba lagi.`,
+        413,
+      );
+    }
+  }
+
+  const rules = TIER_RULES[planTier];
+  const sent = card.gallery.filter(Boolean).length;
+  if (sent > rules.maxGalleryPhotos) {
+    throw new HttpError(
+      rules.maxGalleryPhotos === 0
+        ? "Galeri foto hanya tersedia untuk paket SUPER PRO."
+        : `Galeri foto paket ${rules.label} maksimal ${rules.maxGalleryPhotos} foto.`,
+      400,
+    );
+  }
+}
+
+/** Cards keep their photos in card_images so no single SQL statement gets too big. */
+function splitImages(card: CardData): { data: CardData; images: [string, string][] } {
+  const images: [string, string][] = [];
+  if (card.photo) images.push(["photo", card.photo]);
+  card.gallery.forEach((src, index) => {
+    if (src) images.push([`gallery-${index}`, src]);
+  });
+  return { data: { ...card, photo: "", gallery: [] }, images };
+}
+
+async function writeImages(
+  db: D1Database,
+  slug: string,
+  images: [string, string][],
+): Promise<void> {
+  const statements = [db.prepare("DELETE FROM card_images WHERE slug = ?").bind(slug)];
+  for (const [slot, data] of images) {
+    statements.push(
+      db
+        .prepare("INSERT INTO card_images (slug, slot, data) VALUES (?, ?, ?)")
+        .bind(slug, slot, data),
+    );
+  }
+  await db.batch(statements);
+}
+
+async function readImages(
+  db: D1Database,
+  slug: string,
+): Promise<{ photo: string; gallery: string[] }> {
+  const rows = await db
+    .prepare("SELECT slot, data FROM card_images WHERE slug = ?")
+    .bind(slug)
+    .all<{ slot: string; data: string }>();
+  let photo = "";
+  const gallery: string[] = [];
+  for (const row of rows.results ?? []) {
+    if (row.slot === "photo") photo = row.data;
+    else if (row.slot.startsWith("gallery-")) {
+      const index = Number(row.slot.slice("gallery-".length));
+      if (Number.isInteger(index) && index >= 0) gallery[index] = row.data;
+    }
+  }
+  return { photo, gallery: gallery.filter(Boolean) };
+}
+
+async function takenSlug(db: D1Database, base: string): Promise<boolean> {
+  const rows = await db
+    .prepare("SELECT slug FROM public_cards WHERE slug = ? OR slug LIKE ?")
+    .bind(base, `${base}-%`)
+    .all<{ slug: string }>();
+  const all = new Set([
+    ...DEMO_CARDS.map((card) => card.slug),
+    ...(rows.results ?? []).map((r) => r.slug),
+  ]);
+  return all.has(base);
+}
+
+async function nextSlug(db: D1Database, base: string): Promise<string> {
+  const rows = await db
+    .prepare("SELECT slug FROM public_cards WHERE slug = ? OR slug LIKE ?")
+    .bind(base, `${base}-%`)
+    .all<{ slug: string }>();
+  const taken = new Set([
+    ...DEMO_CARDS.map((card) => card.slug),
+    ...(rows.results ?? []).map((row) => row.slug),
+  ]);
+  return freeSlug(base, (slug) => taken.has(slug));
+}
+
+/** Mirrors the card list of the admin dashboard: one admin_cards row per card link. */
+async function syncAdminCard(
+  db: D1Database,
+  slug: string,
+  email: string,
+  card: CardData,
+): Promise<void> {
+  const link = `/k/${slug}`;
+  const data = JSON.stringify({ ...card, photo: card.photo ? "[foto]" : "", gallery: [] });
+  const existing = await db
+    .prepare("SELECT id FROM admin_cards WHERE card_link = ?")
+    .bind(link)
+    .first<{ id: string }>();
+  if (existing) {
+    await db
+      .prepare("UPDATE admin_cards SET user_email = ?, card_data = ? WHERE id = ?")
+      .bind(email, data, existing.id)
+      .run();
+    return;
+  }
+  await db
+    .prepare(
+      `INSERT INTO admin_cards (id, user_email, card_link, card_data, status, created_at)
+       VALUES (?, ?, ?, ?, 'active', ?)`,
+    )
+    .bind(crypto.randomUUID(), email, link, data, nowIso())
+    .run();
+}
+
+/** Publishes a card for a visitor (FREE, no owner) or for the signed-in user. */
+export async function publishCardFromRequest(request: Request): Promise<{ slug: string }> {
+  const body = await readJsonBody(request);
+  const card = parseCard(body);
+  const db = await getDB();
+  const user = await readSessionUser(request);
+
+  let plan: Tier = "free";
+  if (user) {
+    if (user.status === "pending" && card.tier !== "free") {
+      throw new HttpError("Pembayaranmu masih menunggu verifikasi admin.", 403);
+    }
+    plan = planOf(user);
+    if (card.tier !== "free" && !tierAllows(plan, card.tier)) {
+      throw new HttpError(
+        "Paket berbayar belum aktif. Selesaikan pembayaran dulu, lalu terbitkan lagi.",
+        403,
+      );
+    }
+  }
+
+  const requestedTier: Tier = user ? card.tier : "free";
+  assertCardMedia(card, requestedTier);
+  const finalCard = applyTierRules({ ...card, tier: requestedTier });
+  const { data, images } = splitImages(finalCard);
+
+  const existing = user
+    ? await db
+        .prepare("SELECT slug FROM public_cards WHERE owner_id = ?")
+        .bind(user.id)
+        .first<{ slug: string }>()
+    : null;
+
+  if (existing && plan === "free") {
+    throw new HttpError(
+      "Kartu paket FREE terkunci setelah terbit dan tidak bisa diedit. Upgrade ke PRO atau SUPER PRO untuk mengubah kartu.",
+      403,
+    );
+  }
+
+  let slug: string;
+  if (existing && SLUG_PATTERN.test(existing.slug)) {
+    slug = existing.slug;
+    await db
+      .prepare(`UPDATE public_cards SET data = ?, tier = ?, updated_at = ? WHERE slug = ?`)
+      .bind(JSON.stringify({ ...data, slug }), finalCard.tier, nowIso(), slug)
+      .run();
+  } else {
+    const base = slugBase(finalCard);
+    if (await takenSlug(db, base)) {
+      slug = await nextSlug(db, base);
+    } else {
+      slug = base;
+    }
+    const now = nowIso();
+    const result = await db
+      .prepare(
+        `INSERT INTO public_cards (slug, owner_id, tier, status, data, created_at, updated_at)
+         VALUES (?, ?, ?, 'active', ?, ?, ?)`,
+      )
+      .bind(slug, user?.id ?? null, finalCard.tier, JSON.stringify({ ...data, slug }), now, now)
+      .run();
+    if (!result.success) throw new HttpError("Kartu belum bisa disimpan. Coba lagi.", 500);
+  }
+
+  await writeImages(db, slug, images);
+  await syncAdminCard(db, slug, user?.email ?? "tanpa-akun", { ...finalCard, slug });
+  return { slug };
+}
+
+const FROZEN_STATUSES = new Set(["frozen", "blocked"]);
+const CARD_FROZEN_MESSAGE =
+  "Kartu ini telah dibekukan atau dinonaktifkan karena melanggar ketentuan layanan. Hubungi admin bila kamu pemiliknya.";
+
+interface PublicCardRow {
+  data: string;
+  status: string;
+  plan_tier: string;
+  plan_expires: string | null;
+  owner_card_status: string | null;
+  admin_card_status: string | null;
+  blocked_email: string | null;
+}
+
+/** The card behind a public link, as the owner's plan allows it today. */
+export async function loadPublicCard(slug: string): Promise<CardData | null> {
+  if (!SLUG_PATTERN.test(slug)) return null;
+  const demo = DEMO_CARDS.find((card) => card.slug === slug);
+  if (demo) return demo;
+
+  const db = await getDB();
+  const row = await db
+    .prepare(
+      `SELECT c.data, c.status, COALESCE(u.tier, 'free') AS plan_tier,
+        u.expires_at AS plan_expires, u.card_status AS owner_card_status,
+        (SELECT a.status FROM admin_cards a
+          WHERE a.card_link = '/k/' || c.slug ORDER BY a.created_at DESC LIMIT 1) AS admin_card_status,
+        (SELECT b.email FROM admin_blocked_emails b WHERE b.email = u.email) AS blocked_email
+       FROM public_cards c LEFT JOIN app_users u ON u.id = c.owner_id
+       WHERE c.slug = ?`,
+    )
+    .bind(slug)
+    .first<PublicCardRow>();
+  if (!row) return null;
+
+  // The owner account, the card row, the admin card row or a blocked email can freeze a card.
+  if (
+    FROZEN_STATUSES.has(row.status) ||
+    FROZEN_STATUSES.has(row.owner_card_status ?? "") ||
+    FROZEN_STATUSES.has(row.admin_card_status ?? "") ||
+    row.blocked_email
+  ) {
+    throw new HttpError(CARD_FROZEN_MESSAGE, 403);
+  }
+  if (row.status !== "active") return null;
+
+  let raw: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(row.data);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+    raw = parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+
+  const plan = activeTier({
+    tier: row.plan_tier as Tier,
+    expiresAt: row.plan_expires,
+  });
+  const images = await readImages(db, slug);
+  const card = parseStoredCard({ ...raw, ...images, slug });
+  return cardForPlan(card, plan);
+}
+
+export async function myCardOf(user: AppUser): Promise<CardData | null> {
+  const db = await getDB();
+  const row = await db
+    .prepare("SELECT slug, data FROM public_cards WHERE owner_id = ?")
+    .bind(user.id)
+    .first<{ slug: string; data: string }>();
+  if (!row) return null;
+  const parsed: unknown = JSON.parse(row.data);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+  const images = await readImages(db, row.slug);
+  return parseStoredCard({
+    ...(parsed as Record<string, unknown>),
+    ...images,
+    slug: row.slug,
+  });
+}
+
+export async function saveMyCard(request: Request): Promise<{ slug: string }> {
+  const user = await readSessionUser(request);
+  if (!user) throw new HttpError("Masuk dulu untuk menyimpan kartu.", 401);
+  return publishCardFromRequest(request);
+}
+
+/** Counts a visit or a button tap for the owner's statistics; never blocks the visitor. */
+export async function trackCardEvent(request: Request): Promise<Response> {
+  const body = await readJsonBody(request);
+  const slug = typeof body["slug"] === "string" ? body["slug"].trim() : "";
+  const kind = body["kind"];
+  const button = typeof body["button"] === "string" ? body["button"].trim() : "";
+  if (!SLUG_PATTERN.test(slug) || (kind !== "view" && kind !== "click")) {
+    return jsonResponse({ ok: false }, 400);
+  }
+  const db = await getDB();
+  const card = await db
+    .prepare("SELECT slug FROM public_cards WHERE slug = ?")
+    .bind(slug)
+    .first<{ slug: string }>();
+  if (!card) return jsonResponse({ ok: false }, 404);
+  await db
+    .prepare(
+      "INSERT INTO card_analytics (id, slug, kind, button, created_at) VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(
+      crypto.randomUUID(),
+      slug,
+      kind,
+      kind === "click" && /^[a-z]{1,20}$/.test(button) ? button : null,
+      nowIso(),
+    )
+    .run();
+  return jsonResponse({ ok: true });
+}
+
+export interface CardStats {
+  viewsToday: number;
+  viewsWeek: number;
+  clicks: Partial<Record<LinkType, number>>;
+}
+
+/** Statistics of the caller's own card; SUPER PRO only. */
+export async function cardStatsOf(user: AppUser): Promise<CardStats> {
+  if (planOf(user) !== "superpro") {
+    throw new HttpError("Statistik kunjungan tersedia untuk paket SUPER PRO.", 403);
+  }
+  const db = await getDB();
+  const card = await db
+    .prepare("SELECT slug FROM public_cards WHERE owner_id = ?")
+    .bind(user.id)
+    .first<{ slug: string }>();
+  if (!card) return { viewsToday: 0, viewsWeek: 0, clicks: {} };
+
+  const jakartaOffset = 7 * 60 * 60 * 1000;
+  const dayStart = new Date(
+    Math.floor((Date.now() + jakartaOffset) / 86_400_000) * 86_400_000 - jakartaOffset,
+  ).toISOString();
+  const weekStart = new Date(new Date(dayStart).getTime() - 6 * 86_400_000).toISOString();
+
+  const [today, week, clicks] = await Promise.all([
+    db
+      .prepare(
+        "SELECT COUNT(*) AS total FROM card_analytics WHERE slug = ? AND kind = 'view' AND created_at >= ?",
+      )
+      .bind(card.slug, dayStart)
+      .first<{ total: number }>(),
+    db
+      .prepare(
+        "SELECT COUNT(*) AS total FROM card_analytics WHERE slug = ? AND kind = 'view' AND created_at >= ?",
+      )
+      .bind(card.slug, weekStart)
+      .first<{ total: number }>(),
+    db
+      .prepare(
+        `SELECT button, COUNT(*) AS total FROM card_analytics
+         WHERE slug = ? AND kind = 'click' AND created_at >= ? AND button IS NOT NULL
+         GROUP BY button`,
+      )
+      .bind(card.slug, weekStart)
+      .all<{ button: string; total: number }>(),
+  ]);
+
+  const counts: Partial<Record<LinkType, number>> = {};
+  for (const row of clicks.results ?? []) {
+    counts[row.button as LinkType] = Number(row.total);
+  }
+  return {
+    viewsToday: Number(today?.total ?? 0),
+    viewsWeek: Number(week?.total ?? 0),
+    clicks: counts,
+  };
+}

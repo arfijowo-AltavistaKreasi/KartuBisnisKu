@@ -16,7 +16,15 @@ import { Route as BuatRouteImport } from './routes/buat'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as MasterRouteImport } from './routes/master'
 import { Route as KSlugRouteImport } from './routes/k.$slug'
-import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
+import { Route as ApiAiCopywriteRouteImport } from './routes/api/ai/copywrite'
+import { Route as ApiCardsSlugRouteImport } from './routes/api/cards/$slug'
+import { Route as ApiCardsPublishRouteImport } from './routes/api/cards/publish'
+import { Route as ApiCardsStatsRouteImport } from './routes/api/cards/stats'
+import { Route as ApiCardsTrackRouteImport } from './routes/api/cards/track'
+import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
+import { Route as ApiUserAuthRouteImport } from './routes/api/user/auth'
+import { Route as ApiUserCardRouteImport } from './routes/api/user/card'
+import { Route as ApiUserUpgradeRouteImport } from './routes/api/user/upgrade'
 import { Route as ApiPublicJobsExpiryRemindersRouteImport } from './routes/api/public/jobs/expiry-reminders'
 
 const IndexRoute = IndexRouteImport.update({
@@ -54,9 +62,49 @@ const KSlugRoute = KSlugRouteImport.update({
   path: '/k/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
-  id: '/api/auth/$',
-  path: '/api/auth/$',
+const ApiAiCopywriteRoute = ApiAiCopywriteRouteImport.update({
+  id: '/api/ai/copywrite',
+  path: '/api/ai/copywrite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCardsSlugRoute = ApiCardsSlugRouteImport.update({
+  id: '/api/cards/$slug',
+  path: '/api/cards/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCardsPublishRoute = ApiCardsPublishRouteImport.update({
+  id: '/api/cards/publish',
+  path: '/api/cards/publish',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCardsStatsRoute = ApiCardsStatsRouteImport.update({
+  id: '/api/cards/stats',
+  path: '/api/cards/stats',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCardsTrackRoute = ApiCardsTrackRouteImport.update({
+  id: '/api/cards/track',
+  path: '/api/cards/track',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicMetaRoute = ApiPublicMetaRouteImport.update({
+  id: '/api/public/meta',
+  path: '/api/public/meta',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiUserAuthRoute = ApiUserAuthRouteImport.update({
+  id: '/api/user/auth',
+  path: '/api/user/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiUserCardRoute = ApiUserCardRouteImport.update({
+  id: '/api/user/card',
+  path: '/api/user/card',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiUserUpgradeRoute = ApiUserUpgradeRouteImport.update({
+  id: '/api/user/upgrade',
+  path: '/api/user/upgrade',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicJobsExpiryRemindersRoute =
@@ -74,7 +122,15 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/master': typeof MasterRoute
   '/k/$slug': typeof KSlugRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/ai/copywrite': typeof ApiAiCopywriteRoute
+  '/api/cards/$slug': typeof ApiCardsSlugRoute
+  '/api/cards/publish': typeof ApiCardsPublishRoute
+  '/api/cards/stats': typeof ApiCardsStatsRoute
+  '/api/cards/track': typeof ApiCardsTrackRoute
+  '/api/public/meta': typeof ApiPublicMetaRoute
+  '/api/user/auth': typeof ApiUserAuthRoute
+  '/api/user/card': typeof ApiUserCardRoute
+  '/api/user/upgrade': typeof ApiUserUpgradeRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
 }
 export interface FileRoutesByTo {
@@ -85,7 +141,15 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/master': typeof MasterRoute
   '/k/$slug': typeof KSlugRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/ai/copywrite': typeof ApiAiCopywriteRoute
+  '/api/cards/$slug': typeof ApiCardsSlugRoute
+  '/api/cards/publish': typeof ApiCardsPublishRoute
+  '/api/cards/stats': typeof ApiCardsStatsRoute
+  '/api/cards/track': typeof ApiCardsTrackRoute
+  '/api/public/meta': typeof ApiPublicMetaRoute
+  '/api/user/auth': typeof ApiUserAuthRoute
+  '/api/user/card': typeof ApiUserCardRoute
+  '/api/user/upgrade': typeof ApiUserUpgradeRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
 }
 export interface FileRoutesById {
@@ -97,7 +161,15 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/master': typeof MasterRoute
   '/k/$slug': typeof KSlugRoute
-  '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/ai/copywrite': typeof ApiAiCopywriteRoute
+  '/api/cards/$slug': typeof ApiCardsSlugRoute
+  '/api/cards/publish': typeof ApiCardsPublishRoute
+  '/api/cards/stats': typeof ApiCardsStatsRoute
+  '/api/cards/track': typeof ApiCardsTrackRoute
+  '/api/public/meta': typeof ApiPublicMetaRoute
+  '/api/user/auth': typeof ApiUserAuthRoute
+  '/api/user/card': typeof ApiUserCardRoute
+  '/api/user/upgrade': typeof ApiUserUpgradeRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
 }
 export interface FileRouteTypes {
@@ -110,7 +182,15 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/master'
     | '/k/$slug'
-    | '/api/auth/$'
+    | '/api/ai/copywrite'
+    | '/api/cards/$slug'
+    | '/api/cards/publish'
+    | '/api/cards/stats'
+    | '/api/cards/track'
+    | '/api/public/meta'
+    | '/api/user/auth'
+    | '/api/user/card'
+    | '/api/user/upgrade'
     | '/api/public/jobs/expiry-reminders'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -121,7 +201,15 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/master'
     | '/k/$slug'
-    | '/api/auth/$'
+    | '/api/ai/copywrite'
+    | '/api/cards/$slug'
+    | '/api/cards/publish'
+    | '/api/cards/stats'
+    | '/api/cards/track'
+    | '/api/public/meta'
+    | '/api/user/auth'
+    | '/api/user/card'
+    | '/api/user/upgrade'
     | '/api/public/jobs/expiry-reminders'
   id:
     | '__root__'
@@ -132,7 +220,15 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/master'
     | '/k/$slug'
-    | '/api/auth/$'
+    | '/api/ai/copywrite'
+    | '/api/cards/$slug'
+    | '/api/cards/publish'
+    | '/api/cards/stats'
+    | '/api/cards/track'
+    | '/api/public/meta'
+    | '/api/user/auth'
+    | '/api/user/card'
+    | '/api/user/upgrade'
     | '/api/public/jobs/expiry-reminders'
   fileRoutesById: FileRoutesById
 }
@@ -144,7 +240,15 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   MasterRoute: typeof MasterRoute
   KSlugRoute: typeof KSlugRoute
-  ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiAiCopywriteRoute: typeof ApiAiCopywriteRoute
+  ApiCardsSlugRoute: typeof ApiCardsSlugRoute
+  ApiCardsPublishRoute: typeof ApiCardsPublishRoute
+  ApiCardsStatsRoute: typeof ApiCardsStatsRoute
+  ApiCardsTrackRoute: typeof ApiCardsTrackRoute
+  ApiPublicMetaRoute: typeof ApiPublicMetaRoute
+  ApiUserAuthRoute: typeof ApiUserAuthRoute
+  ApiUserCardRoute: typeof ApiUserCardRoute
+  ApiUserUpgradeRoute: typeof ApiUserUpgradeRoute
   ApiPublicJobsExpiryRemindersRoute: typeof ApiPublicJobsExpiryRemindersRoute
 }
 
@@ -199,11 +303,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/auth/$': {
-      id: '/api/auth/$'
-      path: '/api/auth/$'
-      fullPath: '/api/auth/$'
-      preLoaderRoute: typeof ApiAuthSplatRouteImport
+    '/api/ai/copywrite': {
+      id: '/api/ai/copywrite'
+      path: '/api/ai/copywrite'
+      fullPath: '/api/ai/copywrite'
+      preLoaderRoute: typeof ApiAiCopywriteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cards/$slug': {
+      id: '/api/cards/$slug'
+      path: '/api/cards/$slug'
+      fullPath: '/api/cards/$slug'
+      preLoaderRoute: typeof ApiCardsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cards/publish': {
+      id: '/api/cards/publish'
+      path: '/api/cards/publish'
+      fullPath: '/api/cards/publish'
+      preLoaderRoute: typeof ApiCardsPublishRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cards/stats': {
+      id: '/api/cards/stats'
+      path: '/api/cards/stats'
+      fullPath: '/api/cards/stats'
+      preLoaderRoute: typeof ApiCardsStatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cards/track': {
+      id: '/api/cards/track'
+      path: '/api/cards/track'
+      fullPath: '/api/cards/track'
+      preLoaderRoute: typeof ApiCardsTrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/meta': {
+      id: '/api/public/meta'
+      path: '/api/public/meta'
+      fullPath: '/api/public/meta'
+      preLoaderRoute: typeof ApiPublicMetaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/user/auth': {
+      id: '/api/user/auth'
+      path: '/api/user/auth'
+      fullPath: '/api/user/auth'
+      preLoaderRoute: typeof ApiUserAuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/user/card': {
+      id: '/api/user/card'
+      path: '/api/user/card'
+      fullPath: '/api/user/card'
+      preLoaderRoute: typeof ApiUserCardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/user/upgrade': {
+      id: '/api/user/upgrade'
+      path: '/api/user/upgrade'
+      fullPath: '/api/user/upgrade'
+      preLoaderRoute: typeof ApiUserUpgradeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/jobs/expiry-reminders': {
@@ -224,7 +384,15 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   MasterRoute: MasterRoute,
   KSlugRoute: KSlugRoute,
-  ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiAiCopywriteRoute: ApiAiCopywriteRoute,
+  ApiCardsSlugRoute: ApiCardsSlugRoute,
+  ApiCardsPublishRoute: ApiCardsPublishRoute,
+  ApiCardsStatsRoute: ApiCardsStatsRoute,
+  ApiCardsTrackRoute: ApiCardsTrackRoute,
+  ApiPublicMetaRoute: ApiPublicMetaRoute,
+  ApiUserAuthRoute: ApiUserAuthRoute,
+  ApiUserCardRoute: ApiUserCardRoute,
+  ApiUserUpgradeRoute: ApiUserUpgradeRoute,
   ApiPublicJobsExpiryRemindersRoute: ApiPublicJobsExpiryRemindersRoute,
 }
 export const routeTree = rootRouteImport

@@ -21,12 +21,15 @@ export type LinkType =
   | "website"
   | "portfolio"
   | "linkedin"
-  | "email";
+  | "email"
+  | "custom";
 
 export interface CardLink {
   type: LinkType;
   /** Number, username, address or URL; unused for "contact". */
   value: string;
+  /** Button text of a "custom" button; other types use their fixed label. */
+  label?: string;
 }
 
 export type QrTarget = "wa" | "ig" | "page";
@@ -223,6 +226,12 @@ export const LINK_TYPES: Record<LinkType, LinkTypeInfo> = {
     placeholder: "halo@usahakamu.com",
     inputMode: "email",
   },
+  custom: {
+    label: "Tombol Custom",
+    field: "Link Tujuan",
+    placeholder: "tokokamu.com/katalog",
+    inputMode: "url",
+  },
 };
 
 export const LINK_TYPE_ORDER = Object.keys(LINK_TYPES) as LinkType[];
@@ -260,8 +269,19 @@ export function applyTierRules(card: CardData): CardData {
   const rules = TIER_RULES[card.tier];
   const template = getTemplate(card.templateId);
   const seen = new Set<LinkType>();
+  let customCount = 0;
   const links = card.links
-    .filter((l) => (seen.has(l.type) ? false : (seen.add(l.type), true)))
+    .filter((l) => {
+      // A card may show one button per type, but several custom buttons.
+      if (l.type === "custom") {
+        if (customCount >= rules.maxCustomLinks) return false;
+        customCount += 1;
+        return true;
+      }
+      if (seen.has(l.type)) return false;
+      seen.add(l.type);
+      return true;
+    })
     .slice(0, rules.maxLinks);
   return {
     ...card,
@@ -285,7 +305,7 @@ export interface CardAction {
 export function cardActions(card: CardData): CardAction[] {
   return applyTierRules(card).links.map((link) => ({
     type: link.type,
-    label: LINK_TYPES[link.type].label,
+    label: link.type === "custom" ? link.label?.trim() || "Buka Link" : LINK_TYPES[link.type].label,
     href: linkHref(link),
   }));
 }

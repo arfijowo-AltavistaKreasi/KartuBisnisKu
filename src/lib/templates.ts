@@ -64,6 +64,8 @@ export interface TierRules {
   qr: boolean;
   maxGalleryPhotos: number;
   floatingWa: boolean;
+  /** Most custom buttons (own label + URL) a card of this tier may add. */
+  maxCustomLinks: number;
 }
 
 export const TIER_RULES: Record<Tier, TierRules> = {
@@ -77,6 +79,7 @@ export const TIER_RULES: Record<Tier, TierRules> = {
     qr: false,
     maxGalleryPhotos: 0,
     floatingWa: false,
+    maxCustomLinks: 0,
   },
   pro: {
     id: "pro",
@@ -88,6 +91,7 @@ export const TIER_RULES: Record<Tier, TierRules> = {
     qr: false,
     maxGalleryPhotos: 0,
     floatingWa: false,
+    maxCustomLinks: 2,
   },
   superpro: {
     id: "superpro",
@@ -99,12 +103,18 @@ export const TIER_RULES: Record<Tier, TierRules> = {
     qr: true,
     maxGalleryPhotos: 4,
     floatingWa: true,
+    maxCustomLinks: 3,
   },
 };
 
 /** Paid plans are paid once for one year; the first FOUNDER_SLOTS activated accounts get the Founder price. */
 export const FOUNDER_SLOTS = 58;
 export const PLAN_DURATION = "1 Tahun";
+
+/** Launch offer: the Founder price for the first 58 accounts, until 28 Feb 2027 23:59 WIB. */
+export const PROMO58_NAME = "PROMO58";
+export const PROMO58_ENDS_AT = "2027-02-28T16:59:59.000Z";
+export const PROMO58_TERMS = "*Syarat & Ketentuan PROMO58 berlaku";
 
 export interface PlanInfo {
   id: PaidTier;

@@ -5,6 +5,7 @@ import {
   Clock,
   Globe,
   Instagram,
+  Link2,
   Linkedin,
   Mail,
   MapPin,
@@ -42,6 +43,7 @@ const ICONS: Record<LinkType, typeof MapPin> = {
   portfolio: Briefcase,
   linkedin: Linkedin,
   email: Mail,
+  custom: Link2,
 };
 
 const ORNAMENTS = {

@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { handleAdminWorkerRequest } from "./lib/admin-worker";
+import { captureWorkerEnv } from "./lib/d1";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -51,6 +52,9 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      // Keep the DB binding and secrets for the API routes that run later.
+      captureWorkerEnv(env);
+
       const adminResponse = await handleAdminWorkerRequest(request, env);
       if (adminResponse) return adminResponse;
 

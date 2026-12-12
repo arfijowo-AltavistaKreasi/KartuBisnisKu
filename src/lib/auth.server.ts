@@ -1,0 +1,341 @@
+import type { D1Database } from "./admin-d1";
+import {
+  addDaysIso,
+  createPasswordRecord,
+  getDB,
+  HttpError,
+  nowIso,
+  randomHex,
+  sha256Hex,
+  verifyPassword,
+} from "./d1";
+import type { Membership } from "./pricing";
+import type { PaidTier, Tier } from "./templates";
+
+export const SESSION_COOKIE = "kb_session";
+const SESSION_DAYS = 30;
+const MIN_PASSWORD_LENGTH = 8;
+
+export interface AppUser {
+  id: string;
+  email: string;
+  name: string;
+  business: string;
+  tier: Tier;
+  status: "active" | "pending";
+  requestedTier: PaidTier | null;
+  requestedFounder: boolean;
+  isFounder: boolean;
+  expiresAt: string | null;
+  isAdmin: boolean;
+  cardStatus: "active" | "blocked";
+}
+
+interface AppUserRow {
+  id: string;
+  email: string;
+  name: string;
+  business: string;
+  tier: string;
+  status: string;
+  requested_tier: string | null;
+  requested_founder: number;
+  is_founder: number;
+  expires_at: string | null;
+  is_admin: number;
+  card_status: string;
+}
+
+const USER_COLUMNS = `id, email, name, business, tier, status, requested_tier,
+  requested_founder, is_founder, expires_at, is_admin, card_status`;
+
+const TIERS: Tier[] = ["free", "pro", "superpro"];
+
+function toAppUser(row: AppUserRow): AppUser {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    business: row.business,
+    tier: TIERS.includes(row.tier as Tier) ? (row.tier as Tier) : "free",
+    status: row.status === "pending" ? "pending" : "active",
+    requestedTier:
+      row.requested_tier === "pro" || row.requested_tier === "superpro" ? row.requested_tier : null,
+    requestedFounder: Boolean(row.requested_founder),
+    isFounder: Boolean(row.is_founder),
+    expiresAt: row.expires_at,
+    isAdmin: Boolean(row.is_admin),
+    cardStatus: row.card_status === "blocked" ? "blocked" : "active",
+  };
+}
+
+function readCookie(request: Request, name: string): string | null {
+  const header = request.headers.get("Cookie");
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return rest.join("=") || null;
+  }
+  return null;
+}
+
+export function sessionCookie(token: string): string {
+  const maxAge = SESSION_DAYS * 24 * 60 * 60;
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+}
+
+export function clearedSessionCookie(): string {
+  return `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+}
+
+async function createSession(db: D1Database, userId: string): Promise<string> {
+  const token = randomHex(32);
+  const tokenHash = await sha256Hex(token);
+  const now = nowIso();
+  const expiresAt = addDaysIso(SESSION_DAYS);
+  const result = await db
+    .prepare(
+      "INSERT INTO user_sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
+    )
+    .bind(tokenHash, userId, expiresAt, now)
+    .run();
+  if (!result.success) throw new HttpError("Sesi belum bisa dibuat. Coba lagi.", 500);
+  return token;
+}
+
+/** The signed-in user of this request, or null. Expired sessions are left to expire. */
+export async function readSessionUser(request: Request): Promise<AppUser | null> {
+  const token = readCookie(request, SESSION_COOKIE);
+  if (!token) return null;
+  const db = await getDB();
+  const tokenHash = await sha256Hex(token);
+  const row = await db
+    .prepare(
+      `SELECT u.id, u.email, u.name, u.business, u.tier, u.status, u.requested_tier,
+        u.requested_founder, u.is_founder, u.expires_at, u.is_admin, u.card_status
+       FROM user_sessions s JOIN app_users u ON u.id = s.user_id
+       WHERE s.token_hash = ? AND s.expires_at > ?`,
+    )
+    .bind(tokenHash, nowIso())
+    .first<AppUserRow>();
+  return row ? toAppUser(row) : null;
+}
+
+export async function requireSessionUser(request: Request): Promise<AppUser> {
+  const user = await readSessionUser(request);
+  if (!user) throw new HttpError("Masuk dulu untuk melanjutkan.", 401);
+  return user;
+}
+
+export async function requireAdminUser(request: Request): Promise<AppUser> {
+  const user = await requireSessionUser(request);
+  if (!user.isAdmin) throw new HttpError("Halaman ini hanya untuk admin.", 403);
+  return user;
+}
+
+export function membershipOf(user: AppUser | null): Membership | null {
+  if (!user) return null;
+  const active = user.tier !== "free" && Boolean(user.expiresAt);
+  return {
+    userId: user.id,
+    name: user.name,
+    email: user.email,
+    tier: user.tier,
+    status: user.requestedTier ? "pending" : active ? "active" : "none",
+    requestedTier: user.requestedTier,
+    requestedFounder: user.requestedFounder,
+    requestedAt: null,
+    isFounder: user.isFounder,
+    expiresAt: user.expiresAt,
+    approvalEmail: null,
+    reminderEmail: null,
+  };
+}
+
+export async function founderSlotsUsed(db?: D1Database): Promise<number> {
+  const database = db ?? (await getDB());
+  const row = await database
+    .prepare(
+      `SELECT (SELECT COUNT(*) FROM app_users WHERE is_founder = 1)
+        + (SELECT COUNT(*) FROM admin_users WHERE is_founder = 1) AS used`,
+    )
+    .first<{ used: number }>();
+  return Number(row?.used ?? 0);
+}
+
+export interface AccountState {
+  user: AppUser | null;
+  membership: Membership | null;
+  founderUsed: number;
+}
+
+export async function accountState(request: Request): Promise<AccountState> {
+  const db = await getDB();
+  const user = await readSessionUser(request);
+  return { user, membership: membershipOf(user), founderUsed: await founderSlotsUsed(db) };
+}
+
+function readString(body: Record<string, unknown>, key: string): string {
+  const value = body[key];
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function validateEmail(email: string): void {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    throw new HttpError("Alamat email belum benar.", 400);
+  }
+}
+
+async function assertNotBlocked(db: D1Database, email: string): Promise<void> {
+  const blocked = await db
+    .prepare("SELECT email FROM admin_blocked_emails WHERE email = ?")
+    .bind(email)
+    .first<{ email: string }>();
+  if (blocked) throw new HttpError("Email ini diblokir. Hubungi admin.", 403);
+}
+
+async function findByEmail(db: D1Database, email: string) {
+  return db
+    .prepare(`SELECT ${USER_COLUMNS}, password_hash, password_salt FROM app_users WHERE email = ?`)
+    .bind(email)
+    .first<AppUserRow & { password_hash: string; password_salt: string }>();
+}
+
+export async function registerUser(body: Record<string, unknown>): Promise<Response> {
+  const email = readString(body, "email").toLowerCase();
+  const password = readString(body, "password");
+  const name = readString(body, "name").slice(0, 120);
+  const business = readString(body, "business").slice(0, 160);
+
+  validateEmail(email);
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    throw new HttpError(`Password minimal ${MIN_PASSWORD_LENGTH} karakter.`, 400);
+  }
+
+  const db = await getDB();
+  await assertNotBlocked(db, email);
+  if (await findByEmail(db, email)) {
+    throw new HttpError("Email sudah terdaftar. Masuk dengan password kamu.", 409);
+  }
+
+  const record = await createPasswordRecord(password);
+  const id = crypto.randomUUID();
+  const now = nowIso();
+
+  await db
+    .prepare(
+      `INSERT INTO app_users
+        (id, email, name, business, password_hash, password_salt, tier, status,
+         requested_tier, requested_founder, is_founder, expires_at, is_admin,
+         warnings, card_status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'free', 'active', NULL, 0, 0, NULL, 0, 0, 'active', ?, ?)`,
+    )
+    .bind(id, email, name, business, record.hash, record.salt, now, now)
+    .run();
+
+  const user = toAppUser({
+    id,
+    email,
+    name,
+    business,
+    tier: "free",
+    status: "active",
+    requested_tier: null,
+    requested_founder: 0,
+    is_founder: 0,
+    expires_at: null,
+    is_admin: 0,
+    card_status: "active",
+  });
+  const token = await createSession(db, id);
+  return Response.json(
+    { user, membership: membershipOf(user) },
+    { headers: { "Cache-Control": "no-store", "Set-Cookie": sessionCookie(token) } },
+  );
+}
+
+export async function loginUser(body: Record<string, unknown>): Promise<Response> {
+  const email = readString(body, "email").toLowerCase();
+  const password = readString(body, "password");
+  validateEmail(email);
+
+  const db = await getDB();
+  await assertNotBlocked(db, email);
+  const row = await findByEmail(db, email);
+  if (!row || !(await verifyPassword(password, row.password_hash, row.password_salt))) {
+    throw new HttpError("Email atau password salah.", 401);
+  }
+  if (toAppUser(row).cardStatus === "blocked") {
+    throw new HttpError("Akun ini diblokir. Hubungi admin.", 403);
+  }
+
+  const token = await createSession(db, row.id);
+  return Response.json(
+    { user: toAppUser(row), membership: membershipOf(toAppUser(row)) },
+    { headers: { "Cache-Control": "no-store", "Set-Cookie": sessionCookie(token) } },
+  );
+}
+
+export async function logoutUser(request: Request): Promise<Response> {
+  const token = readCookie(request, SESSION_COOKIE);
+  if (token) {
+    const db = await getDB();
+    await db
+      .prepare("DELETE FROM user_sessions WHERE token_hash = ?")
+      .bind(await sha256Hex(token))
+      .run();
+  }
+  return Response.json(
+    { user: null, membership: null },
+    { headers: { "Cache-Control": "no-store", "Set-Cookie": clearedSessionCookie() } },
+  );
+}
+
+/** Records "Menunggu Verifikasi" and an admin order row for the same request. */
+export async function requestUpgradeForUser(
+  request: Request,
+  body: Record<string, unknown>,
+): Promise<{ user: AppUser; found: boolean }> {
+  const user = await requireSessionUser(request);
+  const tier = readString(body, "tier");
+  if (tier !== "pro" && tier !== "superpro") throw new HttpError("Paket tidak dikenal.", 400);
+
+  const db = await getDB();
+  const founderUsed = await founderSlotsUsed(db);
+  const founder = founderUsed < 58;
+  const { offerFor } = await import("./pricing");
+  const offer = offerFor(tier, founder);
+  const now = nowIso();
+
+  await db.batch([
+    db
+      .prepare(
+        "UPDATE app_users SET status = 'pending', requested_tier = ?, requested_founder = ?, updated_at = ? WHERE id = ?",
+      )
+      .bind(tier, founder ? 1 : 0, now, user.id),
+    db.prepare("DELETE FROM card_upgrades WHERE user_id = ? AND status = 'pending'").bind(user.id),
+    db
+      .prepare(
+        `INSERT INTO card_upgrades (id, user_id, email, tier, founder, amount, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+      )
+      .bind(
+        crypto.randomUUID(),
+        user.id,
+        user.email,
+        tier,
+        founder ? 1 : 0,
+        offer.amount,
+        now,
+        now,
+      ),
+    db
+      .prepare(
+        `INSERT INTO admin_orders (id, user_email, package, amount, status, email_status, created_at)
+         VALUES (?, ?, ?, ?, 'pending', 'belum_kirim', ?)`,
+      )
+      .bind(crypto.randomUUID(), user.email, offer.name, offer.amount, now),
+  ]);
+
+  return { user, found: true };
+}

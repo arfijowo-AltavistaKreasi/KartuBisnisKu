@@ -63,9 +63,7 @@ async function resolveAdminEnvironment(
   value: unknown,
 ): Promise<AdminAccessEnvironment & AdminD1Environment> {
   const passed =
-    typeof value === "object" && value !== null
-      ? (value as Record<string, unknown>)
-      : {};
+    typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
   const procEnv =
     typeof process !== "undefined" && typeof process.env === "object" && process.env !== null
       ? (process.env as Record<string, unknown>)

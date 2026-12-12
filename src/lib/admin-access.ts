@@ -17,7 +17,7 @@ const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 jam
 export async function verifyCloudflareAccess(
   request: Request,
   environment: AdminAccessEnvironment,
-): Promise {
+): Promise<AdminIdentity | null> {
   const secret = environment.JWT_SECRET?.trim();
   if (!secret) return null;
 
@@ -85,7 +85,9 @@ export async function handleCustomAdminAuthRoute(
 
     if (request.method === "POST") {
       const formData = await request.formData();
-      const email = String(formData.get("email") ?? "").trim().toLowerCase();
+      const email = String(formData.get("email") ?? "")
+        .trim()
+        .toLowerCase();
       const password = String(formData.get("password") ?? "").trim();
       const target = sanitizeRedirect(String(formData.get("redirect") ?? redirectTarget));
 
@@ -95,14 +97,20 @@ export async function handleCustomAdminAuthRoute(
       if (!rawUsers) {
         return new Response(
           renderLoginHtml("Konfigurasi Error: Secret ADMIN_USERS tidak terbaca di Worker.", target),
-          { status: 500, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
+          {
+            status: 500,
+            headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+          },
         );
       }
 
       if (!secret) {
         return new Response(
           renderLoginHtml("Konfigurasi Error: Secret JWT_SECRET tidak terbaca di Worker.", target),
-          { status: 500, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
+          {
+            status: 500,
+            headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+          },
         );
       }
 
@@ -111,11 +119,18 @@ export async function handleCustomAdminAuthRoute(
       if (userCount === 0) {
         return new Response(
           renderLoginHtml("Konfigurasi Error: Format JSON ADMIN_USERS tidak valid.", target),
-          { status: 500, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
+          {
+            status: 500,
+            headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+          },
         );
       }
 
-      if (email && Object.prototype.hasOwnProperty.call(users, email) && users[email] === password) {
+      if (
+        email &&
+        Object.prototype.hasOwnProperty.call(users, email) &&
+        users[email] === password
+      ) {
         const token = await createSessionToken(email, secret);
         return new Response(null, {
           status: 302,

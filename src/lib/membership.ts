@@ -1,142 +1,77 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable-client";
-import type { EmailStatus, Membership, MembershipStatus } from "./pricing";
-import type { PaidTier, Tier } from "./templates";
+import { apiRequest, postJson } from "./api";
+import type { Membership } from "./pricing";
+import type { PaidTier } from "./templates";
 
-const COLUMNS =
-  "user_id,name,email,tier,status,requested_tier,requested_founder,requested_at,is_founder,expires_at,approval_email_status,reminder_email_status";
-
-interface Row {
-  user_id: string;
+export interface SessionUser {
+  id: string;
   name: string;
   email: string;
-  tier: string;
-  status: string;
-  requested_tier: string | null;
-  requested_founder: boolean;
-  requested_at: string | null;
-  is_founder: boolean;
-  expires_at: string | null;
-  approval_email_status: string | null;
-  reminder_email_status: string | null;
+  isAdmin: boolean;
 }
 
-function toMembership(row: Row): Membership {
-  return {
-    userId: row.user_id,
-    name: row.name,
-    email: row.email,
-    tier: row.tier as Tier,
-    status: row.status as MembershipStatus,
-    requestedTier: row.requested_tier as PaidTier | null,
-    requestedFounder: row.requested_founder,
-    requestedAt: row.requested_at,
-    isFounder: row.is_founder,
-    expiresAt: row.expires_at,
-    approvalEmail: row.approval_email_status as EmailStatus | null,
-    reminderEmail: row.reminder_email_status as EmailStatus | null,
-  };
+export interface AccountState {
+  user: SessionUser | null;
+  membership: Membership | null;
+  founderUsed: number;
 }
 
-export const founderSlotsKey = ["founder-slots"] as const;
-export const membershipKey = (userId: string) => ["membership", userId] as const;
-export const adminMembershipsKey = ["admin-memberships"] as const;
+export const accountKey = ["account"] as const;
+/** Kept so older callers can invalidate the signed-in user's plan by id. */
+export const membershipKey = (_userId: string | undefined) => accountKey;
 
-/** How many Founder slots the admin has already activated. */
-export function useFounderSlotsUsed() {
+/** The signed-in user, their plan and the Founder slot count, from /api/user/auth. */
+export function useAccount() {
   return useQuery({
-    queryKey: founderSlotsKey,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("founder_slots_used");
-      if (error) throw error;
-      return data ?? 0;
-    },
+    queryKey: accountKey,
+    queryFn: () => apiRequest<AccountState>("/api/user/auth"),
+    staleTime: 15_000,
   });
 }
 
-export function useSessionUser() {
-  const { data: session } = lovable.auth.useSession();
-  return session?.user ?? null;
+export function useSessionUser(): SessionUser | null {
+  return useAccount().data?.user ?? null;
 }
 
 /** The signed-in user's plan; null when they have none yet (FREE). */
 export function useMembership(userId: string | undefined) {
-  return useQuery({
-    queryKey: membershipKey(userId ?? ""),
-    enabled: Boolean(userId),
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("memberships")
-        .select(COLUMNS)
-        .eq("user_id", userId ?? "")
-        .maybeSingle();
-      if (error) throw error;
-      return data ? toMembership(data) : null;
-    },
-  });
+  const query = useAccount();
+  return {
+    data: userId ? (query.data?.membership ?? null) : null,
+    isLoading: query.isLoading,
+    isError: query.isError,
+  };
 }
 
-/** Only shapes the screen; the database decides what an admin may read or change. */
+function isAdmin(state: AccountState | undefined): boolean {
+  return Boolean(state?.user?.isAdmin);
+}
+
 export function useIsAdmin(userId: string | undefined) {
+  const query = useAccount();
+  return {
+    data: userId ? isAdmin(query.data) : false,
+    isLoading: query.isLoading,
+  };
+}
+
+/** How many Founder slots the admin has already activated. */
+export function useFounderSlotsUsed() {
   return useQuery({
-    queryKey: ["is-admin", userId ?? ""],
-    enabled: Boolean(userId),
+    queryKey: ["founder-slots"],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("has_role", {
-        _user_id: userId ?? "",
-        _role: "admin",
-      });
-      if (error) throw error;
-      return Boolean(data);
+      const meta = await apiRequest<{ founderUsed: number }>("/api/public/meta");
+      return meta.founderUsed;
     },
+    staleTime: 60_000,
   });
 }
 
 /** Marks the user as "Menunggu Verifikasi" for the plan they say they paid for. */
-export async function requestUpgrade(tier: PaidTier, name: string, email: string): Promise<void> {
-  const { error } = await supabase.rpc("request_upgrade", {
-    _tier: tier,
-    _name: name,
-    _email: email,
-  });
-  if (error) throw error;
+export async function requestUpgrade(tier: PaidTier, _name: string, _email: string): Promise<void> {
+  await postJson("/api/user/upgrade", { tier });
 }
 
-export async function listMemberships(): Promise<Membership[]> {
-  const { data, error } = await supabase
-    .from("memberships")
-    .select(COLUMNS)
-    .order("requested_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false })
-    .limit(1000);
-  if (error) throw error;
-  return (data ?? []).map(toMembership);
-}
-export async function adminSetMembership(
-  userId: string,
-  tier: string,
-  days: number = 365,
-): Promise<
-  | {
-      success: true;
-      data: { user_id: string; tier: string; expires_at: string };
-    }
-  | {
-      success: false;
-      error: string;
-    }
-> {
-  try {
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + days);
-    const data = { user_id: userId, tier: tier, expires_at: expiresAt.toISOString() };
-    localStorage.setItem("membership-" + userId, JSON.stringify(data));
-    return { success: true, data };
-  } catch (error: unknown) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Gagal set membership",
-    };
-  }
+export async function signOut(): Promise<void> {
+  await postJson("/api/user/auth", { action: "logout" });
 }

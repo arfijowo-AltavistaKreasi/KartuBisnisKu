@@ -1,3 +1,8 @@
-CF_ACCESS_TEAM_DOMAIN
-CF_ACCESS_AUD
-CF_ACCESS_ALLOWED_EMAILS
+# Secrets and bindings the Worker reads at runtime (Cloudflare dashboard or `wrangler secret put`).
+# The D1 binding DB comes from wrangler.jsonc.
+ADMIN_USERS
+JWT_SECRET
+RESEND_API_KEY
+CRON_SECRET
+# Gemini API key for "Racik Bio & Promo AI"; server side only.
+GEMINI_API_KEY

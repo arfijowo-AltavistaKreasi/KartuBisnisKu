@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { BusinessCard } from "@/components/BusinessCard";
-import { buildVCard, DEMO_CARDS, loadCard, type CardData } from "@/lib/cards";
+import { apiRequest } from "@/lib/api";
+import { trackCardEvent } from "@/lib/card-store";
+import { buildVCard, DEMO_CARDS, type CardData } from "@/lib/cards";
 import { getTemplate } from "@/lib/templates";
 
 export const Route = createFileRoute("/k/$slug")({
@@ -40,17 +43,26 @@ function saveContact(card: CardData) {
 
 function PublicCardPage() {
   const { slug } = Route.useParams();
-  // Demo cards are known on the server; cards made on this device are read after load.
   const demo = DEMO_CARDS.find((c) => c.slug === slug) ?? null;
-  const [stored, setStored] = useState<CardData | null | undefined>(undefined);
+  const query = useQuery({
+    queryKey: ["public-card", slug],
+    enabled: !demo,
+    retry: false,
+    queryFn: async () => {
+      const payload = await apiRequest<{ card: CardData }>(
+        `/api/cards/${encodeURIComponent(slug)}`,
+      );
+      return payload.card;
+    },
+  });
+
+  const card = demo ?? query.data ?? null;
 
   useEffect(() => {
-    setStored(loadCard(slug));
-  }, [slug]);
+    if (card) trackCardEvent(slug, "view");
+  }, [card, slug]);
 
-  const card = demo ?? stored;
-
-  if (card === undefined) {
+  if (!card && query.isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <p className="text-sm text-muted-foreground">Memuat kartu...</p>
@@ -58,13 +70,19 @@ function PublicCardPage() {
     );
   }
 
-  if (card === null) {
+  if (!card) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-5">
         <div className="max-w-sm text-center">
-          <h1 className="text-2xl font-bold text-foreground">Kartu tidak ditemukan</h1>
+          <h1 className="text-2xl font-bold text-foreground">
+            {query.isError ? "Kartu tidak tersedia" : "Kartu tidak ditemukan"}
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Kartu ini belum ada di perangkat ini. Yuk buat kartu bisnismu sendiri.
+            {query.isError
+              ? query.error instanceof Error
+                ? query.error.message
+                : "Kartu ini belum bisa dimuat. Coba muat ulang halaman."
+              : "Alamat kartu ini belum terdaftar. Yuk buat kartu bisnismu sendiri."}
           </p>
           <Link
             to="/buat"
@@ -82,10 +100,14 @@ function PublicCardPage() {
   return (
     <div className="flex min-h-screen justify-center" style={{ background: t.background }}>
       <main className="w-full max-w-md">
+        <h1 className="sr-only">
+          {card.businessName || card.fullName} - Kartu nama digital KartuBisnisKu
+        </h1>
         <BusinessCard
           card={card}
           mode="live"
           onSaveContact={() => saveContact(card)}
+          onAction={(type) => trackCardEvent(slug, "click", type)}
           className="min-h-screen justify-start"
           {...(card.tier === "free"
             ? {

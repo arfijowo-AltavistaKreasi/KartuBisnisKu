@@ -28,6 +28,7 @@ export const Route = createFileRoute("/dashboard")({
 
 type AdminTab =
   | "database"
+  | "analytics"
   | "orders"
   | "users"
   | "moderation"
@@ -45,6 +46,7 @@ type TierFilter = "all" | "free" | "pro" | "superpro";
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: "database", label: "Database" },
+  { id: "analytics", label: "Analitik" },
   { id: "orders", label: "Order" },
   { id: "users", label: "Pengguna" },
   { id: "moderation", label: "Moderasi" },
@@ -63,6 +65,7 @@ const EMPTY_DATABASE: AdminDatabase = {
   users: [],
   orders: [],
   cards: [],
+  analytics: [],
   vouchers: [],
   reports: [],
   tickets: [],
@@ -371,7 +374,7 @@ function DashboardPage() {
               Dashboard Admin
             </h1>
             <p className="text-sm text-muted-foreground">
-              Data ini tersimpan terpisah di D1 dan tidak mengubah akun atau kartu live.
+              Data pengguna, kartu, order dan statistik dibaca langsung dari Cloudflare D1.
             </p>
           </div>
           <Button type="button" variant="outline" onClick={() => void loadDatabase()}>
@@ -851,6 +854,51 @@ function DashboardPage() {
                 ))
               )}
             </div>
+          </Panel>
+        )}
+
+        {activeTab === "analytics" && (
+          <Panel title="Analitik Kunjungan & Klik">
+            <p className="text-sm text-muted-foreground">
+              Dihitung dari setiap kartu publik yang dibuka dan setiap tombol yang diklik.
+            </p>
+            {data.analytics.length === 0 ? (
+              <EmptyMessage text="Belum ada kunjungan yang tercatat." />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-border">
+                      <th className="py-2 pr-3 font-semibold">Kartu</th>
+                      <th className="py-2 pr-3 font-semibold">Dilihat</th>
+                      <th className="py-2 pr-3 font-semibold">Klik</th>
+                      <th className="py-2 font-semibold">Terakhir</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.analytics.map((row) => (
+                      <tr key={row.slug} className="border-b border-border/60">
+                        <td className="py-2 pr-3">
+                          <a
+                            className="font-medium text-primary underline"
+                            href={`/k/${row.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            /k/{row.slug}
+                          </a>
+                        </td>
+                        <td className="py-2 pr-3 tabular-nums">{row.views}</td>
+                        <td className="py-2 pr-3 tabular-nums">{row.clicks}</td>
+                        <td className="py-2 text-muted-foreground">
+                          {row.lastSeen ? formatDate(row.lastSeen) : "-"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Panel>
         )}
 
