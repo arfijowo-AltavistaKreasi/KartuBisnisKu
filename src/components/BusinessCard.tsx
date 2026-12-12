@@ -21,6 +21,7 @@ import {
   applyTierRules,
   cardActions,
   initials,
+  LINK_TYPES,
   qrValue,
   readableOn,
   slugify,
@@ -65,8 +66,8 @@ interface Props {
   /** Preview only: also show dimmed buttons and placeholders for fields not filled in yet. */
   showEmpty?: boolean;
   onSaveContact?: () => void;
-  /** Live mode: called when a visitor taps a link button. */
-  onAction?: (type: LinkType) => void;
+  /** Live mode: called when a visitor taps a link button, with its type and visible label. */
+  onAction?: (type: LinkType, label: string) => void;
   footer?: ReactNode;
   className?: string;
 }
@@ -104,18 +105,20 @@ export function BusinessCard({
     compact ? "min-h-10 px-3 text-[13px]" : "min-h-14 px-5 text-base",
   );
   const custom = card.buttonColor;
+  // Template radius stays, except that flat templates get a soft 2xl corner.
+  const buttonRadius = t.radius === "9999px" ? "9999px" : compact ? "0.75rem" : "1rem";
   const primaryStyle: CSSProperties = {
     background: custom || t.primaryBg,
     color: custom ? readableOn(custom) : t.primaryText,
     borderColor: "transparent",
-    borderRadius: t.radius,
+    borderRadius: buttonRadius,
     boxShadow: t.primaryShadow,
   };
   const secondaryStyle: CSSProperties = {
     background: t.buttonBg,
     color: t.buttonText,
     borderColor: custom || t.buttonBorder,
-    borderRadius: t.radius,
+    borderRadius: buttonRadius,
     boxShadow: t.buttonShadow,
     backdropFilter: t.buttonBlur ? "blur(12px)" : undefined,
   };
@@ -138,13 +141,17 @@ export function BusinessCard({
 
   return (
     <div
-      className={cn(
-        "relative flex flex-col items-center overflow-hidden text-center",
-        compact ? "px-5 py-7" : "px-6 py-10",
-        className,
-      )}
+      className={cn("relative flex flex-col items-center overflow-hidden text-center", className)}
       style={{ background: t.background, color: t.text, fontFamily: bodyFont }}
     >
+      {/* Soft gradient ribbon; the round photo overlaps it for a bento-style header. */}
+      <div
+        aria-hidden
+        className={cn("w-full shrink-0", compact ? "h-16" : "h-24")}
+        style={{
+          background: `linear-gradient(120deg, color-mix(in oklab, ${t.ring} 30%, #ffffff) 0%, color-mix(in oklab, ${t.accent ?? t.ring} 16%, #ffffff) 55%, color-mix(in oklab, ${t.ring} 26%, #ffffff) 100%)`,
+        }}
+      />
       {t.ornament && (
         <>
           <div
@@ -159,7 +166,12 @@ export function BusinessCard({
           />
         </>
       )}
-      <div className="relative flex w-full flex-col items-center">
+      <div
+        className={cn(
+          "relative flex w-full flex-col items-center",
+          compact ? "-mt-8 px-5 pb-7" : "-mt-14 px-6 pb-10",
+        )}
+      >
         <div
           className={cn("shrink-0 overflow-hidden rounded-full", photoSize)}
           style={{
@@ -278,7 +290,7 @@ export function BusinessCard({
                   key={a.type}
                   type="button"
                   onClick={() => {
-                    onAction?.("contact");
+                    onAction?.("contact", a.label);
                     onSaveContact?.();
                   }}
                   className={cn(btnBase, "cursor-pointer")}
@@ -298,7 +310,7 @@ export function BusinessCard({
                 href={a.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => onAction?.(a.type)}
+                onClick={() => onAction?.(a.type, a.label)}
                 className={btnBase}
                 style={style}
               >
@@ -424,7 +436,7 @@ export function BusinessCard({
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Chat WhatsApp"
-            onClick={() => onAction?.("wa")}
+            onClick={() => onAction?.("wa", LINK_TYPES.wa.label)}
             className="fixed bottom-5 right-[max(1.25rem,calc(50%-13rem))] z-20 flex size-14 items-center justify-center rounded-full bg-green-700 text-white shadow-lg transition-colors hover:bg-green-800 active:scale-95"
           >
             <MessageCircle className="size-7" aria-hidden />

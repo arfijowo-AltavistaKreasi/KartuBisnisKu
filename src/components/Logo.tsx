@@ -16,10 +16,15 @@ export function LogoMark({ className }: { className?: string }) {
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-2 font-bold tracking-tight", className)}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-2 font-bold tracking-tight text-zinc-900",
+        className,
+      )}
+    >
       <LogoMark />
       <span className="text-lg">
-        KartuBisnis<span className="text-gold">Ku</span>
+        KartuBisnis<span className="text-primary">Ku</span>
       </span>
     </span>
   );

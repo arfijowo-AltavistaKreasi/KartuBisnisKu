@@ -84,7 +84,8 @@
   --font-playfair: "Playfair Display", Georgia, serif;
 
   --radius: 0.875rem;
-  --background: oklch(1 0 0);
+  /* Warm grey canvas (#F7F7F5), white card surfaces. */
+  --background: oklch(0.975 0.0015 106);
   --foreground: oklch(0.18 0.02 10.5);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.18 0.02 10.5);
@@ -161,8 +162,43 @@
 }
 
 @layer base {
+  /*
+   * Proportional scale: every rem-based size (spacing, text, radii) follows the root
+   * font size, so phones at 100% zoom read like a 67%-75% desktop zoom.
+   */
+  html {
+    font-size: 12.5px;
+    scroll-behavior: smooth;
+  }
+
+  @media (min-width: 640px) {
+    html {
+      font-size: 14.5px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      font-size: 16px;
+    }
+  }
+
   * {
     border-color: var(--color-border);
+  }
+
+  /*
+   * Comfortable thumbs on phones: px (not rem) so the scale above never shrinks a target
+   * below 40px.
+   */
+  button,
+  a,
+  label,
+  select,
+  summary,
+  [role="button"],
+  [role="radio"] {
+    touch-action: manipulation;
   }
 
   body {

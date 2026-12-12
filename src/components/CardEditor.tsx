@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Camera, Crop, Plus, Save, Trash2 } from "lucide-react";
+import { Camera, Check, Crop, Lock, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AiCopyBlock } from "@/components/AiCopyBlock";
 import { PhotoCropDialog } from "@/components/PhotoCropDialog";
@@ -16,7 +16,8 @@ import {
   type CardData,
   type LinkType,
 } from "@/lib/cards";
-import { TIER_RULES, type Tier } from "@/lib/templates";
+import { templatesFor, TIER_RULES, type CardTemplate, type Tier } from "@/lib/templates";
+import { cn } from "@/lib/utils";
 
 const SELECT =
   "h-12 w-full rounded-md border border-input bg-background px-3 text-base text-foreground focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring/40";
@@ -25,6 +26,74 @@ interface Props {
   card: CardData;
   tier: Tier;
   onSaved: (card: CardData) => void;
+}
+
+/** A template tile: the card colours, the tier label and a check when it is chosen. */
+export function TemplateTile({
+  template,
+  selected,
+  locked = false,
+  onPick,
+}: {
+  template: CardTemplate;
+  selected?: boolean;
+  locked?: boolean;
+  onPick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      disabled={locked || !onPick}
+      aria-pressed={selected}
+      aria-label={`Template ${template.name}, paket ${TIER_RULES[template.tier].label}${locked ? ", terkunci" : ""}`}
+      className={cn(
+        "group relative flex flex-col overflow-hidden rounded-2xl border bg-white text-left transition-all active:scale-[0.98]",
+        selected ? "border-zinc-900 ring-2 ring-zinc-900" : "border-black/[0.06]",
+        locked ? "cursor-not-allowed" : "hover:border-zinc-300",
+      )}
+    >
+      <span
+        className="relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 px-3"
+        style={{ background: template.background }}
+      >
+        <span
+          className="size-6 rounded-full border-2"
+          style={{ borderColor: template.ring, background: template.primaryBg }}
+        />
+        <span
+          className="h-2 w-3/4"
+          style={{ background: template.primaryBg, borderRadius: template.radius }}
+        />
+        <span
+          className="h-2 w-3/4 border"
+          style={{
+            background: template.buttonBg,
+            borderColor: template.buttonBorder,
+            borderRadius: template.radius,
+          }}
+        />
+        {selected && (
+          <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-zinc-900 text-white">
+            <Check className="size-3.5" aria-hidden />
+          </span>
+        )}
+        {locked && (
+          <span className="absolute inset-0 flex items-center justify-center bg-white/60">
+            <Lock className="size-5 text-zinc-700" aria-hidden />
+          </span>
+        )}
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5 px-2.5 py-2">
+        <span className="truncate text-[13px] font-semibold leading-tight text-zinc-900">
+          {template.name}
+        </span>
+        <span className="text-[10px] font-bold uppercase leading-tight text-zinc-500">
+          {TIER_RULES[template.tier].label}
+        </span>
+      </span>
+    </button>
+  );
 }
 
 /** Edit form of a paid card: data, photo crop and buttons (including custom ones). */
@@ -102,12 +171,36 @@ export function CardEditor({ card: initial, tier, onSaved }: Props) {
   };
 
   return (
-    <section className="grid gap-4 rounded-2xl border border-border bg-card p-5">
+    <section className="grid gap-5 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
       <div>
-        <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">Edit Kartu</h2>
+        <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-900">Edit Kartu</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Perubahan langsung berlaku di link kartumu setelah disimpan.
         </p>
+      </div>
+
+      <div className="grid gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-sm font-bold uppercase tracking-wider text-zinc-900">
+            Ganti Desain Template
+          </p>
+          <span className="text-xs font-semibold text-zinc-500">
+            {templatesFor(tier).length} template
+          </span>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Pilih desain lain, lalu tekan Simpan Perubahan. Link dan QR Evergreen kamu tidak berubah.
+        </p>
+        <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">
+          {templatesFor(tier).map((template) => (
+            <TemplateTile
+              key={template.id}
+              template={template}
+              selected={card.templateId === template.id}
+              onPick={() => update({ templateId: template.id })}
+            />
+          ))}
+        </div>
       </div>
 
       <div className="grid gap-2">

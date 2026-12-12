@@ -57,10 +57,16 @@ function PublicCardPage() {
   });
 
   const card = demo ?? query.data ?? null;
+  // The QR Evergreen link adds ?src=qr, so that visit also counts as a QR scan.
+  const fromQr =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("src") === "qr";
 
   useEffect(() => {
-    if (card) trackCardEvent(slug, "view");
-  }, [card, slug]);
+    if (!card) return;
+    trackCardEvent(slug, "view");
+    if (fromQr) trackCardEvent(slug, "qr_scan");
+  }, [card, slug, fromQr]);
 
   if (!card && query.isLoading) {
     return (
@@ -107,7 +113,7 @@ function PublicCardPage() {
           card={card}
           mode="live"
           onSaveContact={() => saveContact(card)}
-          onAction={(type) => trackCardEvent(slug, "click", type)}
+          onAction={(type, label) => trackCardEvent(slug, "click", { button: type, label })}
           className="min-h-screen justify-start"
           {...(card.tier === "free"
             ? {

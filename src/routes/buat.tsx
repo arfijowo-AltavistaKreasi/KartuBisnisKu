@@ -196,8 +196,15 @@ function TemplateTile({
   );
 }
 
-const SECTION = "rounded-2xl border border-border bg-card p-4 sm:p-6 lg:col-start-1";
-const HEADING = "text-sm font-bold uppercase tracking-wider text-foreground";
+const SECTION =
+  "rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] lg:col-start-1";
+const HEADING = "text-sm font-bold uppercase tracking-wider text-zinc-900";
+const PILL_PRIMARY =
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-60";
+const PILL_EMERALD =
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-60";
+const PILL_SECONDARY =
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-zinc-200/90 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-800 shadow-xs transition-all hover:bg-zinc-50 active:scale-[0.98]";
 const SELECT =
   "h-12 w-full rounded-md border border-input bg-background px-3 text-base text-foreground focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring/40";
 
@@ -342,13 +349,13 @@ function BuatPage() {
   };
 
   return (
-    <div className="min-h-screen bg-muted/40">
+    <div className="min-h-screen bg-[#F7F7F5]">
       <SiteHeader showCta={false} />
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
-        <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+      <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 sm:pt-10 md:pb-16">
+        <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">
           Buat Kartu Bisnismu
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground sm:text-base">
+        <p className="mt-1 text-sm text-zinc-500 sm:text-base">
           Pilih paket dan template, isi datamu, lalu terbitkan. Preview berubah langsung saat kamu
           mengetik.
         </p>
@@ -367,7 +374,7 @@ function BuatPage() {
             <div
               role="radiogroup"
               aria-labelledby="pilih-paket"
-              className="mt-3 grid gap-2.5 sm:grid-cols-3"
+              className="mt-3 grid grid-cols-3 gap-1 rounded-full border border-black/[0.06] bg-zinc-100/80 p-1"
             >
               {TIER_ORDER.map((tier) => {
                 const active = card.tier === tier;
@@ -379,29 +386,30 @@ function BuatPage() {
                     aria-checked={active}
                     onClick={() => pickTier(tier)}
                     className={cn(
-                      "flex min-h-16 flex-col rounded-xl border-2 p-3 text-left transition-colors",
+                      "min-h-[40px] rounded-full px-2 text-xs font-semibold transition-all active:scale-[0.98] sm:text-sm",
                       active
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:border-primary/40",
+                        ? "bg-white text-zinc-900 shadow-sm"
+                        : "text-zinc-500 hover:text-zinc-800",
                     )}
                   >
-                    <span className="text-base font-bold tracking-wide text-foreground">
-                      {TIER_RULES[tier].label}
-                    </span>
-                    {tier === "free" ? (
-                      <span className="mt-0.5 text-sm font-extrabold text-primary">
-                        GRATIS SELAMANYA
-                      </span>
-                    ) : (
-                      <span className="mt-1 block">
-                        <PlanPrice tier={tier} />
-                      </span>
-                    )}
-                    <span className="mt-1 text-xs text-muted-foreground">{TIER_PERKS[tier]}</span>
+                    {TIER_RULES[tier].label}
                   </button>
                 );
               })}
             </div>
+            {card.tier === "free" ? (
+              <p className="mt-3 text-xs leading-relaxed text-zinc-500">
+                <span className="font-semibold text-zinc-900">GRATIS SELAMANYA.</span>{" "}
+                {TIER_PERKS.free}
+              </p>
+            ) : (
+              <div className="mt-3 rounded-2xl bg-zinc-50 px-4 py-3">
+                <PlanPrice tier={card.tier} />
+                <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                  {TIER_PERKS[card.tier]}
+                </p>
+              </div>
+            )}
             <div className="mt-3 grid gap-2">
               <PromoCountdown />
               <PromoTerms />
@@ -425,15 +433,15 @@ function BuatPage() {
               <span className="size-2 animate-pulse rounded-full bg-primary" aria-hidden />
               Live Preview
             </p>
-            <div className="mx-auto max-w-sm overflow-hidden rounded-[2rem] border border-border shadow-card">
+            <div className="mx-auto max-w-sm overflow-hidden rounded-[2rem] border border-black/[0.06] shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
               <BusinessCard card={card} mode="preview" size="compact" showEmpty />
             </div>
             <button
               type="button"
               onClick={() => setPreviewOpen(true)}
-              className="mx-auto mt-3 inline-flex h-12 w-full max-w-sm items-center justify-center gap-2 rounded-full border-2 border-primary text-base font-bold text-primary transition-colors hover:bg-primary/5"
+              className={cn(PILL_SECONDARY, "mx-auto mt-3 w-full max-w-sm")}
             >
-              <Eye className="size-5" aria-hidden />
+              <Eye className="size-4" aria-hidden />
               Preview Kartu
             </button>
           </aside>
@@ -895,26 +903,48 @@ function BuatPage() {
                 </AccordionContent>
               </AccordionItem>
             </Accordion>
-            <PromoTerms className="mt-3" />
           </section>
 
           <button
             type="button"
             onClick={() => setPreviewOpen(true)}
-            className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-full border-2 border-primary text-base font-bold text-primary transition-colors hover:bg-primary/5 lg:col-start-1"
+            className={cn(PILL_SECONDARY, "hidden w-full md:inline-flex lg:col-start-1")}
           >
-            <Eye className="size-5" aria-hidden />
+            <Eye className="size-4" aria-hidden />
             Preview Kartu Sebelum Terbit
           </button>
 
           <button
             type="submit"
             disabled={publishing}
-            className="inline-flex h-16 w-full items-center justify-center gap-2 rounded-full bg-primary px-6 text-lg font-bold text-primary-foreground shadow-cta transition-transform hover:bg-primary/90 active:scale-[0.98] disabled:opacity-60 lg:col-start-1"
+            className={cn(
+              PILL_EMERALD,
+              "hidden min-h-16 w-full text-base md:inline-flex lg:col-start-1",
+            )}
           >
             <Rocket className="size-5" aria-hidden />
-            {publishing ? "Menerbitkan..." : "Terbitkan Kartu Saya"}
+            {publishing ? "Menerbitkan..." : "Terbitkan Kartu"}
           </button>
+
+          {/* Phones: the two main actions stay reachable while the long form scrolls. */}
+          <div className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/70 bg-white/90 px-4 py-3 backdrop-blur-md md:hidden">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                className={cn(PILL_SECONDARY, "flex-1")}
+              >
+                👁️ Preview
+              </button>
+              <button
+                type="submit"
+                disabled={publishing}
+                className={cn(PILL_EMERALD, "flex-[1.3]")}
+              >
+                {publishing ? "Menerbitkan..." : "Terbitkan Kartu"}
+              </button>
+            </div>
+          </div>
         </form>
       </main>
 
@@ -991,15 +1021,15 @@ function BuatPage() {
                 void doPublish();
               }}
               disabled={publishing}
-              className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-primary text-base font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+              className={cn(PILL_PRIMARY, "w-full")}
             >
-              <Rocket className="size-5" aria-hidden />
+              <Rocket className="size-4" aria-hidden />
               Ya, Terbitkan &amp; Kunci Kartu
             </button>
             <button
               type="button"
               onClick={() => setConfirmFree(false)}
-              className="inline-flex h-12 w-full items-center justify-center rounded-full text-base font-semibold text-foreground hover:bg-muted"
+              className={cn(PILL_SECONDARY, "w-full")}
             >
               Nanti Dulu
             </button>

@@ -198,11 +198,12 @@ describe("QR target", () => {
   it("points to WhatsApp, Instagram or the card's own page", () => {
     expect(qrValue(card({ links, qrTarget: "wa" }), page)).toBe("https://wa.me/628123");
     expect(qrValue(card({ links, qrTarget: "ig" }), page)).toBe("https://instagram.com/akun");
-    expect(qrValue(card({ links, qrTarget: "page" }), page)).toBe(page);
+    // The page QR is the Evergreen QR and carries the scan marker.
+    expect(qrValue(card({ links, qrTarget: "page" }), page)).toBe(`${page}?src=qr`);
   });
 
   it("falls back to the card's page when the chosen link is missing", () => {
-    expect(qrValue(card({ links: [], qrTarget: "wa" }), page)).toBe(page);
+    expect(qrValue(card({ links: [], qrTarget: "wa" }), page)).toBe(`${page}?src=qr`);
   });
 });
 

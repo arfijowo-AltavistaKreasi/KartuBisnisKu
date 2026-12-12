@@ -4,10 +4,10 @@ import {
   cardForPlan,
   DEMO_CARDS,
   freeSlug,
+  LINK_TYPES,
   parseStoredCard,
   slugBase,
   type CardData,
-  type LinkType,
 } from "./cards";
 import { cardInput, MAX_PHOTO_BYTES, photoBytes } from "./card-schema";
 import { type AppUser, readSessionUser } from "./auth.server";
@@ -311,15 +311,39 @@ export async function saveMyCard(request: Request): Promise<{ slug: string }> {
   return publishCardFromRequest(request);
 }
 
-/** Counts a visit or a button tap for the owner's statistics; never blocks the visitor. */
+const LINK_KEYS = new Set(Object.keys(LINK_TYPES));
+/** The “qr_scan” event is stored as a click with the fixed button key "qr_scan". */
+export const QR_SCAN_KEY = "qr_scan";
+
+/**
+ * Button key written to card_analytics.button: the link type, and "custom:<label>" for a
+ * custom button so its own name shows up in the report.
+ */
+function buttonKey(body: Record<string, unknown>): string | null {
+  const type = typeof body["button"] === "string" ? body["button"].trim() : "";
+  if (!LINK_KEYS.has(type)) return null;
+  if (type !== "custom") return type;
+  const rawLabel = typeof body["label"] === "string" ? body["label"].trim() : "";
+  const label = rawLabel
+    .replace(/[^\p{L}\p{N} _-]/gu, "")
+    .slice(0, 40)
+    .trim();
+  return label ? `custom:${label}` : "custom";
+}
+
+/** Counts a visit, a button tap or a QR scan for the owner's statistics; never blocks the visitor. */
 export async function trackCardEvent(request: Request): Promise<Response> {
   const body = await readJsonBody(request);
   const slug = typeof body["slug"] === "string" ? body["slug"].trim() : "";
   const kind = body["kind"];
-  const button = typeof body["button"] === "string" ? body["button"].trim() : "";
-  if (!SLUG_PATTERN.test(slug) || (kind !== "view" && kind !== "click")) {
+  if (!SLUG_PATTERN.test(slug) || (kind !== "view" && kind !== "click" && kind !== "qr_scan")) {
     return jsonResponse({ ok: false }, 400);
   }
+  // card_analytics.kind only knows "view" and "click", so a QR scan is a click marked
+  // with the qr_scan button key. No schema change is needed for either event.
+  const storedKind = kind === "view" ? "view" : "click";
+  const button = kind === "view" ? null : kind === "qr_scan" ? QR_SCAN_KEY : buttonKey(body);
+
   const db = await getDB();
   const card = await db
     .prepare("SELECT slug FROM public_cards WHERE slug = ?")
@@ -330,71 +354,88 @@ export async function trackCardEvent(request: Request): Promise<Response> {
     .prepare(
       "INSERT INTO card_analytics (id, slug, kind, button, created_at) VALUES (?, ?, ?, ?, ?)",
     )
-    .bind(
-      crypto.randomUUID(),
-      slug,
-      kind,
-      kind === "click" && /^[a-z]{1,20}$/.test(button) ? button : null,
-      nowIso(),
-    )
+    .bind(crypto.randomUUID(), slug, storedKind, button, nowIso())
     .run();
   return jsonResponse({ ok: true });
 }
 
 export interface CardStats {
+  viewsTotal: number;
   viewsToday: number;
   viewsWeek: number;
-  clicks: Partial<Record<LinkType, number>>;
+  qrScans: number;
+  qrScansWeek: number;
+  /** Clicks per button in the last 7 days; custom buttons use "custom:<label>". */
+  clicks: Record<string, number>;
 }
 
-/** Statistics of the caller's own card; SUPER PRO only. */
+/** Statistics of the caller's own card; PRO gets the basics, SUPER PRO everything. */
 export async function cardStatsOf(user: AppUser): Promise<CardStats> {
-  if (planOf(user) !== "superpro") {
-    throw new HttpError("Statistik kunjungan tersedia untuk paket SUPER PRO.", 403);
+  if (planOf(user) === "free") {
+    throw new HttpError("Statistik kartu tersedia untuk paket PRO dan SUPER PRO.", 403);
   }
   const db = await getDB();
   const card = await db
     .prepare("SELECT slug FROM public_cards WHERE owner_id = ?")
     .bind(user.id)
     .first<{ slug: string }>();
-  if (!card) return { viewsToday: 0, viewsWeek: 0, clicks: {} };
+  const empty: CardStats = {
+    viewsTotal: 0,
+    viewsToday: 0,
+    viewsWeek: 0,
+    qrScans: 0,
+    qrScansWeek: 0,
+    clicks: {},
+  };
+  if (!card) return empty;
 
+  // "Today" starts at midnight in Jakarta (UTC+7).
   const jakartaOffset = 7 * 60 * 60 * 1000;
   const dayStart = new Date(
     Math.floor((Date.now() + jakartaOffset) / 86_400_000) * 86_400_000 - jakartaOffset,
   ).toISOString();
   const weekStart = new Date(new Date(dayStart).getTime() - 6 * 86_400_000).toISOString();
 
-  const [today, week, clicks] = await Promise.all([
+  const [views, clicks] = await Promise.all([
     db
       .prepare(
-        "SELECT COUNT(*) AS total FROM card_analytics WHERE slug = ? AND kind = 'view' AND created_at >= ?",
+        `SELECT COUNT(*) AS total,
+           SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS week_total,
+           SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS day_total
+         FROM card_analytics WHERE slug = ? AND kind = 'view'`,
       )
-      .bind(card.slug, dayStart)
-      .first<{ total: number }>(),
+      .bind(weekStart, dayStart, card.slug)
+      .first<{ total: number; week_total: number | null; day_total: number | null }>(),
     db
       .prepare(
-        "SELECT COUNT(*) AS total FROM card_analytics WHERE slug = ? AND kind = 'view' AND created_at >= ?",
-      )
-      .bind(card.slug, weekStart)
-      .first<{ total: number }>(),
-    db
-      .prepare(
-        `SELECT button, COUNT(*) AS total FROM card_analytics
-         WHERE slug = ? AND kind = 'click' AND created_at >= ? AND button IS NOT NULL
+        `SELECT button, COUNT(*) AS total,
+           SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS week_total
+         FROM card_analytics
+         WHERE slug = ? AND kind = 'click' AND button IS NOT NULL
          GROUP BY button`,
       )
-      .bind(card.slug, weekStart)
-      .all<{ button: string; total: number }>(),
+      .bind(weekStart, card.slug)
+      .all<{ button: string; total: number; week_total: number | null }>(),
   ]);
 
-  const counts: Partial<Record<LinkType, number>> = {};
+  const counts: Record<string, number> = {};
+  let qrScans = 0;
+  let qrScansWeek = 0;
   for (const row of clicks.results ?? []) {
-    counts[row.button as LinkType] = Number(row.total);
+    const total = Number(row.total ?? 0);
+    if (row.button === QR_SCAN_KEY) {
+      qrScans = total;
+      qrScansWeek = Number(row.week_total ?? 0);
+      continue;
+    }
+    counts[row.button] = Number(row.week_total ?? 0);
   }
   return {
-    viewsToday: Number(today?.total ?? 0),
-    viewsWeek: Number(week?.total ?? 0),
+    viewsTotal: Number(views?.total ?? 0),
+    viewsToday: Number(views?.day_total ?? 0),
+    viewsWeek: Number(views?.week_total ?? 0),
+    qrScans,
+    qrScansWeek,
     clicks: counts,
   };
 }

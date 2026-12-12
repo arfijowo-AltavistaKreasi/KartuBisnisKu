@@ -98,7 +98,12 @@ export function PromoCountdown({ className }: { className?: string }) {
   ];
 
   return (
-    <div className={cn("rounded-xl border border-border bg-card p-3", className)}>
+    <div
+      className={cn(
+        "rounded-2xl border border-black/[0.06] bg-white p-3 shadow-[0_2px_12px_rgba(0,0,0,0.04)]",
+        className,
+      )}
+    >
       <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-foreground">
         <Timer className="size-4 shrink-0 text-primary" aria-hidden />
         {PROMO58_NAME} berakhir dalam
@@ -125,15 +130,23 @@ export function PromoCountdown({ className }: { className?: string }) {
   );
 }
 
-/** The line under a price table: one payment for one year, terms apply. */
+/**
+ * One compact note under a price table: the PROMO58 window, the yearly price and the terms.
+ * Kept in a single box so the same fact never repeats on one screen.
+ */
 export function PromoTerms({ className }: { className?: string }) {
   return (
-    <ul className={cn("grid gap-1 text-xs text-muted-foreground", className)}>
-      <li>*Syarat &amp; Ketentuan {PROMO58_NAME} berlaku.</li>
-      <li>Harga per tahun, bukan per bulan. Bayar 1x untuk masa aktif 1 tahun.</li>
-      <li>
-        {PROMO58_NAME} berlaku sampai 28 Februari 2027 pukul 23.59 WIB atau saat 58 slot terisi.
-      </li>
-    </ul>
+    <p
+      className={cn(
+        "rounded-2xl border border-black/[0.06] bg-white px-4 py-3 text-xs leading-relaxed text-zinc-500 shadow-[0_2px_12px_rgba(0,0,0,0.04)]",
+        className,
+      )}
+    >
+      <span className="font-semibold text-zinc-900">
+        *Syarat &amp; Ketentuan {PROMO58_NAME} berlaku.
+      </span>{" "}
+      {PROMO58_NAME} berakhir 28 Februari 2027 pukul 23.59 WIB atau saat kuota 58 terpenuhi. Harga
+      tahunan, bukan bulanan: bayar 1x untuk masa aktif 1 tahun.
+    </p>
   );
 }

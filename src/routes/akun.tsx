@@ -4,13 +4,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { BarChart3, Clock, Download, Lock, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AuthButtons } from "@/components/AuthButtons";
-import { CardEditor } from "@/components/CardEditor";
+import { CardEditor, TemplateTile } from "@/components/CardEditor";
 import { downloadQrPng } from "@/components/CardQr";
 import { FounderCounter } from "@/components/FounderCounter";
 import { PaymentDialog } from "@/components/PaymentDialog";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { cardUrl } from "@/lib/brand";
+import { LINK_TYPES } from "@/lib/cards";
 import { myCardKey, useCardStats, useMyCard } from "@/lib/card-store";
 import {
   accountKey,
@@ -21,7 +22,15 @@ import {
   useSessionUser,
 } from "@/lib/membership";
 import { activeTier, daysLeft, formatDate, planOffer } from "@/lib/pricing";
-import { PLAN_DURATION, PLANS, tierAllows, TIER_RULES, type PaidTier } from "@/lib/templates";
+import { cn } from "@/lib/utils";
+import {
+  PLAN_DURATION,
+  PLANS,
+  templatesFor,
+  tierAllows,
+  TIER_RULES,
+  type PaidTier,
+} from "@/lib/templates";
 
 const TITLE = "Akun Saya - KartuBisnisKu";
 const DESCRIPTION =
@@ -51,6 +60,18 @@ export const Route = createFileRoute("/akun")({
 });
 
 const PAID: PaidTier[] = ["pro", "superpro"];
+const SURFACE =
+  "rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]";
+const BTN_DARK =
+  "h-12 rounded-full bg-zinc-900 text-sm font-semibold text-white shadow-md transition-all hover:bg-zinc-800 active:scale-[0.98]";
+const BTN_OUTLINE =
+  "h-12 rounded-full border border-zinc-200/90 bg-white text-sm font-semibold text-zinc-800 shadow-xs transition-all hover:bg-zinc-50 active:scale-[0.98]";
+
+/** A click key from card_analytics as a readable button name. */
+function buttonName(key: string): string {
+  if (key.startsWith("custom:")) return `${key.slice("custom:".length)} (custom)`;
+  return LINK_TYPES[key as keyof typeof LINK_TYPES]?.label ?? key;
+}
 
 function AkunPage() {
   const router = useRouter();
@@ -66,14 +87,15 @@ function AkunPage() {
   const m = membership.data;
   const tier = activeTier(m);
   const paidTier: PaidTier | null = tier === "pro" || tier === "superpro" ? tier : null;
-  const stats = useCardStats(user?.id, tier === "superpro");
+  const stats = useCardStats(user?.id, tier !== "free");
+  const clickRows = Object.entries(stats.data?.clicks ?? {}).sort((a, b) => b[1] - a[1]);
   const expired = Boolean(m && m.tier !== "free" && tier === "free");
 
   return (
-    <div className="min-h-screen bg-muted/40">
+    <div className="min-h-screen bg-[#F7F7F5]">
       <SiteHeader />
       <main className="mx-auto grid max-w-xl gap-5 px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
-        <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+        <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">
           Akun Saya
         </h1>
 
@@ -91,7 +113,7 @@ function AkunPage() {
         )}
 
         {!user ? (
-          <section className="grid gap-4 rounded-2xl border border-border bg-card p-5">
+          <section className="grid gap-4 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
             <p className="text-sm text-muted-foreground">
               Masuk untuk melihat paketmu dan upgrade ke PRO atau SUPER PRO. Paket FREE tetap bisa
               dipakai tanpa akun.
@@ -100,7 +122,7 @@ function AkunPage() {
           </section>
         ) : (
           <>
-            <section className="grid gap-4 rounded-2xl border border-border bg-card p-5">
+            <section className="grid gap-4 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
               <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
                 <span className="flex size-12 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground">
                   {(user.name || user.email || "K").charAt(0).toUpperCase()}
@@ -115,9 +137,9 @@ function AkunPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl bg-primary/5 p-4">
-                <p className="text-sm text-muted-foreground">Paket kamu</p>
-                <p className="text-2xl font-extrabold tracking-wide text-primary">
+              <div className="rounded-2xl bg-zinc-50 p-4">
+                <p className="text-sm text-zinc-500">Paket kamu</p>
+                <p className="text-2xl font-extrabold tracking-wide text-emerald-700">
                   {membership.isLoading ? "..." : TIER_RULES[tier].label}
                   {tier !== "free" && m?.isFounder ? " Founder" : ""}
                 </p>
@@ -154,17 +176,12 @@ function AkunPage() {
               )}
 
               <div className="grid gap-2 sm:grid-cols-2">
-                <Button asChild size="lg" className="h-14 text-base font-semibold">
+                <Button asChild className={BTN_DARK}>
                   <Link to="/buat">Buat Kartu</Link>
                 </Button>
                 {paidTier && (
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    className="h-14 text-base font-semibold"
-                    onClick={() => setPayTier(paidTier)}
-                  >
-                    <RefreshCw className="size-5" aria-hidden />
+                  <Button className={BTN_OUTLINE} onClick={() => setPayTier(paidTier)}>
+                    <RefreshCw className="size-4" aria-hidden />
                     Perpanjang Paket
                   </Button>
                 )}
@@ -172,7 +189,7 @@ function AkunPage() {
             </section>
 
             {myCard.isLoading && (
-              <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">
+              <p className="rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] text-sm text-muted-foreground">
                 Memuat kartu kamu...
               </p>
             )}
@@ -186,7 +203,7 @@ function AkunPage() {
             )}
 
             {tier === "free" && myCard.data && (
-              <section className="grid gap-3 rounded-2xl border border-border bg-card p-5">
+              <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
                 <p className="flex items-start gap-2 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
                   <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
                   <span className="min-w-0">
@@ -194,7 +211,7 @@ function AkunPage() {
                     atau SUPER PRO untuk mengubah foto, tombol, dan desain kartu.
                   </span>
                 </p>
-                <Button asChild variant="outline" size="lg" className="h-12 text-base">
+                <Button asChild className={BTN_OUTLINE}>
                   <Link to="/k/$slug" params={{ slug: myCard.data.slug }}>
                     Lihat Kartu Saya
                   </Link>
@@ -202,8 +219,38 @@ function AkunPage() {
               </section>
             )}
 
+            {tier === "free" && myCard.data && (
+              <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-900">
+                    Desain Template
+                  </h2>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500">
+                    <Lock className="size-3.5" aria-hidden /> Terkunci
+                  </span>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Paket FREE memakai template dasar dan tidak bisa diganti setelah terbit. Paket PRO
+                  membuka 6 template, SUPER PRO 10 template, dan desainnya bisa diganti kapan saja.
+                </p>
+                <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">
+                  {templatesFor("superpro").map((template) => (
+                    <TemplateTile
+                      key={template.id}
+                      template={template}
+                      selected={myCard.data?.templateId === template.id}
+                      locked={template.tier !== "free"}
+                    />
+                  ))}
+                </div>
+                <Button className={BTN_DARK} onClick={() => setPayTier("pro")}>
+                  Upgrade ke PRO
+                </Button>
+              </section>
+            )}
+
             {paidTier && myCard.data && (
-              <section className="grid gap-3 rounded-2xl border border-border bg-card p-5">
+              <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
                 <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
                   QR Evergreen
                 </h2>
@@ -211,48 +258,94 @@ function AkunPage() {
                   QR ini menuju link permanen kartumu. Cetak sekali, tetap berlaku walau data kartu
                   berubah.
                 </p>
-                <p className="break-all rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
-                  {cardUrl(myCard.data.slug)}
+                <p className="break-all rounded-xl bg-zinc-50 px-3 py-2 text-xs text-muted-foreground">
+                  {cardUrl(myCard.data.slug)}?src=qr
                 </p>
                 <Button
-                  size="lg"
-                  className="h-12 text-base font-semibold"
+                  className={BTN_DARK}
                   onClick={() => {
                     if (!myCard.data) return;
+                    // ?src=qr marks a scan, so the statistics can count it.
                     downloadQrPng(
-                      cardUrl(myCard.data.slug),
+                      `${cardUrl(myCard.data.slug)}?src=qr`,
                       `qr-evergreen-${myCard.data.slug}.png`,
                       1000,
                     );
                   }}
                 >
-                  <Download className="size-5" aria-hidden />
+                  <Download className="size-4" aria-hidden />
                   Download PNG QR Evergreen
                 </Button>
               </section>
             )}
 
-            {tier === "superpro" && (
-              <section className="grid gap-3 rounded-2xl border border-border bg-card p-5">
-                <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-foreground">
-                  <BarChart3 className="size-4 shrink-0 text-primary" aria-hidden />
+            {tier !== "free" && (
+              <section className={cn(SURFACE, "grid gap-3")}>
+                <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-zinc-900">
+                  <BarChart3 className="size-4 shrink-0 text-emerald-700" aria-hidden />
                   Statistik Kartu
                 </h2>
                 {stats.isError ? (
                   <p className="text-sm text-muted-foreground">Statistik belum bisa dimuat.</p>
+                ) : tier === "superpro" ? (
+                  <>
+                    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {[
+                        { label: "Kunjungan hari ini", value: stats.data?.viewsToday ?? 0 },
+                        { label: "Kunjungan 7 hari", value: stats.data?.viewsWeek ?? 0 },
+                        { label: "Scan QR Evergreen", value: stats.data?.qrScans ?? 0 },
+                        { label: "Klik WhatsApp", value: stats.data?.clicks["wa"] ?? 0 },
+                      ].map((item) => (
+                        <div key={item.label} className="rounded-2xl bg-zinc-50 px-3 py-2">
+                          <dt className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                            {item.label}
+                          </dt>
+                          <dd className="text-xl font-extrabold tabular-nums text-emerald-700">
+                            {item.value}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <p className="text-xs text-zinc-500">
+                      Total kunjungan {stats.data?.viewsTotal ?? 0} &middot; scan QR 7 hari terakhir{" "}
+                      {stats.data?.qrScansWeek ?? 0}.
+                    </p>
+                    <div className="grid gap-2">
+                      <p className="text-sm font-semibold text-zinc-900">
+                        Klik per tombol (7 hari)
+                      </p>
+                      {clickRows.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">Belum ada klik tercatat.</p>
+                      ) : (
+                        <ul className="grid gap-1.5">
+                          {clickRows.map(([key, count]) => (
+                            <li
+                              key={key}
+                              className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 px-3 py-2 text-sm"
+                            >
+                              <span className="min-w-0 truncate text-zinc-700">
+                                {buttonName(key)}
+                              </span>
+                              <span className="font-semibold tabular-nums text-zinc-900">
+                                {count}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </>
                 ) : (
-                  <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <dl className="grid grid-cols-2 gap-2">
                     {[
-                      { label: "Kunjungan hari ini", value: stats.data?.viewsToday ?? 0 },
-                      { label: "Kunjungan 7 hari", value: stats.data?.viewsWeek ?? 0 },
-                      { label: "Klik WhatsApp", value: stats.data?.clicks.wa ?? 0 },
-                      { label: "Klik Simpan Kontak", value: stats.data?.clicks.contact ?? 0 },
+                      { label: "Total Kunjungan", value: stats.data?.viewsTotal ?? 0 },
+                      { label: "Klik WhatsApp", value: stats.data?.clicks["wa"] ?? 0 },
                     ].map((item) => (
-                      <div key={item.label} className="rounded-xl bg-primary/5 px-3 py-2">
-                        <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      <div key={item.label} className="rounded-2xl bg-zinc-50 px-3 py-2">
+                        <dt className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
                           {item.label}
                         </dt>
-                        <dd className="text-xl font-extrabold tabular-nums text-primary">
+                        <dd className="text-xl font-extrabold tabular-nums text-emerald-700">
                           {item.value}
                         </dd>
                       </div>
@@ -263,7 +356,7 @@ function AkunPage() {
             )}
 
             {tier !== "superpro" && (
-              <section className="grid gap-3 rounded-2xl border border-border bg-card p-5">
+              <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
                 <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
                   Upgrade Paket
                 </h2>
@@ -288,11 +381,7 @@ function AkunPage() {
                         )}
                         <p className="mt-1 text-sm text-muted-foreground">{PLANS[p].perks}</p>
                       </div>
-                      <Button
-                        size="lg"
-                        className="h-12 text-base font-semibold"
-                        onClick={() => setPayTier(p)}
-                      >
+                      <Button className={BTN_DARK} onClick={() => setPayTier(p)}>
                         Upgrade ke {PLANS[p].label}
                       </Button>
                     </div>
@@ -303,17 +392,16 @@ function AkunPage() {
 
             <section className="grid gap-2">
               {isAdmin.data && (
-                <Button asChild variant="outline" size="lg" className="h-12 text-base">
+                <Button asChild className={BTN_OUTLINE}>
                   <Link to="/admin">
-                    <ShieldCheck className="size-5" aria-hidden />
+                    <ShieldCheck className="size-4" aria-hidden />
                     Halaman Admin
                   </Link>
                 </Button>
               )}
               <Button
                 variant="ghost"
-                size="lg"
-                className="h-12 text-base"
+                className="h-12 rounded-full text-sm font-semibold text-zinc-600 hover:bg-zinc-100"
                 onClick={() => {
                   void signOut()
                     .then(async () => {
@@ -324,7 +412,7 @@ function AkunPage() {
                     .catch(() => toast.error("Belum berhasil keluar. Coba lagi."));
                 }}
               >
-                <LogOut className="size-5" aria-hidden />
+                <LogOut className="size-4" aria-hidden />
                 Keluar
               </Button>
             </section>

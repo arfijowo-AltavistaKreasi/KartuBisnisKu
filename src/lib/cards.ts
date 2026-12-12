@@ -319,11 +319,15 @@ export function whatsappHref(card: CardData): string | null {
   return hrefOf(card, "wa");
 }
 
-/** What the card's QR code opens; falls back to the card's own page when the chosen link is empty. */
+/**
+ * What the card's QR code opens; falls back to the card's own page when the chosen link is
+ * empty. The page QR is the Evergreen QR, so it carries ?src=qr for the scan statistics.
+ */
 export function qrValue(card: CardData, pageUrl: string): string {
-  if (card.qrTarget === "wa") return hrefOf(card, "wa") ?? pageUrl;
-  if (card.qrTarget === "ig") return hrefOf(card, "ig") ?? pageUrl;
-  return pageUrl;
+  const pageQr = `${pageUrl}${pageUrl.includes("?") ? "&" : "?"}src=qr`;
+  if (card.qrTarget === "wa") return hrefOf(card, "wa") ?? pageQr;
+  if (card.qrTarget === "ig") return hrefOf(card, "ig") ?? pageQr;
+  return pageQr;
 }
 
 /** Black or white text, whichever reads better on the given hex colour. */

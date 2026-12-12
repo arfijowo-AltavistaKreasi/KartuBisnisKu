@@ -17,13 +17,18 @@ export function useMyCard(userId: string | undefined, enabled = true) {
 }
 
 export interface CardStats {
+  /** All visits since the card was published. */
+  viewsTotal: number;
   viewsToday: number;
   viewsWeek: number;
-  /** Clicks per button in the last 7 days. */
-  clicks: Partial<Record<LinkType, number>>;
+  /** QR Evergreen scans, all time and in the last 7 days. */
+  qrScans: number;
+  qrScansWeek: number;
+  /** Clicks per button in the last 7 days; custom buttons use "custom:<label>". */
+  clicks: Record<string, number>;
 }
 
-/** SUPER PRO only; the API refuses other plans. */
+/** PRO and SUPER PRO; the API refuses the FREE plan. */
 export function useCardStats(userId: string | undefined, enabled: boolean) {
   return useQuery({
     queryKey: ["card-stats", userId ?? ""],
@@ -33,9 +38,19 @@ export function useCardStats(userId: string | undefined, enabled: boolean) {
   });
 }
 
-/** Counts a visit or a button tap for the owner's statistics; never blocks the visitor. */
-export function trackCardEvent(slug: string, kind: "view" | "click", button?: LinkType): void {
-  void postJson("/api/cards/track", { slug, kind, ...(button ? { button } : {}) }).catch(
-    () => undefined,
-  );
+/**
+ * Counts a visit, a button tap or a QR scan for the owner's statistics; never blocks the
+ * visitor. Custom buttons send their label too, so the report can name them.
+ */
+export function trackCardEvent(
+  slug: string,
+  kind: "view" | "click" | "qr_scan",
+  options?: { button?: LinkType; label?: string },
+): void {
+  void postJson("/api/cards/track", {
+    slug,
+    kind,
+    ...(options?.button ? { button: options.button } : {}),
+    ...(options?.label ? { label: options.label } : {}),
+  }).catch(() => undefined);
 }
