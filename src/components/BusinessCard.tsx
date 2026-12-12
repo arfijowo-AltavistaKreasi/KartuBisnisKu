@@ -24,6 +24,7 @@ import {
   LINK_TYPES,
   qrValue,
   readableOn,
+  readableTextOn,
   slugify,
   whatsappHref,
   type CardData,
@@ -118,14 +119,14 @@ export function BusinessCard({
   const buttonRadius = t.radius === "9999px" ? "9999px" : compact ? "0.75rem" : "1rem";
   const primaryStyle: CSSProperties = {
     background: custom || t.primaryBg,
-    color: custom ? readableOn(custom) : t.primaryText,
+    color: custom ? readableOn(custom) : readableTextOn(t.primaryBg, t.primaryText),
     borderColor: "transparent",
     borderRadius: buttonRadius,
     boxShadow: t.primaryShadow,
   };
   const secondaryStyle: CSSProperties = {
     background: t.buttonBg,
-    color: t.buttonText,
+    color: readableTextOn(t.buttonBg, t.buttonText),
     borderColor: custom || t.buttonBorder,
     borderRadius: buttonRadius,
     boxShadow: t.buttonShadow,
@@ -204,7 +205,10 @@ export function BusinessCard({
                 "flex size-full items-center justify-center font-bold",
                 compact ? "text-2xl" : "text-4xl",
               )}
-              style={{ background: t.primaryBg, color: t.primaryText }}
+              style={{
+                background: t.primaryBg,
+                color: readableTextOn(t.primaryBg, t.primaryText),
+              }}
             >
               {initials(card)}
             </div>

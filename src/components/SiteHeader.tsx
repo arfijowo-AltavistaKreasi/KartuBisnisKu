@@ -45,7 +45,7 @@ export function SiteHeader({ showCta = true }: { showCta?: boolean }) {
               {showCta && (
                 <Link
                   to="/buat"
-                  className={cn(PILL, "bg-emerald-600 text-white shadow-md hover:bg-emerald-700")}
+                  className={cn(PILL, "bg-emerald-700 text-white shadow-md hover:bg-emerald-800")}
                 >
                   Buat Kartu
                 </Link>

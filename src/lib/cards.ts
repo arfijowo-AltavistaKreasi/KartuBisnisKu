@@ -344,6 +344,47 @@ export function qrValue(card: CardData, pageUrl: string): string {
   return pageQr;
 }
 
+/** WCAG relative luminance of a 3- or 6-digit hex colour; null for gradients and rgb(). */
+function hexLuminance(hex: string): number | null {
+  const raw = hex
+    .trim()
+    .replace("#", "")
+    .match(/^([0-9a-f]{3}|[0-9a-f]{6})$/i)?.[1];
+  if (!raw) return null;
+  const full =
+    raw.length === 3
+      ? raw
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : raw;
+  const channel = (start: number) => {
+    const value = parseInt(full.slice(start, start + 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+}
+
+/** WCAG contrast ratio of two colours; 0 when a colour is a gradient or not plain hex. */
+export function contrastRatio(a: string, b: string): number {
+  const la = hexLuminance(a);
+  const lb = hexLuminance(b);
+  if (la === null || lb === null) return 0;
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/**
+ * Keeps the template's text colour when it reads well (WCAG AA, 4.5:1) on the given background;
+ * otherwise uses black or white, whichever has the higher contrast.
+ */
+export function readableTextOn(background: string, preferred: string): string {
+  if (contrastRatio(background, preferred) >= 4.5) return preferred;
+  if (hexLuminance(background) === null) return preferred;
+  return contrastRatio(background, "#111111") >= contrastRatio(background, "#FFFFFF")
+    ? "#111111"
+    : "#FFFFFF";
+}
+
 /** Black or white text, whichever reads better on the given hex colour. */
 export function readableOn(hex: string): string {
   const m = hex.replace("#", "").match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);

@@ -10,6 +10,7 @@ import { FounderCounter } from "@/components/FounderCounter";
 import { PaymentDialog } from "@/components/PaymentDialog";
 import { PhotoCropDialog } from "@/components/PhotoCropDialog";
 import { PlanPrice, PromoCountdown, PromoTerms } from "@/components/Promo";
+import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import {
   Accordion,
   AccordionContent,
@@ -204,7 +205,7 @@ const HEADING = "text-sm font-bold uppercase tracking-wider text-zinc-900";
 const PILL_PRIMARY =
   "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-60";
 const PILL_EMERALD =
-  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-60";
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-60";
 const PILL_SECONDARY =
   "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-zinc-200/90 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-800 shadow-xs transition-all hover:bg-zinc-50 active:scale-[0.98]";
 const SELECT =
@@ -388,10 +389,10 @@ function BuatPage() {
                     aria-checked={active}
                     onClick={() => pickTier(tier)}
                     className={cn(
-                      "min-h-[40px] rounded-full px-2 text-xs font-semibold transition-all active:scale-[0.98] sm:text-sm",
+                      "min-h-[40px] rounded-full px-2 text-xs font-medium transition-all active:scale-[0.98] sm:text-sm",
                       active
-                        ? "bg-white text-zinc-900 shadow-sm"
-                        : "text-zinc-500 hover:text-zinc-800",
+                        ? "bg-white font-semibold text-zinc-900 shadow-sm"
+                        : "text-zinc-700 hover:text-zinc-900",
                     )}
                   >
                     {TIER_RULES[tier].label}
@@ -1063,6 +1064,9 @@ function BuatPage() {
         returnTo="/buat"
         onBeforeSignIn={saveDraft}
       />
+
+      {/* Sits above the sticky phone bar; on desktop it stays in the corner. */}
+      <ScrollToTopButton className="bottom-20 right-4 md:bottom-6" />
     </div>
   );
 }

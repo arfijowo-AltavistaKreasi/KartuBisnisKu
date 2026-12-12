@@ -9,6 +9,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { PlanPrice, Promo58Badge, PromoCountdown, PromoTerms } from "@/components/Promo";
+import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import { BRAND_EMAIL, BRAND_SLOGAN, BRAND_WA_LABEL, BRAND_WA_NUMBER } from "@/lib/brand";
 import { DEMO_CARDS } from "@/lib/cards";
 import { FREE_PERKS, PLAN_DURATION, PLANS } from "@/lib/templates";
@@ -87,8 +88,6 @@ const FAQ: { q: string; a: string }[] = [
   },
 ];
 
-const CTA_PRIMARY =
-  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-emerald-700 active:scale-[0.98]";
 const CTA_DARK =
   "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-zinc-800 active:scale-[0.98]";
 const CTA_SECONDARY =
@@ -312,6 +311,7 @@ function Index() {
           {PLAN_DURATION} per paket berbayar &middot; PROMO58 berlaku sampai 28 Februari 2027
         </p>
       </footer>
+      <ScrollToTopButton className="bottom-5 right-4" />
     </div>
   );
 }

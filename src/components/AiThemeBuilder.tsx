@@ -166,7 +166,7 @@ export function AiThemeBuilder({
             type="button"
             onClick={() => void generate()}
             disabled={loading}
-            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-60"
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-60"
           >
             <Sparkles className={cn("size-4", loading && "animate-pulse")} aria-hidden />
             {loading ? "Merancang desain..." : "Generate Desain"}
