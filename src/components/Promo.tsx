@@ -66,9 +66,10 @@ function remainingParts(): Remaining {
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-/** Real-time countdown to the end of PROMO58; empty until the page is running. */
+/** Real-time countdown to the end of PROMO58. Numbers show on first paint, then tick every second. */
 export function PromoCountdown({ className }: { className?: string }) {
-  const [parts, setParts] = useState<Remaining | null>(null);
+  // Start from a real value so the page never shows "--" while waiting for the effect.
+  const [parts, setParts] = useState<Remaining>(() => remainingParts());
 
   useEffect(() => {
     setParts(remainingParts());
@@ -76,7 +77,7 @@ export function PromoCountdown({ className }: { className?: string }) {
     return () => window.clearInterval(id);
   }, []);
 
-  if (parts?.over) {
+  if (parts.over) {
     return (
       <p
         className={cn(
@@ -90,10 +91,10 @@ export function PromoCountdown({ className }: { className?: string }) {
   }
 
   const cells = [
-    { label: "Hari", value: parts ? String(parts.days) : "--" },
-    { label: "Jam", value: parts ? pad(parts.hours) : "--" },
-    { label: "Menit", value: parts ? pad(parts.minutes) : "--" },
-    { label: "Detik", value: parts ? pad(parts.seconds) : "--" },
+    { label: "Hari", value: String(parts.days) },
+    { label: "Jam", value: pad(parts.hours) },
+    { label: "Menit", value: pad(parts.minutes) },
+    { label: "Detik", value: pad(parts.seconds) },
   ];
 
   return (
@@ -105,7 +106,10 @@ export function PromoCountdown({ className }: { className?: string }) {
       <div className="mt-2 grid grid-cols-4 gap-1.5 text-center" aria-hidden>
         {cells.map((cell) => (
           <div key={cell.label} className="rounded-lg bg-primary/5 px-1 py-1.5">
-            <p className="text-lg font-extrabold tabular-nums leading-tight text-primary">
+            <p
+              suppressHydrationWarning
+              className="text-lg font-extrabold tabular-nums leading-tight text-primary"
+            >
               {cell.value}
             </p>
             <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">

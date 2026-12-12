@@ -45,8 +45,32 @@ export interface AdminUser {
   warnings: number;
   cardStatus: AdminCardStatus;
   isFounder: boolean;
+  isAdmin: boolean;
+  /** true when the row comes from app_users (a real login account). */
+  isRegistered: boolean;
+  slug: string;
   lastUpdatedBy: string | null;
   createdAt: string;
+}
+
+/** A paid-plan request written by the user (card_upgrades) or a manual admin order. */
+export interface AdminUpgrade {
+  id: string;
+  email: string;
+  tier: "pro" | "superpro";
+  founder: boolean;
+  amount: number;
+  status: "pending" | "approved" | "rejected";
+  createdAt: string;
+}
+
+/** A live card in public_cards with its traffic numbers. */
+export interface AdminPublicCard {
+  slug: string;
+  email: string | null;
+  tier: string;
+  status: "active" | "frozen" | "blocked";
+  updatedAt: string;
 }
 
 export interface AdminOrder {
@@ -133,12 +157,16 @@ export interface AdminDatabase {
   orders: AdminOrder[];
   cards: AdminCard[];
   analytics: AdminAnalytics[];
+  upgrades: AdminUpgrade[];
+  publicCards: AdminPublicCard[];
   vouchers: AdminVoucher[];
   reports: AdminReport[];
   tickets: AdminTicket[];
   broadcasts: AdminBroadcast[];
   blockedEmails: AdminBlockedEmail[];
   logs: AdminLog[];
+  founderSlotsUsed: number;
+  founderSlotsTotal: number;
 }
 
 export interface AdminDatabasePage {
@@ -147,6 +175,8 @@ export interface AdminDatabasePage {
 }
 
 const ADMIN_DATA_PAGE_SIZE = 250;
+/** PROMO58 quota: one founder slot per user while this many slots are free. */
+const FOUNDER_SLOT_TOTAL = 58;
 
 const userCreateSchema = z.object({
   type: z.literal("user.create"),
@@ -211,6 +241,24 @@ const adminActionSchema = z.discriminatedUnion("type", [
     type: z.literal("user.set-tier"),
     id: z.string().uuid(),
     tier: z.enum(["free", "pro", "superpro", "founder"]),
+  }),
+  z.object({
+    type: z.literal("user.set-admin"),
+    id: z.string().uuid(),
+    isAdmin: z.boolean(),
+  }),
+  z.object({
+    type: z.literal("upgrade.approve"),
+    id: z.string().uuid(),
+  }),
+  z.object({
+    type: z.literal("upgrade.reject"),
+    id: z.string().uuid(),
+  }),
+  z.object({
+    type: z.literal("card.status"),
+    slug: z.string().trim().min(1).max(120),
+    status: z.enum(["active", "frozen", "blocked"]),
   }),
   z.object({
     type: z.literal("order.action"),
@@ -287,6 +335,90 @@ export async function saveDB(
   return results;
 }
 
+/** Reads a table that may not exist yet; a failed query returns no rows instead of a 500. */
+async function safeAll<T>(
+  database: D1Database,
+  sql: string,
+  values: Array<string | number | null> = [],
+): Promise<T[]> {
+  try {
+    const statement = values.length ? database.prepare(sql).bind(...values) : database.prepare(sql);
+    const result = await statement.all<T>();
+    return result.results ?? [];
+  } catch (error) {
+    console.warn("Optional D1 query skipped:", error);
+    return [];
+  }
+}
+
+/** Same as safeAll but keeps a single row. */
+async function safeFirst<T>(
+  database: D1Database,
+  sql: string,
+  values: Array<string | number | null> = [],
+): Promise<T | null> {
+  try {
+    const statement = values.length ? database.prepare(sql).bind(...values) : database.prepare(sql);
+    return await statement.first<T>();
+  } catch (error) {
+    console.warn("Optional D1 row skipped:", error);
+    return null;
+  }
+}
+
+/** Optional admin tables self-create on first use, so an old database never throws. */
+const OPTIONAL_TABLE_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS admin_vouchers (
+     id TEXT PRIMARY KEY NOT NULL, code TEXT NOT NULL UNIQUE,
+     discount_amount INTEGER NOT NULL, used_count INTEGER NOT NULL DEFAULT 0,
+     max_use INTEGER NOT NULL, is_active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_reports (
+     id TEXT PRIMARY KEY NOT NULL, reporter TEXT NOT NULL, reported_card TEXT NOT NULL,
+     reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_tickets (
+     id TEXT PRIMARY KEY NOT NULL, user_email TEXT NOT NULL, subject TEXT NOT NULL,
+     message TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_broadcasts (
+     id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL,
+     created_by TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_blocked_emails (
+     email TEXT PRIMARY KEY NOT NULL, reason TEXT NOT NULL,
+     created_by TEXT NOT NULL, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_logs (
+     id TEXT PRIMARY KEY NOT NULL, actor_email TEXT NOT NULL, action TEXT NOT NULL,
+     target_type TEXT NOT NULL, target_id TEXT, reason TEXT, created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_orders (
+     id TEXT PRIMARY KEY NOT NULL, user_email TEXT NOT NULL, package TEXT NOT NULL,
+     amount INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending',
+     email_status TEXT NOT NULL DEFAULT 'belum_kirim', created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_cards (
+     id TEXT PRIMARY KEY NOT NULL, user_email TEXT NOT NULL, card_link TEXT NOT NULL DEFAULT '',
+     card_data TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT 'active',
+     created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS admin_users (
+     id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, business TEXT NOT NULL,
+     card_link TEXT NOT NULL DEFAULT '', tier TEXT NOT NULL DEFAULT 'free',
+     joined_month TEXT NOT NULL DEFAULT '01', joined_year INTEGER NOT NULL DEFAULT 2026,
+     expires_at TEXT, warnings INTEGER NOT NULL DEFAULT 0, card_status TEXT NOT NULL DEFAULT 'active',
+     is_founder INTEGER NOT NULL DEFAULT 0, last_updated_by TEXT,
+     created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+];
+
+let optionalTablesReady = false;
+
+/** Creates the optional admin tables once per isolate. Never throws. */
+export async function ensureAdminTables(database: D1Database): Promise<void> {
+  if (optionalTablesReady) return;
+  for (const sql of OPTIONAL_TABLE_STATEMENTS) {
+    try {
+      await database.prepare(sql).run();
+    } catch (error) {
+      console.warn("Optional admin table skipped:", error);
+    }
+  }
+  optionalTablesReady = true;
+}
+
 export async function addLog(
   database: D1Database,
   actorEmail: string,
@@ -347,6 +479,7 @@ export async function handleAdminApiRequest(
 ): Promise<Response> {
   try {
     const database = getDB(environment);
+    await ensureAdminTables(database);
     const url = new URL(request.url);
 
     const apiBase = url.pathname.startsWith("/master/api/") ? "/master/api" : "/dashboard/api";
@@ -397,131 +530,141 @@ export async function handleAdminApiRequest(
 }
 
 async function getAdminData(database: D1Database, offset: number): Promise<AdminDatabasePage> {
+  const limit = ADMIN_DATA_PAGE_SIZE;
+  const usersSql = `SELECT id, name, email, business, cardLink, tier, joinedMonth, joinedYear,
+      expiresAt, warnings, cardStatus, isFounder, isAdmin, isRegistered, slug, lastUpdatedBy,
+      createdAt
+    FROM (
+      SELECT a.id, a.name, a.email, a.business,
+        CASE WHEN a.card_link <> '' THEN a.card_link
+          ELSE COALESCE((SELECT '/k/' || pc.slug FROM public_cards pc
+            JOIN app_users au ON au.id = pc.owner_id WHERE au.email = a.email), '') END AS cardLink,
+        a.tier, a.joined_month AS joinedMonth, a.joined_year AS joinedYear,
+        a.expires_at AS expiresAt, a.warnings, a.card_status AS cardStatus,
+        a.is_founder AS isFounder,
+        COALESCE((SELECT au.is_admin FROM app_users au WHERE au.email = a.email), 0) AS isAdmin,
+        COALESCE((SELECT pc.slug FROM public_cards pc
+          JOIN app_users au ON au.id = pc.owner_id WHERE au.email = a.email), '') AS slug,
+        0 AS isRegistered, a.last_updated_by AS lastUpdatedBy, a.created_at AS createdAt
+      FROM admin_users a
+      UNION ALL
+      SELECT u.id, u.name, u.email, u.business,
+        CASE WHEN c.slug IS NULL THEN '' ELSE '/k/' || c.slug END AS cardLink,
+        CASE WHEN u.is_founder = 1 THEN 'founder' ELSE u.tier END AS tier,
+        substr(u.created_at, 6, 2) AS joinedMonth,
+        CAST(substr(u.created_at, 1, 4) AS INTEGER) AS joinedYear,
+        u.expires_at AS expiresAt, u.warnings, u.card_status AS cardStatus,
+        u.is_founder AS isFounder, u.is_admin AS isAdmin, COALESCE(c.slug, '') AS slug,
+        1 AS isRegistered, NULL AS lastUpdatedBy, u.created_at AS createdAt
+      FROM app_users u LEFT JOIN public_cards c ON c.owner_id = u.id
+      WHERE u.email NOT IN (SELECT email FROM admin_users)
+    ) ORDER BY createdAt DESC, id DESC LIMIT ? OFFSET ?`;
+
   const [
-    users,
-    orders,
-    cards,
-    analytics,
-    vouchers,
-    reports,
-    tickets,
-    broadcasts,
-    blockedEmails,
-    logs,
+    userRows,
+    orderRows,
+    cardRows,
+    analyticsRows,
+    upgradeRows,
+    publicCardRows,
+    voucherRows,
+    reportRows,
+    ticketRows,
+    broadcastRows,
+    blockedEmailRows,
+    logRows,
+    founderSlotsUsed,
   ] = await Promise.all([
     // Registered users live in app_users; rows the admin added by hand stay in admin_users.
-    database
-      .prepare(
-        `SELECT * FROM (
-             SELECT id, name, email, business, card_link AS cardLink, tier,
-               joined_month AS joinedMonth, joined_year AS joinedYear,
-               expires_at AS expiresAt, warnings, card_status AS cardStatus,
-               is_founder AS isFounder, last_updated_by AS lastUpdatedBy,
-               created_at AS createdAt
-             FROM admin_users
-             UNION ALL
-             SELECT u.id, u.name, u.email, u.business,
-               CASE WHEN c.slug IS NULL THEN '' ELSE '/k/' || c.slug END AS cardLink,
-               CASE WHEN u.is_founder = 1 THEN 'founder' ELSE u.tier END AS tier,
-               substr(u.created_at, 6, 2) AS joinedMonth,
-               CAST(substr(u.created_at, 1, 4) AS INTEGER) AS joinedYear,
-               u.expires_at, u.warnings, u.card_status AS cardStatus,
-               u.is_founder AS isFounder, NULL AS lastUpdatedBy, u.created_at AS createdAt
-             FROM app_users u LEFT JOIN public_cards c ON c.owner_id = u.id
-             WHERE u.email NOT IN (SELECT email FROM admin_users)
-           ) ORDER BY createdAt DESC, id DESC LIMIT ? OFFSET ?`,
-      )
-      .bind(ADMIN_DATA_PAGE_SIZE, offset)
-      .all<AdminUser>(),
-    database
-      .prepare(
-        `SELECT id, user_email, package, amount, status, email_status, created_at
-           FROM admin_orders ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-      )
-      .bind(ADMIN_DATA_PAGE_SIZE, offset)
-      .all<AdminOrder>(),
-    database
-      .prepare(
-        `SELECT id, user_email AS userEmail, card_link AS cardLink,
-            card_data AS cardData, status, created_at AS createdAt
-           FROM admin_cards ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-      )
-      .bind(ADMIN_DATA_PAGE_SIZE, offset)
-      .all<AdminCard>(),
-    database
-      .prepare(
-        `SELECT slug,
-            SUM(CASE WHEN kind = 'view' THEN 1 ELSE 0 END) AS views,
-            SUM(CASE WHEN kind = 'click' THEN 1 ELSE 0 END) AS clicks,
-            MAX(created_at) AS lastSeen
-           FROM card_analytics GROUP BY slug ORDER BY views DESC LIMIT 50`,
-      )
-      .all<AdminAnalytics>(),
-    database
-      .prepare(
-        `SELECT id, code, discount_amount AS discountAmount,
-            used_count AS usedCount, max_use AS maxUse,
-            is_active AS isActive, created_at AS createdAt
-           FROM admin_vouchers ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-      )
-      .bind(ADMIN_DATA_PAGE_SIZE, offset)
-      .all<AdminVoucher>(),
-    database
-      .prepare(
-        `SELECT id, reporter, reported_card AS reportedCard, reason, status,
-            created_at AS createdAt
-           FROM admin_reports ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-      )
-      .bind(ADMIN_DATA_PAGE_SIZE, offset)
-      .all<AdminReport>(),
-    database
-      .prepare(
-        `SELECT id, user_email AS userEmail, subject, message, status,
-            created_at AS createdAt
-           FROM admin_tickets ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-      )
-      .bind(ADMIN_DATA_PAGE_SIZE, offset)
-      .all<AdminTicket>(),
-    database
-      .prepare(
-        `SELECT id, title, body, created_by AS createdBy, created_at AS createdAt
-           FROM admin_broadcasts ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-      )
-      .bind(ADMIN_DATA_PAGE_SIZE, offset)
-      .all<AdminBroadcast>(),
-    database
-      .prepare(
-        `SELECT email, reason, created_by AS createdBy, created_at AS createdAt
-           FROM admin_blocked_emails ORDER BY created_at DESC, email DESC LIMIT ? OFFSET ?`,
-      )
-      .bind(ADMIN_DATA_PAGE_SIZE, offset)
-      .all<AdminBlockedEmail>(),
-    database
-      .prepare(
-        `SELECT id, actor_email AS actorEmail, action, target_type AS targetType,
-            target_id AS targetId, reason, created_at AS createdAt
-           FROM admin_logs ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
-      )
-      .bind(ADMIN_DATA_PAGE_SIZE, offset)
-      .all<AdminLog>(),
+    safeAll<AdminUser>(database, usersSql, [limit, offset]),
+    safeAll<AdminOrder>(
+      database,
+      `SELECT id, user_email, package, amount, status, email_status, created_at
+         FROM admin_orders ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      [limit, offset],
+    ),
+    safeAll<AdminCard>(
+      database,
+      `SELECT id, user_email AS userEmail, card_link AS cardLink,
+          card_data AS cardData, status, created_at AS createdAt
+         FROM admin_cards ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      [limit, offset],
+    ),
+    safeAll<AdminAnalytics>(
+      database,
+      `SELECT slug,
+          SUM(CASE WHEN kind = 'view' THEN 1 ELSE 0 END) AS views,
+          SUM(CASE WHEN kind = 'click' THEN 1 ELSE 0 END) AS clicks,
+          MAX(created_at) AS lastSeen
+         FROM card_analytics GROUP BY slug ORDER BY views DESC LIMIT 200`,
+    ),
+    safeAll<AdminUpgrade>(
+      database,
+      `SELECT id, email, tier, founder, amount, status, created_at AS createdAt
+         FROM card_upgrades
+         ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, created_at DESC
+         LIMIT ? OFFSET ?`,
+      [limit, offset],
+    ),
+    safeAll<AdminPublicCard>(
+      database,
+      `SELECT c.slug AS slug, u.email AS email, c.tier AS tier, c.status AS status,
+          c.updated_at AS updatedAt
+         FROM public_cards c LEFT JOIN app_users u ON u.id = c.owner_id
+         ORDER BY c.updated_at DESC LIMIT ? OFFSET ?`,
+      [limit, offset],
+    ),
+    safeAll<AdminVoucher>(
+      database,
+      `SELECT id, code, discount_amount AS discountAmount,
+          used_count AS usedCount, max_use AS maxUse,
+          is_active AS isActive, created_at AS createdAt
+         FROM admin_vouchers ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      [limit, offset],
+    ),
+    safeAll<AdminReport>(
+      database,
+      `SELECT id, reporter, reported_card AS reportedCard, reason, status,
+          created_at AS createdAt
+         FROM admin_reports ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      [limit, offset],
+    ),
+    safeAll<AdminTicket>(
+      database,
+      `SELECT id, user_email AS userEmail, subject, message, status,
+          created_at AS createdAt
+         FROM admin_tickets ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      [limit, offset],
+    ),
+    safeAll<AdminBroadcast>(
+      database,
+      `SELECT id, title, body, created_by AS createdBy, created_at AS createdAt
+         FROM admin_broadcasts ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      [limit, offset],
+    ),
+    safeAll<AdminBlockedEmail>(
+      database,
+      `SELECT email, reason, created_by AS createdBy, created_at AS createdAt
+         FROM admin_blocked_emails ORDER BY created_at DESC, email DESC LIMIT ? OFFSET ?`,
+      [limit, offset],
+    ),
+    safeAll<AdminLog>(
+      database,
+      `SELECT id, actor_email AS actorEmail, action, target_type AS targetType,
+          target_id AS targetId, reason, created_at AS createdAt
+         FROM admin_logs ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      [limit, offset],
+    ),
+    countFounderSlots(database),
   ]);
-
-  const userRows = users.results ?? [];
-  const orderRows = orders.results ?? [];
-  const cardRows = cards.results ?? [];
-  const analyticsRows = analytics.results ?? [];
-  const voucherRows = vouchers.results ?? [];
-  const reportRows = reports.results ?? [];
-  const ticketRows = tickets.results ?? [];
-  const broadcastRows = broadcasts.results ?? [];
-  const blockedEmailRows = blockedEmails.results ?? [];
-  const logRows = logs.results ?? [];
 
   return {
     data: {
       users: userRows.map((user) => ({
         ...user,
         isFounder: Boolean(user.isFounder),
+        isAdmin: Boolean(user.isAdmin),
+        isRegistered: Boolean(user.isRegistered),
       })),
       orders: orderRows,
       cards: cardRows,
@@ -530,6 +673,12 @@ async function getAdminData(database: D1Database, offset: number): Promise<Admin
         views: Number(row.views),
         clicks: Number(row.clicks),
       })),
+      upgrades: upgradeRows.map((row) => ({
+        ...row,
+        founder: Boolean(row.founder),
+        amount: Number(row.amount),
+      })),
+      publicCards: publicCardRows,
       vouchers: voucherRows.map((voucher) => ({
         ...voucher,
         isActive: Boolean(voucher.isActive),
@@ -539,21 +688,39 @@ async function getAdminData(database: D1Database, offset: number): Promise<Admin
       broadcasts: broadcastRows,
       blockedEmails: blockedEmailRows,
       logs: logRows,
+      founderSlotsUsed,
+      founderSlotsTotal: FOUNDER_SLOT_TOTAL,
     },
     nextOffset: [
       userRows,
       orderRows,
       cardRows,
+      upgradeRows,
+      publicCardRows,
       voucherRows,
       reportRows,
       ticketRows,
       broadcastRows,
       blockedEmailRows,
       logRows,
-    ].some((result) => result.length === ADMIN_DATA_PAGE_SIZE)
-      ? offset + ADMIN_DATA_PAGE_SIZE
+    ].some((result) => result.length === limit)
+      ? offset + limit
       : null,
   };
+}
+
+async function countFounderSlots(database: D1Database): Promise<number> {
+  const [appRow, adminRow] = await Promise.all([
+    safeFirst<{ used: number }>(
+      database,
+      "SELECT COUNT(*) AS used FROM app_users WHERE is_founder = 1",
+    ),
+    safeFirst<{ used: number }>(
+      database,
+      "SELECT COUNT(*) AS used FROM admin_users WHERE is_founder = 1",
+    ),
+  ]);
+  return Number(appRow?.used ?? 0) + Number(adminRow?.used ?? 0);
 }
 
 async function applyAdminAction(
@@ -570,6 +737,18 @@ async function applyAdminAction(
       return;
     case "user.set-tier":
       await updateUserTier(database, action.id, action.tier, actorEmail);
+      return;
+    case "user.set-admin":
+      await setUserAdmin(database, action.id, action.isAdmin, actorEmail);
+      return;
+    case "upgrade.approve":
+      await approveUpgrade(database, action.id, actorEmail);
+      return;
+    case "upgrade.reject":
+      await rejectUpgrade(database, action.id, actorEmail);
+      return;
+    case "card.status":
+      await setCardStatus(database, action.slug, action.status, actorEmail);
       return;
     case "order.create":
       await createOrder(database, action, actorEmail);
@@ -883,22 +1062,7 @@ async function updateOrder(
     const planTier = name.includes("super") ? "superpro" : name.includes("pro") ? "pro" : null;
     if (order && planTier) {
       const now = nowIso();
-      const expiresAt = new Date(now);
-      expiresAt.setFullYear(expiresAt.getFullYear() + 1);
-      statements.push(
-        database
-          .prepare(
-            `UPDATE app_users SET tier = ?, status = 'active', requested_tier = NULL,
-               expires_at = ?, updated_at = ? WHERE email = ?`,
-          )
-          .bind(planTier, expiresAt.toISOString(), now, order.user_email),
-        database
-          .prepare(
-            `UPDATE card_upgrades SET status = 'approved', updated_at = ?
-             WHERE user_id IN (SELECT id FROM app_users WHERE email = ?) AND status = 'pending'`,
-          )
-          .bind(now, order.user_email),
-      );
+      statements.push(...(await activatePlan(database, order.user_email, planTier, now)));
     }
   }
 
@@ -1116,13 +1280,21 @@ async function requireUser(database: D1Database, id: string): Promise<AdminUser>
       `SELECT id, name, email, business, card_link AS cardLink, tier,
         joined_month AS joinedMonth, joined_year AS joinedYear,
         expires_at AS expiresAt, warnings, card_status AS cardStatus,
-        is_founder AS isFounder, last_updated_by AS lastUpdatedBy,
-        created_at AS createdAt
+        is_founder AS isFounder, 0 AS isAdmin, 0 AS isRegistered, '' AS slug,
+        last_updated_by AS lastUpdatedBy, created_at AS createdAt
        FROM admin_users WHERE id = ?`,
     )
     .bind(id)
     .first<AdminUser>();
-  if (user) return { ...user, isFounder: Boolean(user.isFounder) };
+  if (user) {
+    return {
+      ...user,
+      isFounder: Boolean(user.isFounder),
+      isAdmin: false,
+      isRegistered: false,
+      slug: user.slug ?? "",
+    };
+  }
 
   const registered = await database
     .prepare(
@@ -1132,14 +1304,201 @@ async function requireUser(database: D1Database, id: string): Promise<AdminUser>
         substr(u.created_at, 6, 2) AS joinedMonth,
         CAST(substr(u.created_at, 1, 4) AS INTEGER) AS joinedYear,
         u.expires_at AS expiresAt, u.warnings, u.card_status AS cardStatus,
-        u.is_founder AS isFounder, NULL AS lastUpdatedBy, u.created_at AS createdAt
+        u.is_founder AS isFounder, u.is_admin AS isAdmin, 1 AS isRegistered,
+        COALESCE(c.slug, '') AS slug,
+        NULL AS lastUpdatedBy, u.created_at AS createdAt
        FROM app_users u LEFT JOIN public_cards c ON c.owner_id = u.id
        WHERE u.id = ?`,
     )
     .bind(id)
     .first<AdminUser>();
   if (!registered) throw new AdminApiError("Pengguna tidak ditemukan.", 404);
-  return { ...registered, isFounder: Boolean(registered.isFounder) };
+  return {
+    ...registered,
+    isFounder: Boolean(registered.isFounder),
+    isAdmin: Boolean(registered.isAdmin),
+    isRegistered: true,
+    slug: registered.slug ?? "",
+  };
+}
+
+/** Writes a paid plan to app_users, cards and pending requests. One year from now. */
+async function activatePlan(
+  database: D1Database,
+  email: string,
+  tier: "pro" | "superpro",
+  now: string,
+): Promise<D1PreparedStatement[]> {
+  const expiresAt = new Date(now);
+  expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+  const founderUsed = await countFounderSlots(database);
+  const giveFounder = founderUsed < FOUNDER_SLOT_TOTAL;
+
+  const statements = [
+    database
+      .prepare(
+        `UPDATE app_users SET tier = ?, status = 'active', requested_tier = NULL,
+           requested_founder = 0, expires_at = ?, updated_at = ? WHERE email = ?`,
+      )
+      .bind(tier, expiresAt.toISOString(), now, email),
+    database
+      .prepare(
+        `UPDATE card_upgrades SET status = 'approved', updated_at = ?
+         WHERE user_id IN (SELECT id FROM app_users WHERE email = ?) AND status = 'pending'`,
+      )
+      .bind(now, email),
+    database
+      .prepare(
+        `UPDATE public_cards SET tier = ?, updated_at = ?
+         WHERE owner_id IN (SELECT id FROM app_users WHERE email = ?)`,
+      )
+      .bind(tier, now, email),
+    database
+      .prepare(
+        "UPDATE admin_orders SET status = 'paid' WHERE user_email = ? AND status = 'pending'",
+      )
+      .bind(email),
+  ];
+
+  if (giveFounder) {
+    statements.push(
+      database
+        .prepare(
+          "UPDATE app_users SET is_founder = 1, updated_at = ? WHERE email = ? AND is_founder = 0",
+        )
+        .bind(now, email),
+    );
+  }
+
+  return statements;
+}
+
+/** Gives or removes dashboard access for a registered app_users account. */
+async function setUserAdmin(
+  database: D1Database,
+  id: string,
+  isAdmin: boolean,
+  actorEmail: string,
+): Promise<void> {
+  const user = await requireUser(database, id);
+  const now = nowIso();
+  const results = await saveLoggedAction(
+    database,
+    [
+      database
+        .prepare("UPDATE app_users SET is_admin = ?, updated_at = ? WHERE id = ? OR email = ?")
+        .bind(isAdmin ? 1 : 0, now, id, user.email),
+    ],
+    actorEmail,
+    `USER ADMIN ${isAdmin ? "ON" : "OFF"}`,
+    "user",
+    id,
+  );
+  if (!results[0]?.meta?.changes) {
+    throw new AdminApiError("Akun ini belum terdaftar di app_users.", 404);
+  }
+}
+
+/** Setujui / Aktifkan a card_upgrades request: tier, expiry, founder slot, public card. */
+async function approveUpgrade(database: D1Database, id: string, actorEmail: string): Promise<void> {
+  const upgrade = await safeFirst<{ email: string; tier: string }>(
+    database,
+    "SELECT email, tier FROM card_upgrades WHERE id = ?",
+    [id],
+  );
+  if (!upgrade) throw new AdminApiError("Pengajuan upgrade tidak ditemukan.", 404);
+
+  const tier = upgrade.tier === "superpro" ? "superpro" : "pro";
+  const now = nowIso();
+  const statements = await activatePlan(database, upgrade.email, tier, now);
+  statements.push(
+    database
+      .prepare("UPDATE card_upgrades SET status = 'approved', updated_at = ? WHERE id = ?")
+      .bind(now, id),
+  );
+
+  await saveLoggedAction(
+    database,
+    statements,
+    actorEmail,
+    "UPGRADE APPROVE",
+    "upgrade",
+    id,
+    `${upgrade.email} → ${tier}`,
+  );
+}
+
+async function rejectUpgrade(database: D1Database, id: string, actorEmail: string): Promise<void> {
+  const upgrade = await safeFirst<{ email: string }>(
+    database,
+    "SELECT email FROM card_upgrades WHERE id = ?",
+    [id],
+  );
+  if (!upgrade) throw new AdminApiError("Pengajuan upgrade tidak ditemukan.", 404);
+  const now = nowIso();
+
+  await saveLoggedAction(
+    database,
+    [
+      database
+        .prepare("UPDATE card_upgrades SET status = 'rejected', updated_at = ? WHERE id = ?")
+        .bind(now, id),
+      database
+        .prepare(
+          `UPDATE app_users SET status = 'active', requested_tier = NULL,
+             requested_founder = 0, updated_at = ? WHERE email = ?`,
+        )
+        .bind(now, upgrade.email),
+      database
+        .prepare(
+          "UPDATE admin_orders SET status = 'refunded' WHERE user_email = ? AND status = 'pending'",
+        )
+        .bind(upgrade.email),
+    ],
+    actorEmail,
+    "UPGRADE REJECT",
+    "upgrade",
+    id,
+    upgrade.email,
+  );
+}
+
+/** Bekukan / Blokir / Aktifkan a live card and the matching app_users card_status. */
+async function setCardStatus(
+  database: D1Database,
+  slug: string,
+  status: "active" | "frozen" | "blocked",
+  actorEmail: string,
+): Promise<void> {
+  const card = await safeFirst<{ owner_id: string | null }>(
+    database,
+    "SELECT owner_id FROM public_cards WHERE slug = ?",
+    [slug],
+  );
+  if (!card) throw new AdminApiError("Kartu tidak ditemukan.", 404);
+
+  const now = nowIso();
+  const statements = [
+    database
+      .prepare("UPDATE public_cards SET status = ?, updated_at = ? WHERE slug = ?")
+      .bind(status, now, slug),
+  ];
+  if (card.owner_id) {
+    statements.push(
+      database
+        .prepare("UPDATE app_users SET card_status = ?, updated_at = ? WHERE id = ?")
+        .bind(status, now, card.owner_id),
+    );
+  }
+
+  await saveLoggedAction(
+    database,
+    statements,
+    actorEmail,
+    `CARD ${status.toUpperCase()}`,
+    "card",
+    slug,
+  );
 }
 
 function nowIso(): string {

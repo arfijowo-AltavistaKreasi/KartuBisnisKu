@@ -11,8 +11,8 @@ describe("loadAdminData", () => {
     const firstPage = makePage([makeUser("user-1")], 250);
     const secondPage = makePage([makeUser("user-2")], null);
     const requestedUrls: URL[] = [];
-    const fetchMock = vi.fn().mockImplementation((input: URL) => {
-      requestedUrls.push(new URL(input));
+    const fetchMock = vi.fn().mockImplementation((input: string | URL) => {
+      requestedUrls.push(new URL(String(input), "https://kartubisnisku.my.id"));
       return Promise.resolve(Response.json(requestedUrls.length === 1 ? firstPage : secondPage));
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -31,12 +31,16 @@ describe("loadAdminData", () => {
         orders: [],
         cards: [],
         analytics: [],
+        upgrades: [],
+        publicCards: [],
         vouchers: [],
         reports: [],
         tickets: [],
         broadcasts: [],
         blockedEmails: [],
         logs: [],
+        founderSlotsUsed: 0,
+        founderSlotsTotal: 58,
       },
       nextOffset: 0,
     };
@@ -56,12 +60,16 @@ function makePage(
       orders: [],
       cards: [],
       analytics: [],
+      upgrades: [],
+      publicCards: [],
       vouchers: [],
       reports: [],
       tickets: [],
       broadcasts: [],
       blockedEmails: [],
       logs: [],
+      founderSlotsUsed: 0,
+      founderSlotsTotal: 58,
     },
     nextOffset,
   };
@@ -81,6 +89,9 @@ function makeUser(id: string): AdminDatabasePage["data"]["users"][number] {
     warnings: 0,
     cardStatus: "active",
     isFounder: false,
+    isAdmin: false,
+    isRegistered: true,
+    slug: "",
     lastUpdatedBy: "admin@example.com",
     createdAt: "2026-01-01T00:00:00.000Z",
   };

@@ -28,28 +28,25 @@ export const Route = createFileRoute("/dashboard")({
 
 type AdminTab =
   | "database"
-  | "analytics"
   | "orders"
   | "users"
   | "moderation"
+  | "analytics"
   | "vouchers"
   | "reports"
   | "expiring"
   | "broadcasts"
   | "logs";
 
-type RuntimeState = "checking" | "local" | "worker";
-
-type OrderFilter = "all" | "paid" | "pending";
-
-type TierFilter = "all" | "free" | "pro" | "superpro";
+type TierFilter = "all" | "free" | "pro" | "superpro" | "founder";
+type TierChoice = "free" | "pro" | "superpro" | "founder";
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: "database", label: "Database" },
-  { id: "analytics", label: "Analitik" },
-  { id: "orders", label: "Order" },
+  { id: "orders", label: "Order & Upgrade" },
   { id: "users", label: "Pengguna" },
-  { id: "moderation", label: "Moderasi" },
+  { id: "moderation", label: "Moderasi Kartu" },
+  { id: "analytics", label: "Analitik" },
   { id: "vouchers", label: "Voucher" },
   { id: "reports", label: "Laporan" },
   { id: "expiring", label: "Mau Expired" },
@@ -58,20 +55,22 @@ const TABS: { id: AdminTab; label: string }[] = [
 ];
 
 const FORBIDDEN_TERMS = ["judi", "slot", "gacor", "pinjol", "togel", "porn", "penipuan"];
-const MONTHS = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, "0"));
-const YEARS = [2025, 2026, 2027];
 
 const EMPTY_DATABASE: AdminDatabase = {
   users: [],
   orders: [],
   cards: [],
   analytics: [],
+  upgrades: [],
+  publicCards: [],
   vouchers: [],
   reports: [],
   tickets: [],
   broadcasts: [],
   blockedEmails: [],
   logs: [],
+  founderSlotsUsed: 0,
+  founderSlotsTotal: 58,
 };
 
 interface UserForm {
@@ -79,24 +78,21 @@ interface UserForm {
   email: string;
   business: string;
   cardLink: string;
-  tier: "free" | "pro" | "superpro" | "founder";
+  tier: TierChoice;
   joinedMonth: string;
   joinedYear: number;
   expiresAt: string;
 }
 
 function DashboardPage() {
-  const [runtime, setRuntime] = useState<RuntimeState>("checking");
   const [data, setData] = useState<AdminDatabase | null>(null);
   const [loadError, setLoadError] = useState("");
   const [busy, setBusy] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>("database");
   const [userSearch, setUserSearch] = useState("");
-  const [userMonth, setUserMonth] = useState("all");
-  const [userYear, setUserYear] = useState("all");
   const [userTier, setUserTier] = useState<TierFilter>("all");
-  const [orderSearch, setOrderSearch] = useState("");
-  const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
+  const [cardSearch, setCardSearch] = useState("");
+  const [tierDraft, setTierDraft] = useState<Record<string, TierChoice>>({});
   const [userForm, setUserForm] = useState<UserForm>({
     name: "",
     email: "",
@@ -114,25 +110,14 @@ function DashboardPage() {
     status: "pending" as AdminOrder["status"],
   });
   const [blockEmailForm, setBlockEmailForm] = useState({ email: "", reason: "" });
-  const [voucherForm, setVoucherForm] = useState({
-    code: "",
-    discountAmount: "",
-    maxUse: "",
-  });
-  const [reportForm, setReportForm] = useState({
-    reporter: "",
-    reportedCard: "",
-    reason: "",
-  });
-  const [ticketForm, setTicketForm] = useState({
-    email: "",
-    subject: "",
-    message: "",
-  });
+  const [voucherForm, setVoucherForm] = useState({ code: "", discountAmount: "", maxUse: "" });
+  const [reportForm, setReportForm] = useState({ reporter: "", reportedCard: "", reason: "" });
+  const [ticketForm, setTicketForm] = useState({ email: "", subject: "", message: "" });
   const [broadcastForm, setBroadcastForm] = useState({ title: "", body: "" });
 
-  const users = data?.users ?? EMPTY_DATABASE.users;
-  const orders = data?.orders ?? EMPTY_DATABASE.orders;
+  const database = data ?? EMPTY_DATABASE;
+  const users = database.users;
+
   const filteredUsers = useMemo(() => {
     const search = userSearch.trim().toLowerCase();
     return users.filter((user) => {
@@ -140,22 +125,22 @@ function DashboardPage() {
         !search ||
         user.name.toLowerCase().includes(search) ||
         user.email.toLowerCase().includes(search) ||
-        user.business.toLowerCase().includes(search);
-      const matchesMonth = userMonth === "all" || user.joinedMonth === userMonth;
-      const matchesYear = userYear === "all" || String(user.joinedYear) === userYear;
+        user.business.toLowerCase().includes(search) ||
+        user.slug.toLowerCase().includes(search);
       const matchesTier = userTier === "all" || user.tier === userTier;
-      return matchesSearch && matchesMonth && matchesYear && matchesTier;
+      return matchesSearch && matchesTier;
     });
-  }, [users, userMonth, userSearch, userTier, userYear]);
+  }, [users, userSearch, userTier]);
 
-  const filteredOrders = useMemo(() => {
-    const search = orderSearch.trim().toLowerCase();
-    return orders.filter((order) => {
-      const matchesSearch = !search || order.user_email.toLowerCase().includes(search);
-      const matchesFilter = orderFilter === "all" || order.status === orderFilter;
-      return matchesSearch && matchesFilter;
-    });
-  }, [orderFilter, orderSearch, orders]);
+  const filteredCards = useMemo(() => {
+    const search = cardSearch.trim().toLowerCase();
+    if (!search) return database.publicCards;
+    return database.publicCards.filter(
+      (card) =>
+        card.slug.toLowerCase().includes(search) ||
+        (card.email ?? "").toLowerCase().includes(search),
+    );
+  }, [cardSearch, database.publicCards]);
 
   const flaggedUsers = useMemo(
     () =>
@@ -164,6 +149,7 @@ function DashboardPage() {
       ),
     [users],
   );
+
   const expiringUsers = useMemo(() => {
     const cutoff = Date.now() + 30 * 24 * 60 * 60 * 1000;
     return users.filter((user) => {
@@ -172,6 +158,14 @@ function DashboardPage() {
       return Number.isFinite(expiresAt) && expiresAt <= cutoff;
     });
   }, [users]);
+
+  const pendingUpgrades = database.upgrades.filter((entry) => entry.status === "pending");
+  const otherUpgrades = database.upgrades.filter((entry) => entry.status !== "pending");
+  const founderRemaining = Math.max(0, database.founderSlotsTotal - database.founderSlotsUsed);
+  const totalViews = database.analytics.reduce((total, row) => total + row.views, 0);
+  const totalClicks = database.analytics.reduce((total, row) => total + row.clicks, 0);
+  const paidOrders = database.orders.filter((order) => order.status === "paid");
+  const revenue = paidOrders.reduce((total, order) => total + order.amount, 0);
 
   const loadDatabase = useCallback(async (): Promise<void> => {
     setLoadError("");
@@ -184,12 +178,6 @@ function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (isLocalhost(window.location.hostname)) {
-      setRuntime("local");
-      return;
-    }
-    setRuntime("worker");
     void loadDatabase();
   }, [loadDatabase]);
 
@@ -211,21 +199,11 @@ function DashboardPage() {
   function submitUser(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     void runAction(
-      {
-        type: "user.create",
-        ...userForm,
-        expiresAt: userForm.expiresAt || null,
-      },
+      { type: "user.create", ...userForm, expiresAt: userForm.expiresAt || null },
       "Metadata pengguna disimpan di D1.",
     ).then((saved) => {
       if (saved) {
-        setUserForm((current) => ({
-          ...current,
-          name: "",
-          email: "",
-          business: "",
-          cardLink: "",
-        }));
+        setUserForm((current) => ({ ...current, name: "", email: "", business: "", cardLink: "" }));
       }
     });
   }
@@ -323,21 +301,12 @@ function DashboardPage() {
     void runAction({ type: "database.reset", confirmation: "RESET" }, "Data admin D1 direset.");
   }
 
-  if (runtime === "checking") {
+  if (!data && !loadError) {
     return (
       <AdminShell>
-        <p>Memeriksa akses...</p>
-      </AdminShell>
-    );
-  }
-
-  if (runtime === "local") {
-    return (
-      <AdminShell>
-        <AccessMessage
-          title="Mode Dev - Aktifkan Cloudflare Access di production"
-          message="Dashboard admin tidak tersedia di localhost. Gunakan Worker production yang dilindungi Cloudflare Access."
-        />
+        <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">
+          Memuat database admin...
+        </p>
       </AdminShell>
     );
   }
@@ -345,25 +314,32 @@ function DashboardPage() {
   if (loadError) {
     return (
       <AdminShell>
-        <AccessMessage
-          title="Akses Ditolak - Login Admin Diperlukan"
-          message={loadError}
-          retry={() => void loadDatabase()}
-        />
+        <section className="mx-auto grid max-w-xl gap-3 rounded-2xl border border-border bg-card p-6">
+          <h1 className="text-xl font-bold text-foreground">Login Admin Diperlukan</h1>
+          <p className="text-sm text-muted-foreground">{loadError}</p>
+          <p className="text-sm text-muted-foreground">
+            Masuk dengan email dan password admin. Dashboard menerima dua sumber akun: secret
+            ADMIN_USERS, atau akun app_users yang memiliki is_admin = 1.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <a
+              className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
+              href="/admin/login"
+            >
+              Buka Login Admin
+            </a>
+            <Button type="button" variant="outline" onClick={() => void loadDatabase()}>
+              Coba lagi
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Jika login berhasil tetapi halaman ini tetap menolak, pastikan secret JWT_SECRET sudah
+            diset dan binding DB = kartubisnisku-db aktif di Worker.
+          </p>
+        </section>
       </AdminShell>
     );
   }
-
-  if (!data) {
-    return (
-      <AdminShell>
-        <p>Memuat database admin...</p>
-      </AdminShell>
-    );
-  }
-
-  const paidOrders = orders.filter((order) => order.status === "paid");
-  const revenue = paidOrders.reduce((total, order) => total + order.amount, 0);
 
   return (
     <AdminShell>
@@ -374,12 +350,21 @@ function DashboardPage() {
               Dashboard Admin
             </h1>
             <p className="text-sm text-muted-foreground">
-              Data pengguna, kartu, order dan statistik dibaca langsung dari Cloudflare D1.
+              Data pengguna, kartu, order dan statistik dibaca langsung dari Cloudflare D1 (binding
+              DB).
             </p>
           </div>
-          <Button type="button" variant="outline" onClick={() => void loadDatabase()}>
-            Muat ulang
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" onClick={() => void loadDatabase()}>
+              Muat ulang
+            </Button>
+            <a
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-input bg-background px-4 text-sm font-semibold text-foreground hover:bg-muted"
+              href="/admin/logout"
+            >
+              Logout Admin
+            </a>
+          </div>
         </header>
 
         <nav className="flex gap-2 overflow-x-auto pb-2" aria-label="Tab dashboard admin">
@@ -398,20 +383,23 @@ function DashboardPage() {
         </nav>
 
         {activeTab === "database" && (
-          <Panel title="Database D1">
+          <Panel title="Ringkasan Database D1">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <StatCard label="Users" value={data.users.length} />
-              <StatCard label="Orders" value={data.orders.length} />
-              <StatCard label="Cards" value={data.cards.length} />
-              <StatCard label="Logs" value={data.logs.length} />
-              <StatCard label="Blocked email" value={data.blockedEmails.length} />
+              <StatCard label="Akun pengguna" value={users.length} />
+              <StatCard label="Kartu publik" value={database.publicCards.length} />
+              <StatCard label="Order" value={database.orders.length} />
+              <StatCard label="Upgrade pending" value={pendingUpgrades.length} />
+              <StatCard label="Slot PROMO58 tersisa" value={founderRemaining} />
+              <StatCard label="Log" value={database.logs.length} />
+              <StatCard label="Email diblokir" value={database.blockedEmails.length} />
+              <StatCard label="Voucher" value={database.vouchers.length} />
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={exportDatabase}>
                 Export Database JSON
               </Button>
               <Button type="button" variant="destructive" disabled={busy} onClick={resetDatabase}>
-                Reset Database
+                Reset Data Admin
               </Button>
             </div>
             <form
@@ -437,7 +425,7 @@ function DashboardPage() {
             </form>
             <DataList
               title="Daftar email diblokir"
-              items={data.blockedEmails.map((entry) => `${entry.email} — ${entry.reason}`)}
+              items={database.blockedEmails.map((entry) => `${entry.email} — ${entry.reason}`)}
             />
             <form
               className="grid gap-3 rounded-xl border border-border p-4"
@@ -471,10 +459,10 @@ function DashboardPage() {
             </form>
             <div className="grid gap-2">
               <h3 className="font-semibold">Tiket</h3>
-              {data.tickets.length === 0 ? (
+              {database.tickets.length === 0 ? (
                 <EmptyMessage text="Belum ada tiket." />
               ) : (
-                data.tickets.map((ticket) => (
+                database.tickets.map((ticket) => (
                   <article key={ticket.id} className="rounded-lg border border-border p-3">
                     <p className="font-medium">{ticket.subject}</p>
                     <p className="text-sm text-muted-foreground">
@@ -517,203 +505,152 @@ function DashboardPage() {
         )}
 
         {activeTab === "orders" && (
-          <Panel title="Order">
+          <Panel title="Order & Upgrade">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <StatCard label="Total order" value={orders.length} />
-              <StatCard label="Omset paid (catatan)" value={formatRupiah(revenue)} />
+              <StatCard label="Pengajuan pending" value={pendingUpgrades.length} />
+              <StatCard label="Catatan order" value={database.orders.length} />
               <StatCard label="Paid" value={paidOrders.length} />
-              <StatCard
-                label="Pending"
-                value={orders.filter((order) => order.status === "pending").length}
-              />
+              <StatCard label="Omset paid (catatan)" value={formatRupiah(revenue)} />
             </div>
-            <p className="text-xs text-muted-foreground">
-              Omset hanya dihitung dari catatan order admin D1, bukan transaksi terverifikasi.
-            </p>
-            <form
-              className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-4"
-              onSubmit={submitOrder}
-            >
-              <Field
-                label="Email pengguna"
-                type="email"
-                required
-                value={orderForm.email}
-                onChange={(value) => setOrderForm({ ...orderForm, email: value })}
-              />
-              <Field
-                label="Paket"
-                required
-                value={orderForm.packageName}
-                onChange={(value) => setOrderForm({ ...orderForm, packageName: value })}
-              />
-              <Field
-                label="Jumlah (Rp)"
-                type="number"
-                min="0"
-                required
-                value={orderForm.amount}
-                onChange={(value) => setOrderForm({ ...orderForm, amount: value })}
-              />
-              <label className="grid gap-1 text-sm">
-                Status
-                <select
-                  className={inputClass}
-                  value={orderForm.status}
-                  onChange={(event) =>
-                    setOrderForm({
-                      ...orderForm,
-                      status: event.target.value as AdminOrder["status"],
-                    })
-                  }
-                >
-                  <option value="pending">Pending</option>
-                  <option value="paid">Paid</option>
-                  <option value="refunded">Refunded</option>
-                  <option value="free">Free</option>
-                </select>
-              </label>
-              <Button className="w-fit" disabled={busy}>
-                Tambah order manual
-              </Button>
-            </form>
-            <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-              <Field
-                label="Cari email"
-                type="search"
-                value={orderSearch}
-                onChange={setOrderSearch}
-              />
-              <label className="grid gap-1 text-sm">
-                Filter
-                <select
-                  className={inputClass}
-                  value={orderFilter}
-                  onChange={(event) => setOrderFilter(event.target.value as OrderFilter)}
-                >
-                  <option value="all">Semua</option>
-                  <option value="paid">Paid</option>
-                  <option value="pending">Pending</option>
-                </select>
-              </label>
-            </div>
-            <div className="grid gap-2">
-              {filteredOrders.length === 0 ? (
-                <EmptyMessage text="Belum ada order yang cocok." />
+
+            <section className="grid gap-2">
+              <h3 className="font-semibold">Pengajuan upgrade dari pengguna</h3>
+              <p className="text-xs text-muted-foreground">
+                Setujui untuk mengaktifkan tier, menambah masa aktif 1 tahun, memberi slot Founder
+                (bila masih tersedia) dan memperbarui tier kartu publik.
+              </p>
+              {pendingUpgrades.length === 0 ? (
+                <EmptyMessage text="Tidak ada pengajuan upgrade yang menunggu." />
               ) : (
-                filteredOrders.map((order) => (
+                pendingUpgrades.map((upgrade) => (
+                  <article
+                    key={upgrade.id}
+                    className="grid gap-3 rounded-lg border border-primary/40 bg-primary/5 p-3 sm:grid-cols-[1fr_auto]"
+                  >
+                    <div>
+                      <p className="font-semibold">{upgrade.email}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Paket {upgrade.tier.toUpperCase()} · {formatRupiah(upgrade.amount)} ·{" "}
+                        {upgrade.founder ? "minta slot Founder · " : ""}
+                        {formatDate(upgrade.createdAt)}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                          void runAction(
+                            { type: "upgrade.approve", id: upgrade.id },
+                            "Upgrade disetujui dan paket diaktifkan.",
+                          )
+                        }
+                      >
+                        Setujui / Aktifkan
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() =>
+                          void runAction(
+                            { type: "upgrade.reject", id: upgrade.id },
+                            "Pengajuan ditolak.",
+                          )
+                        }
+                      >
+                        Tolak
+                      </Button>
+                    </div>
+                  </article>
+                ))
+              )}
+              {otherUpgrades.length > 0 && (
+                <details className="rounded-lg border border-border p-3">
+                  <summary className="cursor-pointer text-sm font-semibold">
+                    Riwayat pengajuan ({otherUpgrades.length})
+                  </summary>
+                  <ul className="mt-2 grid gap-1 text-sm text-muted-foreground">
+                    {otherUpgrades.map((upgrade) => (
+                      <li key={upgrade.id}>
+                        {upgrade.email} · {upgrade.tier.toUpperCase()} · {upgrade.status} ·{" "}
+                        {formatDate(upgrade.createdAt)}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </section>
+
+            <section className="grid gap-2">
+              <h3 className="font-semibold">Catatan order admin (admin_orders)</h3>
+              <form
+                className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-4"
+                onSubmit={submitOrder}
+              >
+                <Field
+                  label="Email pengguna"
+                  type="email"
+                  required
+                  value={orderForm.email}
+                  onChange={(value) => setOrderForm({ ...orderForm, email: value })}
+                />
+                <Field
+                  label="Paket"
+                  required
+                  value={orderForm.packageName}
+                  onChange={(value) => setOrderForm({ ...orderForm, packageName: value })}
+                />
+                <Field
+                  label="Jumlah (Rp)"
+                  type="number"
+                  min="0"
+                  required
+                  value={orderForm.amount}
+                  onChange={(value) => setOrderForm({ ...orderForm, amount: value })}
+                />
+                <label className="grid gap-1 text-sm">
+                  Status
+                  <select
+                    className={inputClass}
+                    value={orderForm.status}
+                    onChange={(event) =>
+                      setOrderForm({
+                        ...orderForm,
+                        status: event.target.value as AdminOrder["status"],
+                      })
+                    }
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="paid">Paid</option>
+                    <option value="refunded">Refunded</option>
+                    <option value="free">Free</option>
+                  </select>
+                </label>
+                <Button className="w-fit" disabled={busy}>
+                  Tambah order manual
+                </Button>
+              </form>
+              {database.orders.length === 0 ? (
+                <EmptyMessage text="Belum ada catatan order." />
+              ) : (
+                database.orders.map((order) => (
                   <OrderCard key={order.id} order={order} busy={busy} runAction={runAction} />
                 ))
               )}
-            </div>
+            </section>
           </Panel>
         )}
 
         {activeTab === "users" && (
-          <Panel title="Pengguna — metadata admin D1">
-            <form
-              className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-3"
-              onSubmit={submitUser}
-            >
+          <Panel title="Pengguna terdaftar (app_users)">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Field
-                label="Nama"
-                required
-                value={userForm.name}
-                onChange={(value) => setUserForm({ ...userForm, name: value })}
-              />
-              <Field
-                label="Email"
-                type="email"
-                required
-                value={userForm.email}
-                onChange={(value) => setUserForm({ ...userForm, email: value })}
-              />
-              <Field
-                label="Bisnis"
-                required
-                value={userForm.business}
-                onChange={(value) => setUserForm({ ...userForm, business: value })}
-              />
-              <Field
-                label="Link kartu (catatan)"
-                value={userForm.cardLink}
-                onChange={(value) => setUserForm({ ...userForm, cardLink: value })}
-              />
-              <label className="grid gap-1 text-sm">
-                Tier metadata
-                <select
-                  className={inputClass}
-                  value={userForm.tier}
-                  onChange={(event) =>
-                    setUserForm({ ...userForm, tier: event.target.value as UserForm["tier"] })
-                  }
-                >
-                  <option value="free">Free</option>
-                  <option value="pro">Pro</option>
-                  <option value="superpro">Super Pro</option>
-                  <option value="founder">Founder</option>
-                </select>
-              </label>
-              <Field
-                label="Bulan bergabung"
-                type="month"
-                value={`${userForm.joinedYear}-${userForm.joinedMonth}`}
-                onChange={(value) => {
-                  const [year, month] = value.split("-");
-                  setUserForm({
-                    ...userForm,
-                    joinedYear: Number(year),
-                    joinedMonth: month ?? userForm.joinedMonth,
-                  });
-                }}
-              />
-              <Field
-                label="Masa berlaku"
-                type="date"
-                value={userForm.expiresAt}
-                onChange={(value) => setUserForm({ ...userForm, expiresAt: value })}
-              />
-              <Button className="self-end" disabled={busy}>
-                Tambah metadata pengguna
-              </Button>
-            </form>
-            <div className="grid gap-3 sm:grid-cols-4">
-              <Field
-                label="Cari nama/email/bisnis"
+                label="Cari nama/email/kartu"
                 type="search"
                 value={userSearch}
                 onChange={setUserSearch}
               />
-              <label className="grid gap-1 text-sm">
-                Bulan
-                <select
-                  className={inputClass}
-                  value={userMonth}
-                  onChange={(event) => setUserMonth(event.target.value)}
-                >
-                  <option value="all">Semua</option>
-                  {MONTHS.map((month) => (
-                    <option key={month} value={month}>
-                      {month}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1 text-sm">
-                Tahun
-                <select
-                  className={inputClass}
-                  value={userYear}
-                  onChange={(event) => setUserYear(event.target.value)}
-                >
-                  <option value="all">Semua</option>
-                  {YEARS.map((year) => (
-                    <option key={year} value={year}>
-                      {year}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <label className="grid gap-1 text-sm">
                 Tier
                 <select
@@ -725,19 +662,264 @@ function DashboardPage() {
                   <option value="free">Free</option>
                   <option value="pro">Pro</option>
                   <option value="superpro">Super Pro</option>
+                  <option value="founder">Founder</option>
                 </select>
               </label>
             </div>
-            <UserList users={filteredUsers} busy={busy} runAction={runAction} />
+            {filteredUsers.length === 0 ? (
+              <EmptyMessage text="Belum ada akun pengguna yang cocok." />
+            ) : (
+              <div className="grid gap-2">
+                {filteredUsers.map((user) => (
+                  <UserRow
+                    key={user.id}
+                    user={user}
+                    busy={busy}
+                    runAction={runAction}
+                    tierDraft={tierDraft[user.id] ?? (user.tier as TierChoice)}
+                    onTierDraft={(value) =>
+                      setTierDraft((current) => ({ ...current, [user.id]: value }))
+                    }
+                  />
+                ))}
+              </div>
+            )}
+            <details className="rounded-lg border border-border p-3">
+              <summary className="cursor-pointer text-sm font-semibold">
+                Tambah metadata pengguna manual
+              </summary>
+              <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={submitUser}>
+                <Field
+                  label="Nama"
+                  required
+                  value={userForm.name}
+                  onChange={(value) => setUserForm({ ...userForm, name: value })}
+                />
+                <Field
+                  label="Email"
+                  type="email"
+                  required
+                  value={userForm.email}
+                  onChange={(value) => setUserForm({ ...userForm, email: value })}
+                />
+                <Field
+                  label="Bisnis"
+                  required
+                  value={userForm.business}
+                  onChange={(value) => setUserForm({ ...userForm, business: value })}
+                />
+                <Field
+                  label="Link kartu (catatan)"
+                  value={userForm.cardLink}
+                  onChange={(value) => setUserForm({ ...userForm, cardLink: value })}
+                />
+                <label className="grid gap-1 text-sm">
+                  Tier
+                  <select
+                    className={inputClass}
+                    value={userForm.tier}
+                    onChange={(event) =>
+                      setUserForm({ ...userForm, tier: event.target.value as TierChoice })
+                    }
+                  >
+                    <option value="free">Free</option>
+                    <option value="pro">Pro</option>
+                    <option value="superpro">Super Pro</option>
+                    <option value="founder">Founder</option>
+                  </select>
+                </label>
+                <Field
+                  label="Masa berlaku"
+                  type="date"
+                  value={userForm.expiresAt}
+                  onChange={(value) => setUserForm({ ...userForm, expiresAt: value })}
+                />
+                <Button className="self-end" disabled={busy}>
+                  Tambah metadata pengguna
+                </Button>
+              </form>
+            </details>
           </Panel>
         )}
 
         {activeTab === "moderation" && (
-          <Panel title="Moderasi">
+          <Panel title="Moderasi Kartu Publik">
             <p className="text-sm text-muted-foreground">
-              Pemeriksaan dilakukan pada metadata bisnis D1; tindakan tidak mengubah kartu live.
+              Semua kartu dari public_cards. Bekukan atau blokir kartu untuk menutup akses publik
+              dan menandai akun pemiliknya.
             </p>
-            <UserList users={flaggedUsers} busy={busy} runAction={runAction} moderation />
+            <Field
+              label="Cari slug/email"
+              type="search"
+              value={cardSearch}
+              onChange={setCardSearch}
+            />
+            {filteredCards.length === 0 ? (
+              <EmptyMessage text="Belum ada kartu publik yang cocok." />
+            ) : (
+              <div className="grid gap-2">
+                {filteredCards.map((card) => (
+                  <article
+                    key={card.slug}
+                    className={`grid gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_auto] ${
+                      card.status === "active"
+                        ? "border-border"
+                        : "border-destructive bg-destructive/5"
+                    }`}
+                  >
+                    <div>
+                      <a
+                        className="break-all font-semibold text-primary underline"
+                        href={`/k/${card.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        /k/{card.slug}
+                      </a>
+                      <p className="text-sm text-muted-foreground">
+                        {card.email ?? "tanpa akun"} · tier {card.tier.toUpperCase()} · status{" "}
+                        {card.status} · diperbarui {formatDate(card.updatedAt)}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <a
+                        className="inline-flex h-8 items-center justify-center rounded-lg border border-input px-3 text-sm font-medium hover:bg-muted"
+                        href={`/k/${card.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Pratinjau
+                      </a>
+                      {card.status !== "frozen" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() =>
+                            void runAction(
+                              { type: "card.status", slug: card.slug, status: "frozen" },
+                              "Kartu dibekukan.",
+                            )
+                          }
+                        >
+                          Bekukan
+                        </Button>
+                      )}
+                      {card.status !== "blocked" && (
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={busy}
+                          onClick={() =>
+                            void runAction(
+                              { type: "card.status", slug: card.slug, status: "blocked" },
+                              "Kartu diblokir.",
+                            )
+                          }
+                        >
+                          Blokir
+                        </Button>
+                      )}
+                      {card.status !== "active" && (
+                        <Button
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            void runAction(
+                              { type: "card.status", slug: card.slug, status: "active" },
+                              "Kartu aktif kembali.",
+                            )
+                          }
+                        >
+                          Aktifkan Kembali
+                        </Button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+            <section className="grid gap-2">
+              <h3 className="font-semibold">Metadata bisnis dengan kata terlarang</h3>
+              {flaggedUsers.length === 0 ? (
+                <EmptyMessage text="Tidak ada metadata bisnis yang cocok dengan kata terlarang." />
+              ) : (
+                flaggedUsers.map((user) => {
+                  const terms = FORBIDDEN_TERMS.filter((term) =>
+                    user.business.toLowerCase().includes(term),
+                  );
+                  return (
+                    <article
+                      key={user.id}
+                      className="grid gap-1 rounded-lg border border-destructive bg-destructive/5 p-3"
+                    >
+                      <p className="font-semibold">
+                        {user.name} · {user.email}
+                      </p>
+                      <p className="text-sm">{user.business}</p>
+                      <p className="text-sm font-semibold text-destructive">
+                        Kata terdeteksi: {terms.join(", ")}
+                      </p>
+                    </article>
+                  );
+                })
+              )}
+            </section>
+          </Panel>
+        )}
+
+        {activeTab === "analytics" && (
+          <Panel title="Analitik & Slot Founder">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <StatCard
+                label="Slot PROMO58 terpakai"
+                value={`${database.founderSlotsUsed}/${database.founderSlotsTotal}`}
+              />
+              <StatCard label="Slot tersisa" value={founderRemaining} />
+              <StatCard label="Total kunjungan" value={totalViews} />
+              <StatCard label="Total klik tombol" value={totalClicks} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Slot Founder dihitung dari app_users dan admin_users dengan is_founder = 1. Kunjungan
+              dan klik dihitung per baris card_analytics.
+            </p>
+            {database.analytics.length === 0 ? (
+              <EmptyMessage text="Belum ada kunjungan yang tercatat." />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-border">
+                      <th className="py-2 pr-3 font-semibold">Kartu</th>
+                      <th className="py-2 pr-3 font-semibold">Dilihat</th>
+                      <th className="py-2 pr-3 font-semibold">Klik</th>
+                      <th className="py-2 font-semibold">Terakhir</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {database.analytics.map((row) => (
+                      <tr key={row.slug} className="border-b border-border/60">
+                        <td className="py-2 pr-3">
+                          <a
+                            className="font-medium text-primary underline"
+                            href={`/k/${row.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            /k/{row.slug}
+                          </a>
+                        </td>
+                        <td className="py-2 pr-3 tabular-nums">{row.views}</td>
+                        <td className="py-2 pr-3 tabular-nums">{row.clicks}</td>
+                        <td className="py-2 text-muted-foreground">
+                          {row.lastSeen ? formatDate(row.lastSeen) : "-"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </Panel>
         )}
 
@@ -773,7 +955,7 @@ function DashboardPage() {
                 Buat voucher
               </Button>
             </form>
-            <VoucherList vouchers={data.vouchers} busy={busy} runAction={runAction} />
+            <VoucherList vouchers={database.vouchers} busy={busy} runAction={runAction} />
           </Panel>
         )}
 
@@ -806,10 +988,10 @@ function DashboardPage() {
               </Button>
             </form>
             <div className="grid gap-2">
-              {data.reports.length === 0 ? (
+              {database.reports.length === 0 ? (
                 <EmptyMessage text="Belum ada laporan di D1." />
               ) : (
-                data.reports.map((report) => (
+                database.reports.map((report) => (
                   <article
                     key={report.id}
                     className="grid gap-2 rounded-lg border border-border p-3 sm:grid-cols-[1fr_auto]"
@@ -857,57 +1039,44 @@ function DashboardPage() {
           </Panel>
         )}
 
-        {activeTab === "analytics" && (
-          <Panel title="Analitik Kunjungan & Klik">
+        {activeTab === "expiring" && (
+          <Panel title="Mau Expired (30 hari ke depan)">
             <p className="text-sm text-muted-foreground">
-              Dihitung dari setiap kartu publik yang dibuka dan setiap tombol yang diklik.
+              Menampilkan akun yang sudah kedaluwarsa atau berakhir dalam 30 hari.
             </p>
-            {data.analytics.length === 0 ? (
-              <EmptyMessage text="Belum ada kunjungan yang tercatat." />
+            {expiringUsers.length === 0 ? (
+              <EmptyMessage text="Tidak ada akun yang akan kedaluwarsa." />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border">
-                      <th className="py-2 pr-3 font-semibold">Kartu</th>
-                      <th className="py-2 pr-3 font-semibold">Dilihat</th>
-                      <th className="py-2 pr-3 font-semibold">Klik</th>
-                      <th className="py-2 font-semibold">Terakhir</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.analytics.map((row) => (
-                      <tr key={row.slug} className="border-b border-border/60">
-                        <td className="py-2 pr-3">
-                          <a
-                            className="font-medium text-primary underline"
-                            href={`/k/${row.slug}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            /k/{row.slug}
-                          </a>
-                        </td>
-                        <td className="py-2 pr-3 tabular-nums">{row.views}</td>
-                        <td className="py-2 pr-3 tabular-nums">{row.clicks}</td>
-                        <td className="py-2 text-muted-foreground">
-                          {row.lastSeen ? formatDate(row.lastSeen) : "-"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="grid gap-2">
+                {expiringUsers.map((user) => (
+                  <article
+                    key={user.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3"
+                  >
+                    <div>
+                      <p className="font-semibold">
+                        {user.name || user.email} · {user.tier.toUpperCase()}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {user.email} · Expired {user.expiresAt ? formatDate(user.expiresAt) : "-"}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={busy}
+                      onClick={() =>
+                        void runAction(
+                          { type: "user.action", id: user.id, action: "extend" },
+                          "Masa berlaku diperpanjang 365 hari.",
+                        )
+                      }
+                    >
+                      Perpanjang +365 Hari
+                    </Button>
+                  </article>
+                ))}
               </div>
             )}
-          </Panel>
-        )}
-
-        {activeTab === "expiring" && (
-          <Panel title="Mau Expired — metadata D1">
-            <p className="text-sm text-muted-foreground">
-              Menampilkan catatan yang sudah kedaluwarsa atau berakhir dalam 30 hari.
-            </p>
-            <UserList users={expiringUsers} busy={busy} runAction={runAction} compact />
           </Panel>
         )}
 
@@ -940,10 +1109,10 @@ function DashboardPage() {
               </Button>
             </form>
             <div className="grid gap-2">
-              {data.broadcasts.length === 0 ? (
+              {database.broadcasts.length === 0 ? (
                 <EmptyMessage text="Belum ada broadcast." />
               ) : (
-                data.broadcasts.map((broadcast) => (
+                database.broadcasts.map((broadcast) => (
                   <article key={broadcast.id} className="rounded-lg border border-border p-3">
                     <h3 className="font-semibold">{broadcast.title}</h3>
                     <p className="mt-1 whitespace-pre-wrap text-sm">{broadcast.body}</p>
@@ -961,7 +1130,7 @@ function DashboardPage() {
           <Panel title="Log Admin">
             <DataList
               title="Aktivitas terbaru"
-              items={data.logs.map(
+              items={database.logs.map(
                 (entry) =>
                   `${formatDate(entry.createdAt)} · ${entry.actorEmail} · ${entry.action} · ${entry.targetType}${entry.targetId ? ` ${entry.targetId}` : ""}${entry.reason ? ` · ${entry.reason}` : ""}`,
               )}
@@ -970,6 +1139,125 @@ function DashboardPage() {
         )}
       </main>
     </AdminShell>
+  );
+}
+
+function UserRow({
+  user,
+  busy,
+  runAction,
+  tierDraft,
+  onTierDraft,
+}: {
+  user: AdminUser;
+  busy: boolean;
+  runAction: (action: AdminAction, message: string) => Promise<boolean>;
+  tierDraft: TierChoice;
+  onTierDraft: (value: TierChoice) => void;
+}) {
+  return (
+    <article className="grid gap-3 rounded-lg border border-border p-3">
+      <div>
+        <p className="font-semibold">
+          {user.name || user.email} · {user.tier.toUpperCase()}
+          {user.isFounder ? " · FOUNDER PROMO58" : ""}
+          {user.isAdmin ? " · ADMIN" : ""}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {user.email} · {user.business || "bisnis belum diisi"}
+        </p>
+        <p className="text-sm">
+          Kartu:{" "}
+          {user.slug ? (
+            <a
+              className="text-primary underline"
+              href={`/k/${user.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              /k/{user.slug}
+            </a>
+          ) : (
+            <span className="text-muted-foreground">belum ada</span>
+          )}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Bergabung {user.joinedMonth}/{user.joinedYear} · Expired{" "}
+          {user.expiresAt ? formatDate(user.expiresAt) : "—"} · Status kartu {user.cardStatus} ·
+          Peringatan {user.warnings}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="grid gap-1 text-xs font-semibold text-muted-foreground">
+          Ubah tier
+          <select
+            className={`${inputClass} h-9`}
+            value={tierDraft}
+            onChange={(event) => onTierDraft(event.target.value as TierChoice)}
+          >
+            <option value="free">Free</option>
+            <option value="pro">Pro</option>
+            <option value="superpro">Super Pro</option>
+            <option value="founder">Founder</option>
+          </select>
+        </label>
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={() =>
+            void runAction(
+              { type: "user.set-tier", id: user.id, tier: tierDraft },
+              "Tier pengguna diperbarui.",
+            )
+          }
+        >
+          Simpan Tier
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() =>
+            void runAction(
+              { type: "user.action", id: user.id, action: "extend" },
+              "Masa berlaku diperpanjang 365 hari.",
+            )
+          }
+        >
+          Perpanjang +365 Hari
+        </Button>
+        {user.isRegistered && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              void runAction(
+                { type: "user.set-admin", id: user.id, isAdmin: !user.isAdmin },
+                user.isAdmin ? "Akses admin dicabut." : "Pengguna kini admin.",
+              )
+            }
+          >
+            {user.isAdmin ? "Cabut Admin" : "Jadikan Admin"}
+          </Button>
+        )}
+        {user.isRegistered && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() =>
+              void runAction(
+                { type: "user.action", id: user.id, action: "warning" },
+                "Peringatan ditambahkan.",
+              )
+            }
+          >
+            Peringatan +1
+          </Button>
+        )}
+      </div>
+    </article>
   );
 }
 
@@ -1000,11 +1288,11 @@ function OrderCard({
             onClick={() =>
               void runAction(
                 { type: "order.action", id: order.id, action: "paid" },
-                "Order ditandai paid.",
+                "Order disetujui dan paket diaktifkan.",
               )
             }
           >
-            Setujui Paid
+            Setujui / Aktifkan
           </Button>
         )}
         {order.status !== "refunded" && (
@@ -1049,135 +1337,6 @@ function OrderCard({
         </Button>
       </div>
     </article>
-  );
-}
-
-function UserList({
-  users,
-  busy,
-  runAction,
-  moderation = false,
-  compact = false,
-}: {
-  users: AdminUser[];
-  busy: boolean;
-  runAction: (action: AdminAction, message: string) => Promise<boolean>;
-  moderation?: boolean;
-  compact?: boolean;
-}) {
-  if (users.length === 0) {
-    return (
-      <EmptyMessage
-        text={
-          moderation
-            ? "Tidak ada metadata bisnis yang cocok dengan kata terlarang."
-            : "Belum ada pengguna yang cocok."
-        }
-      />
-    );
-  }
-
-  return (
-    <div className="grid gap-2">
-      {users.map((user) => (
-        <article
-          key={user.id}
-          className={`grid gap-3 rounded-lg border p-3 ${moderation ? "border-destructive bg-destructive/5" : "border-border"}`}
-        >
-          <div>
-            <p className="font-semibold">
-              {user.name} · {user.tier.toUpperCase()}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {user.email} · {user.business}
-            </p>
-            {user.cardLink && <p className="break-all text-sm text-primary">{user.cardLink}</p>}
-            <p className="mt-1 text-xs text-muted-foreground">
-              Bergabung {user.joinedMonth}/{user.joinedYear} · Expired:{" "}
-              {user.expiresAt ? formatDate(user.expiresAt) : "—"} · Status metadata:{" "}
-              {user.cardStatus} · Peringatan: {user.warnings}
-            </p>
-            {moderation && (
-              <p className="mt-1 text-sm font-semibold text-destructive">
-                Kata terdeteksi:{" "}
-                {FORBIDDEN_TERMS.filter((term) => user.business.toLowerCase().includes(term)).join(
-                  ", ",
-                )}
-              </p>
-            )}
-          </div>
-          {!compact && (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  void runAction(
-                    { type: "user.action", id: user.id, action: "extend" },
-                    "Masa berlaku metadata diperpanjang satu tahun.",
-                  )
-                }
-              >
-                Perpanjang 1 Tahun
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  void runAction(
-                    { type: "user.action", id: user.id, action: "warning" },
-                    "Peringatan metadata ditambahkan.",
-                  )
-                }
-              >
-                Peringatan +1
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  void runAction(
-                    { type: "user.action", id: user.id, action: "freeze" },
-                    "Status metadata dibekukan.",
-                  )
-                }
-              >
-                Freeze
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  void runAction(
-                    { type: "user.action", id: user.id, action: "unfreeze" },
-                    "Status metadata dibuka.",
-                  )
-                }
-              >
-                Buka Freeze
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
-                disabled={busy}
-                onClick={() =>
-                  void runAction(
-                    { type: "user.action", id: user.id, action: "block" },
-                    "Status metadata diblokir.",
-                  )
-                }
-              >
-                Blokir
-              </Button>
-            </div>
-          )}
-        </article>
-      ))}
-    </div>
   );
 }
 
@@ -1312,32 +1471,6 @@ function EmptyMessage({ text }: { text: string }) {
       {text}
     </p>
   );
-}
-
-function AccessMessage({
-  title,
-  message,
-  retry,
-}: {
-  title: string;
-  message: string;
-  retry?: () => void;
-}) {
-  return (
-    <main className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-6">
-      <h1 className="text-xl font-bold text-foreground">{title}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{message}</p>
-      {retry && (
-        <Button className="mt-4" variant="outline" onClick={retry}>
-          Coba lagi
-        </Button>
-      )}
-    </main>
-  );
-}
-
-function isLocalhost(hostname: string): boolean {
-  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
 }
 
 function formatRupiah(amount: number): string {
