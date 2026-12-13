@@ -8,7 +8,10 @@ export const Route = createFileRoute("/api/user/bundle")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const result = await requestBundleForUser(request, await request.json() as Record<string, unknown>);
+          const result = await requestBundleForUser(
+            request,
+            (await request.json()) as Record<string, unknown>,
+          );
           return jsonResponse(result);
         } catch (error) {
           return errorResponse(error);

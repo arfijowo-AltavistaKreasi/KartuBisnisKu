@@ -505,20 +505,28 @@ export async function changeAdminPassword(
   }
   const { hash, salt } = await createPasswordRecord(newPassword);
   const now = nowIso();
-  await database
+  const result = await database
     .prepare(
       "UPDATE app_users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE email = ?",
     )
     .bind(hash, salt, now, email)
     .run();
-  await addLog(
-    database,
-    email,
-    "ADMIN PASSWORD CHANGE",
-    "admin",
-    email,
-    "Password admin diperbarui",
-  );
+  if (!result.success) {
+    throw new Error("D1 password update failed.");
+  }
+  // Audit logging must never block a successful password change.
+  try {
+    await addLog(
+      database,
+      email,
+      "ADMIN PASSWORD CHANGE",
+      "admin",
+      email,
+      "Password admin diperbarui",
+    );
+  } catch (error) {
+    console.warn("Admin password audit log failed:", error);
+  }
 }
 
 export async function addLog(
@@ -656,7 +664,8 @@ export async function handleAdminApiRequest(
       return jsonResponse({ error: error.message }, error.status);
     }
     console.error("D1 admin request failed", error);
-    return jsonResponse({ error: "D1 admin request failed." }, 500);
+    const detail = error instanceof Error ? error.message : String(error);
+    return jsonResponse({ error: "D1 admin request failed.", detail: detail.slice(0, 500) }, 500);
   }
 }
 

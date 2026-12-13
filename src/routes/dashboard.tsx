@@ -317,8 +317,11 @@ function DashboardPage() {
           newPassword: passwordForm.newPassword,
         }),
       });
-      const payload = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(payload.error || "Password gagal diperbarui.");
+      const payload = (await response.json()) as { error?: string; detail?: string };
+      if (!response.ok) {
+        const detail = payload.detail ? ` (${payload.detail})` : "";
+        throw new Error((payload.error || "Password gagal diperbarui.") + detail);
+      }
       toast.success("Password admin diperbarui.");
       setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
     } catch (error) {

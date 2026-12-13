@@ -24,7 +24,14 @@ import {
   useMembership,
   useSessionUser,
 } from "@/lib/membership";
-import { activeTier, daysLeft, formatDate, orderWaUrl, planOffer, type UpgradeOrderInfo } from "@/lib/pricing";
+import {
+  activeTier,
+  daysLeft,
+  formatDate,
+  orderWaUrl,
+  planOffer,
+  type UpgradeOrderInfo,
+} from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import {
   PLAN_DURATION,
@@ -619,7 +626,12 @@ function AkunPage() {
           </>
         )}
       </main>
-      <PaymentDialog tier={payTier} onClose={() => setPayTier(null)} returnTo="/akun" cardSlug={selectedCard?.slug} />
+      <PaymentDialog
+        tier={payTier}
+        onClose={() => setPayTier(null)}
+        returnTo="/akun"
+        cardSlug={selectedCard?.slug}
+      />
     </div>
   );
 }

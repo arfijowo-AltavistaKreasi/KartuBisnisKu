@@ -234,13 +234,7 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
       .prepare(
         `UPDATE public_cards SET data = ?, tier = ?, expires_at = ?, updated_at = ? WHERE slug = ?`,
       )
-      .bind(
-        JSON.stringify({ ...data, slug }),
-        finalCard.tier,
-        finalCard.expiresAt,
-        nowIso(),
-        slug,
-      )
+      .bind(JSON.stringify({ ...data, slug }), finalCard.tier, finalCard.expiresAt, nowIso(), slug)
       .run();
   } else {
     const base = slugBase(finalCard);
