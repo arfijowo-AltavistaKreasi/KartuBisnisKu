@@ -143,9 +143,16 @@ export async function sha256Hex(value: string): Promise<string> {
   return bytesToHex(new Uint8Array(digest));
 }
 
-const PASSWORD_ITERATIONS = 120_000;
+/** Cloudflare Workers WebCrypto refuses more than 100,000 PBKDF2 iterations. */
+const PASSWORD_ITERATIONS = 100_000;
+/** Hashes made before this limit was found; verifyPassword still accepts them. */
+const LEGACY_ITERATIONS = [120_000];
 
-export async function hashPassword(password: string, saltHex: string): Promise<string> {
+export async function hashPassword(
+  password: string,
+  saltHex: string,
+  iterations: number = PASSWORD_ITERATIONS,
+): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(password),
@@ -157,7 +164,7 @@ export async function hashPassword(password: string, saltHex: string): Promise<s
     {
       name: "PBKDF2",
       salt: hexToBytes(saltHex) as unknown as BufferSource,
-      iterations: PASSWORD_ITERATIONS,
+      iterations,
       hash: "SHA-256",
     },
     key,
@@ -173,16 +180,23 @@ export async function createPasswordRecord(
   return { hash: await hashPassword(password, salt), salt };
 }
 
-export async function verifyPassword(
-  password: string,
-  hash: string,
-  salt: string,
-): Promise<boolean> {
-  const candidate = await hashPassword(password, salt);
+function sameHash(candidate: string, hash: string): boolean {
   if (candidate.length !== hash.length) return false;
   let difference = 0;
   for (let i = 0; i < candidate.length; i++) {
     difference |= candidate.charCodeAt(i) ^ hash.charCodeAt(i);
   }
   return difference === 0;
+}
+
+export async function verifyPassword(
+  password: string,
+  hash: string,
+  salt: string,
+): Promise<boolean> {
+  if (sameHash(await hashPassword(password, salt), hash)) return true;
+  for (const iterations of LEGACY_ITERATIONS) {
+    if (sameHash(await hashPassword(password, salt, iterations), hash)) return true;
+  }
+  return false;
 }
