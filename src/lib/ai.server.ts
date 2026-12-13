@@ -21,6 +21,12 @@ const GEMINI_URL = (model: string) =>
 
 /** Collects every Gemini key the Worker has, in priority order (newest first). */
 function collectAiKeys(bindings: WorkerBindings): string[] {
+  const providerPriority: Record<string, number> = {
+    groq: 0,
+    gemini: 1,
+    nvidia: 2,
+    openai: 3,
+  };
   return [
     bindings.Gemini_API_Key_New,
     bindings.GEMINI_API_KEY,
@@ -29,7 +35,12 @@ function collectAiKeys(bindings: WorkerBindings): string[] {
     bindings.KartuBisnisKu_4,
   ]
     .map((value) => (typeof value === "string" ? value.trim() : ""))
-    .filter(Boolean);
+    .filter(Boolean)
+    .sort((a, b) => {
+      const pa = providerPriority[detectProvider(a) ?? ""] ?? 9;
+      const pb = providerPriority[detectProvider(b) ?? ""] ?? 9;
+      return pa - pb;
+    });
 }
 
 export const AI_TONES = ["Santai", "Profesional", "Persuasif"] as const;
@@ -146,38 +157,116 @@ function parseCopy(raw: string): { bio: string; promo: string } {
   return { bio, promo };
 }
 
-async function askGeminiWithKey(
-  apiKey: string,
-  prompt: string,
-): Promise<{ bio: string; promo: string }> {
-  const payload = await geminiRequest(apiKey, {
-    systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: 0.9,
-      maxOutputTokens: 500,
-      responseMimeType: "application/json",
-    },
-  });
-  const text =
-    payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
-  try {
-    return parseCopy(text);
-  } catch (error) {
-    console.error("Gemini returned unusable copy", error, text.slice(0, 300));
-    throw new HttpError("AI belum bisa meracik teks. Coba lagi.", 502);
-  }
+/** Detects which provider a key belongs to by its prefix. */
+function detectProvider(key: string): "gemini" | "groq" | "openai" | "nvidia" | null {
+  const trimmed = key.trim();
+  if (trimmed.startsWith("AIza")) return "gemini";
+  if (trimmed.startsWith("gsk_")) return "groq";
+  if (trimmed.startsWith("nvapi-")) return "nvidia";
+  if (trimmed.startsWith("sk-")) return "openai";
+  return null;
 }
 
-/** Tries each available Gemini key until one succeeds. */
-async function askGemini(
-  apiKeys: string[],
+/** OpenAI-compatible endpoints for the supporting providers. */
+const OPENAI_COMPATIBLE: Record<"groq" | "openai" | "nvidia", { url: string; models: string[] }> = {
+  openai: {
+    url: "https://api.openai.com/v1/chat/completions",
+    models: ["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"],
+  },
+  groq: {
+    url: "https://api.groq.com/openai/v1/chat/completions",
+    models: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"],
+  },
+  nvidia: {
+    url: "https://integrate.api.nvidia.com/v1/chat/completions",
+    models: [
+      "meta/llama-3.3-70b-instruct",
+      "meta/llama-3.1-70b-instruct",
+      "meta/llama-3.1-8b-instruct",
+    ],
+  },
+};
+
+/** Calls an OpenAI-compatible chat endpoint, trying the next model on 404. */
+async function openAiCompatibleText(
+  provider: "groq" | "openai" | "nvidia",
+  apiKey: string,
+  system: string,
   prompt: string,
-): Promise<{ bio: string; promo: string }> {
+  temperature: number,
+  maxTokens: number,
+): Promise<string> {
+  const config = OPENAI_COMPATIBLE[provider];
+  let status = 0;
+  let detail = "";
+  for (const model of config.models) {
+    const response = await fetch(config.url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: prompt },
+        ],
+        temperature,
+        max_tokens: maxTokens,
+      }),
+    });
+    if (response.ok) {
+      const data = (await response.json()) as {
+        choices?: { message?: { content?: string } }[];
+      };
+      return data.choices?.[0]?.message?.content ?? "";
+    }
+    status = response.status;
+    detail = await response.text().catch(() => "");
+    if (status !== 404 && !/model/i.test(detail)) break;
+  }
+  console.error("OpenAI-compatible request failed", provider, status, detail.slice(0, 300));
+  if (status === 401 || status === 403) {
+    throw new HttpError(`Kunci AI ditolak (kode ${status}). Minta admin memeriksa secret.`, 503);
+  }
+  if (status === 429) {
+    throw new HttpError("Kuota AI hari ini habis. Coba lagi besok.", 429);
+  }
+  throw new HttpError(`Fitur AI sedang sibuk (kode ${status}). Coba lagi sebentar lagi.`, 502);
+}
+
+/** Generates raw text from the first working key/provider. */
+async function generateText(
+  apiKeys: string[],
+  system: string,
+  prompt: string,
+  temperature: number,
+  maxTokens: number,
+): Promise<string> {
   let lastError: unknown;
   for (const key of apiKeys) {
+    const provider = detectProvider(key);
+    if (!provider) {
+      lastError = new HttpError("Kunci AI tidak dikenali. Minta admin memeriksa secret.", 503);
+      continue;
+    }
     try {
-      return await askGeminiWithKey(key, prompt);
+      if (provider === "gemini") {
+        const payload = await geminiRequest(key, {
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature,
+            maxOutputTokens: maxTokens,
+            responseMimeType: "application/json",
+          },
+        });
+        return (
+          payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? ""
+        );
+      }
+      return await openAiCompatibleText(provider, key, system, prompt, temperature, maxTokens);
     } catch (error) {
       lastError = error;
     }
@@ -185,6 +274,20 @@ async function askGemini(
   throw lastError instanceof Error
     ? lastError
     : new HttpError("Fitur AI sedang sibuk. Coba lagi sebentar lagi.", 502);
+}
+
+/** Tries each available key until one returns usable copy. */
+async function askGemini(
+  apiKeys: string[],
+  prompt: string,
+): Promise<{ bio: string; promo: string }> {
+  const text = await generateText(apiKeys, SYSTEM_INSTRUCTION, prompt, 0.9, 500);
+  try {
+    return parseCopy(text);
+  } catch (error) {
+    console.error("AI returned unusable copy", error, text.slice(0, 300));
+    throw new HttpError("AI belum bisa meracik teks. Coba lagi.", 502);
+  }
 }
 
 export interface AiCopyResult {
@@ -243,39 +346,15 @@ function parseTheme(raw: string): CustomTheme {
   };
 }
 
-async function askGeminiThemeWithKey(apiKey: string, prompt: string): Promise<CustomTheme> {
-  const payload = await geminiRequest(apiKey, {
-    systemInstruction: { parts: [{ text: THEME_SYSTEM_INSTRUCTION }] },
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: 0.85,
-      maxOutputTokens: 600,
-      responseMimeType: "application/json",
-    },
-  });
-  const text =
-    payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+/** Tries each available key until one returns a usable theme. */
+async function askGeminiTheme(apiKeys: string[], prompt: string): Promise<CustomTheme> {
+  const text = await generateText(apiKeys, THEME_SYSTEM_INSTRUCTION, prompt, 0.85, 600);
   try {
     return parseTheme(text);
   } catch (error) {
-    console.error("Gemini returned an unusable theme", error, text.slice(0, 300));
+    console.error("AI returned an unusable theme", error, text.slice(0, 300));
     throw new HttpError("AI belum bisa membuat desain yang aman. Coba ubah gayanya.", 502);
   }
-}
-
-/** Tries each available Gemini key until one succeeds. */
-async function askGeminiTheme(apiKeys: string[], prompt: string): Promise<CustomTheme> {
-  let lastError: unknown;
-  for (const key of apiKeys) {
-    try {
-      return await askGeminiThemeWithKey(key, prompt);
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  throw lastError instanceof Error
-    ? lastError
-    : new HttpError("Fitur AI sedang sibuk. Coba lagi sebentar lagi.", 502);
 }
 
 export interface AiThemeResult {
