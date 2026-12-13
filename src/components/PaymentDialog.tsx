@@ -40,6 +40,8 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn }: Props
   const qris = offer ? qrisImage(offer.tier, offer.founder) : null;
   const pending = membership.data?.status === "pending";
   const [sending, setSending] = useState(false);
+  // Remembers which image failed so a broken file never leaves a tall empty box.
+  const [failedQr, setFailedQr] = useState<string | null>(null);
 
   // The order is saved first; WhatsApp opens with the order ID only after it is stored.
   const onConfirm = () => {
@@ -121,14 +123,16 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn }: Props
                     </span>
                   </p>
                 )}
-                {qris ? (
+                {qris && failedQr !== qris ? (
                   <img
                     src={qris}
                     alt={`QRIS ${offer.name} ${offer.price}, Altavista Kreasi`}
                     width={1765}
                     height={2480}
                     loading="lazy"
-                    className="mx-auto h-auto w-full max-w-72 rounded-xl border border-border bg-white"
+                    decoding="async"
+                    onError={() => setFailedQr(qris)}
+                    className="mx-auto h-auto w-full max-w-80 rounded-xl border border-border bg-white"
                   />
                 ) : (
                   <p className="rounded-xl border-2 border-dashed border-input p-6 text-center text-sm text-muted-foreground">
