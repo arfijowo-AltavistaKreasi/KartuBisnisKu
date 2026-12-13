@@ -532,7 +532,7 @@ function AkunPage() {
           </>
         )}
       </main>
-      <PaymentDialog tier={payTier} onClose={() => setPayTier(null)} returnTo="/akun" />
+      <PaymentDialog tier={payTier} onClose={() => setPayTier(null)} returnTo="/akun" cardSlug={selectedCard?.slug} />
     </div>
   );
 }

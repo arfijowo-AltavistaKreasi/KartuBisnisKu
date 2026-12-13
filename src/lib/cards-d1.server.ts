@@ -177,11 +177,6 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
     }
   }
 
-  const requestedTier: Tier = user ? card.tier : "free";
-  assertCardMedia(card, requestedTier);
-  const finalCard = applyTierRules({ ...card, tier: requestedTier });
-  const { data, images } = splitImages(finalCard);
-
   // A signed-in owner may target one of their own cards by slug (used by the editor).
   let existing: { slug: string } | null = null;
   if (user && requestedSlug && SLUG_PATTERN.test(requestedSlug)) {
@@ -198,6 +193,23 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
       .bind(user.id)
       .first<{ slug: string }>();
   }
+
+  let existingTier: Tier = "free";
+  let existingExpires: string | null = null;
+  if (existing) {
+    const info = await db
+      .prepare("SELECT tier, expires_at FROM public_cards WHERE slug = ?")
+      .bind(existing.slug)
+      .first<{ tier: string; expires_at: string | null }>();
+    existingTier = (info?.tier as Tier) ?? "free";
+    existingExpires = info?.expires_at ?? null;
+  }
+
+  const requestedTier: Tier = user ? (existing ? existingTier : "free") : "free";
+  assertCardMedia(card, requestedTier);
+  const finalCard = applyTierRules({ ...card, tier: requestedTier });
+  finalCard.expiresAt = existing ? existingExpires : null;
+  const { data, images } = splitImages(finalCard);
 
   const ownerHasCard =
     user !== null &&
@@ -219,8 +231,16 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
   if (existing && SLUG_PATTERN.test(existing.slug)) {
     slug = existing.slug;
     await db
-      .prepare(`UPDATE public_cards SET data = ?, tier = ?, updated_at = ? WHERE slug = ?`)
-      .bind(JSON.stringify({ ...data, slug }), finalCard.tier, nowIso(), slug)
+      .prepare(
+        `UPDATE public_cards SET data = ?, tier = ?, expires_at = ?, updated_at = ? WHERE slug = ?`,
+      )
+      .bind(
+        JSON.stringify({ ...data, slug }),
+        finalCard.tier,
+        finalCard.expiresAt,
+        nowIso(),
+        slug,
+      )
       .run();
   } else {
     const base = slugBase(finalCard);
@@ -232,10 +252,18 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
     const now = nowIso();
     const result = await db
       .prepare(
-        `INSERT INTO public_cards (slug, owner_id, tier, status, data, created_at, updated_at)
-         VALUES (?, ?, ?, 'active', ?, ?, ?)`,
+        `INSERT INTO public_cards (slug, owner_id, tier, status, data, expires_at, is_founder, created_at, updated_at)
+         VALUES (?, ?, ?, 'active', ?, ?, 0, ?, ?)`,
       )
-      .bind(slug, user?.id ?? null, finalCard.tier, JSON.stringify({ ...data, slug }), now, now)
+      .bind(
+        slug,
+        user?.id ?? null,
+        finalCard.tier,
+        JSON.stringify({ ...data, slug }),
+        finalCard.expiresAt,
+        now,
+        now,
+      )
       .run();
     if (!result.success) throw new HttpError("Kartu belum bisa disimpan. Coba lagi.", 500);
   }
@@ -268,8 +296,8 @@ export async function loadPublicCard(slug: string): Promise<CardData | null> {
   const db = await getDB();
   const row = await db
     .prepare(
-      `SELECT c.data, c.status, COALESCE(u.tier, 'free') AS plan_tier,
-        u.expires_at AS plan_expires, u.card_status AS owner_card_status,
+      `SELECT c.data, c.status, COALESCE(c.tier, 'free') AS plan_tier,
+        c.expires_at AS plan_expires, u.card_status AS owner_card_status,
         (SELECT a.status FROM admin_cards a
           WHERE a.card_link = '/k/' || c.slug ORDER BY a.created_at DESC LIMIT 1) AS admin_card_status,
         (SELECT b.email FROM admin_blocked_emails b WHERE b.email = u.email) AS blocked_email
@@ -318,9 +346,11 @@ export async function myCardOf(user: AppUser): Promise<CardData | null> {
 export async function myCardsOf(user: AppUser): Promise<CardData[]> {
   const db = await getDB();
   const rows = await db
-    .prepare("SELECT slug, data FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC")
+    .prepare(
+      "SELECT slug, data, expires_at FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC",
+    )
     .bind(user.id)
-    .all<{ slug: string; data: string }>();
+    .all<{ slug: string; data: string; expires_at: string | null }>();
   const cards: CardData[] = [];
   for (const row of rows.results ?? []) {
     let parsed: unknown;
@@ -331,13 +361,13 @@ export async function myCardsOf(user: AppUser): Promise<CardData[]> {
     }
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) continue;
     const images = await readImages(db, row.slug);
-    cards.push(
-      parseStoredCard({
-        ...(parsed as Record<string, unknown>),
-        ...images,
-        slug: row.slug,
-      }),
-    );
+    const card = parseStoredCard({
+      ...(parsed as Record<string, unknown>),
+      ...images,
+      slug: row.slug,
+    });
+    card.expiresAt = row.expires_at ?? null;
+    cards.push(card);
   }
   return cards;
 }
@@ -419,22 +449,30 @@ export interface CardStats {
 
 /** Statistics of the caller's own card; PRO gets the basics, SUPER PRO everything. */
 export async function cardStatsOf(user: AppUser, slug?: string): Promise<CardStats> {
-  if (planOf(user) === "free") {
-    throw new HttpError("Statistik kartu tersedia untuk paket PRO dan SUPER PRO.", 403);
-  }
   const db = await getDB();
-  const card =
+  const cardRow =
     slug && SLUG_PATTERN.test(slug)
       ? await db
-          .prepare("SELECT slug FROM public_cards WHERE slug = ? AND owner_id = ?")
+          .prepare(
+            "SELECT slug, tier, expires_at FROM public_cards WHERE slug = ? AND owner_id = ?",
+          )
           .bind(slug, user.id)
-          .first<{ slug: string }>()
+          .first<{ slug: string; tier: string; expires_at: string | null }>()
       : await db
           .prepare(
-            "SELECT slug FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC LIMIT 1",
+            "SELECT slug, tier, expires_at FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC LIMIT 1",
           )
           .bind(user.id)
-          .first<{ slug: string }>();
+          .first<{ slug: string; tier: string; expires_at: string | null }>();
+  if (
+    activeTier({
+      tier: (cardRow?.tier ?? "free") as Tier,
+      expiresAt: cardRow?.expires_at ?? null,
+    }) === "free"
+  ) {
+    throw new HttpError("Statistik kartu tersedia untuk paket PRO dan SUPER PRO.", 403);
+  }
+  const card = cardRow ? { slug: cardRow.slug } : null;
   const empty: CardStats = {
     viewsTotal: 0,
     viewsToday: 0,

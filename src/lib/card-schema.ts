@@ -76,8 +76,14 @@ export const cardInput = z.object({
   floatingWa: z.boolean(),
   promo: z.string().max(60),
   customTheme: customThemeSchema,
+  expiresAt: z.string().nullable().optional(),
 });
 
 export function toCard(input: z.infer<typeof cardInput>): CardData {
-  return { ...EMPTY_CARD, ...(input as Omit<CardData, "slug">), slug: "" };
+  return {
+    ...EMPTY_CARD,
+    ...(input as Omit<CardData, "slug">),
+    expiresAt: input.expiresAt ?? null,
+    slug: "",
+  };
 }

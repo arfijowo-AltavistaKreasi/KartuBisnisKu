@@ -43,6 +43,8 @@ export const DESCRIPTION_MAX = 150;
 export interface CardData {
   slug: string;
   tier: Tier;
+  /** When this card's paid plan ends; null for FREE or unknown. */
+  expiresAt: string | null;
   templateId: string;
   font: FontId;
   /** Hex colour chosen by the user, or empty to follow the template. */
@@ -67,6 +69,7 @@ export interface CardData {
 export const EMPTY_CARD: CardData = {
   slug: "",
   tier: "free",
+  expiresAt: null,
   templateId: DEFAULT_TEMPLATE.id,
   font: DEFAULT_FONT,
   buttonColor: "",

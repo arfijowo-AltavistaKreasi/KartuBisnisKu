@@ -715,17 +715,17 @@ async function getAdminData(database: D1Database, offset: number): Promise<Admin
 }
 
 async function countFounderSlots(database: D1Database): Promise<number> {
-  const [appRow, adminRow] = await Promise.all([
+  const [upgradeRow, adminRow] = await Promise.all([
     safeFirst<{ used: number }>(
       database,
-      "SELECT COUNT(*) AS used FROM app_users WHERE is_founder = 1",
+      "SELECT COUNT(*) AS used FROM card_upgrades WHERE status = 'approved' AND founder = 1",
     ),
     safeFirst<{ used: number }>(
       database,
       "SELECT COUNT(*) AS used FROM admin_users WHERE is_founder = 1",
     ),
   ]);
-  return Number(appRow?.used ?? 0) + Number(adminRow?.used ?? 0);
+  return Number(upgradeRow?.used ?? 0) + Number(adminRow?.used ?? 0);
 }
 
 async function applyAdminAction(
@@ -1333,6 +1333,7 @@ async function activatePlan(
   email: string,
   tier: "pro" | "superpro",
   now: string,
+  cardSlug?: string | null,
 ): Promise<D1PreparedStatement[]> {
   const expiresAt = new Date(now);
   expiresAt.setFullYear(expiresAt.getFullYear() + 1);
@@ -1354,10 +1355,17 @@ async function activatePlan(
       .bind(now, email),
     database
       .prepare(
-        `UPDATE public_cards SET tier = ?, updated_at = ?
-         WHERE owner_id IN (SELECT id FROM app_users WHERE email = ?)`,
+        cardSlug
+          ? `UPDATE public_cards SET tier = ?, expires_at = ?, updated_at = ? WHERE slug = ?`
+          : `UPDATE public_cards SET tier = ?, expires_at = ?, updated_at = ?
+             WHERE owner_id IN (SELECT id FROM app_users WHERE email = ?)`,
       )
-      .bind(tier, now, email),
+      .bind(
+        tier,
+        expiresAt.toISOString(),
+        now,
+        ...(cardSlug ? [cardSlug] : [email]),
+      ),
     database
       .prepare(
         "UPDATE admin_orders SET status = 'paid' WHERE user_email = ? AND status = 'pending'",
@@ -1410,16 +1418,16 @@ async function setUserAdmin(
 
 /** Setujui / Aktifkan a card_upgrades request: tier, expiry, founder slot, public card. */
 async function approveUpgrade(database: D1Database, id: string, actorEmail: string): Promise<void> {
-  const upgrade = await safeFirst<{ email: string; tier: string }>(
+  const upgrade = await safeFirst<{ email: string; tier: string; card_slug: string | null }>(
     database,
-    "SELECT email, tier FROM card_upgrades WHERE id = ?",
+    "SELECT email, tier, card_slug FROM card_upgrades WHERE id = ?",
     [id],
   );
   if (!upgrade) throw new AdminApiError("Pengajuan upgrade tidak ditemukan.", 404);
 
   const tier = upgrade.tier === "superpro" ? "superpro" : "pro";
   const now = nowIso();
-  const statements = await activatePlan(database, upgrade.email, tier, now);
+  const statements = await activatePlan(database, upgrade.email, tier, now, upgrade.card_slug);
   statements.push(
     database
       .prepare("UPDATE card_upgrades SET status = 'approved', updated_at = ? WHERE id = ?")

@@ -28,9 +28,10 @@ interface Props {
   onClose: () => void;
   returnTo: "/akun" | "/buat";
   onBeforeSignIn?: () => void;
+  cardSlug?: string | undefined;
 }
 
-export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn }: Props) {
+export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn, cardSlug }: Props) {
   const user = useSessionUser();
   const queryClient = useQueryClient();
   const slots = useFounderSlotsUsed();
@@ -59,7 +60,7 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn }: Props
     setSending(true);
     // Open the tab during the click so the browser does not block it.
     const tab = window.open("about:blank", "_blank");
-    requestUpgrade(offer.tier)
+    requestUpgrade(offer.tier, cardSlug)
       .then(async (order) => {
         if (!order?.idOrder) throw new Error("Order belum tercatat. Coba sekali lagi.");
         const url = orderWaUrl(order);

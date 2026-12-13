@@ -86,8 +86,11 @@ export function useAiEnabled(): boolean | undefined {
  * Stores the order with status PENDING and marks the user "Menunggu Verifikasi".
  * Returns the order ID that goes into the WhatsApp confirmation.
  */
-export async function requestUpgrade(tier: PaidTier): Promise<UpgradeOrderInfo> {
-  const state = await postJson<{ order: UpgradeOrderInfo }>("/api/user/upgrade", { tier });
+export async function requestUpgrade(tier: PaidTier, cardSlug?: string): Promise<UpgradeOrderInfo> {
+  const state = await postJson<{ order: UpgradeOrderInfo }>("/api/user/upgrade", {
+    tier,
+    ...(cardSlug ? { cardSlug } : {}),
+  });
   return state.order;
 }
 

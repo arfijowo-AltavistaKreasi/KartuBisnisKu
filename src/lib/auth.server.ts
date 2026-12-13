@@ -156,7 +156,7 @@ export function membershipOf(user: AppUser | null): Membership | null {
 export async function founderSlotsUsed(db?: D1Database): Promise<number> {
   const database = db ?? (await getDB());
   const row = await database
-    .prepare("SELECT COUNT(*) AS used FROM app_users WHERE is_founder = 1")
+    .prepare("SELECT COUNT(*) AS used FROM card_upgrades WHERE status = 'approved' AND founder = 1")
     .first<{ used: number }>();
   let used = Number(row?.used ?? 0);
   try {
@@ -332,6 +332,7 @@ export async function requestUpgradeForUser(
   const user = await requireSessionUser(request);
   const tier = readString(body, "tier");
   if (tier !== "pro" && tier !== "superpro") throw new HttpError("Paket tidak dikenal.", 400);
+  const cardSlug = readString(body, "cardSlug");
 
   const db = await getDB();
   const founderUsed = await founderSlotsUsed(db);
@@ -359,10 +360,19 @@ export async function requestUpgradeForUser(
       created_at: string;
     }>();
 
-  const card = await db
-    .prepare("SELECT slug FROM public_cards WHERE owner_id = ?")
-    .bind(user.id)
-    .first<{ slug: string }>();
+  let card: { slug: string } | null = null;
+  if (cardSlug) {
+    card = await db
+      .prepare("SELECT slug FROM public_cards WHERE slug = ? AND owner_id = ?")
+      .bind(cardSlug, user.id)
+      .first<{ slug: string }>();
+    if (!card) throw new HttpError("Kartu tidak ditemukan.", 404);
+  } else {
+    card = await db
+      .prepare("SELECT slug FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC LIMIT 1")
+      .bind(user.id)
+      .first<{ slug: string }>();
+  }
 
   const order: UpgradeOrder = pending
     ? {
@@ -397,13 +407,14 @@ export async function requestUpgradeForUser(
     db.prepare("DELETE FROM card_upgrades WHERE user_id = ? AND status = 'pending'").bind(user.id),
     db
       .prepare(
-        `INSERT INTO card_upgrades (id, user_id, email, tier, founder, amount, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+        `INSERT INTO card_upgrades (id, user_id, email, card_slug, tier, founder, amount, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
       )
       .bind(
         crypto.randomUUID(),
         user.id,
         user.email,
+        card?.slug ?? null,
         tier,
         founder ? 1 : 0,
         offer.amount,
@@ -423,8 +434,8 @@ export async function requestUpgradeForUser(
       db
         .prepare(
           `INSERT INTO orders
-            (id, id_order, user_id, nama, email, paket, kode_promo, nominal, status, card_url, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`,
+            (id, id_order, user_id, nama, email, paket, kode_promo, nominal, status, card_url, card_slug, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)`,
         )
         .bind(
           crypto.randomUUID(),
@@ -436,6 +447,7 @@ export async function requestUpgradeForUser(
           order.kodePromo,
           order.nominal,
           order.cardUrl,
+          card?.slug ?? null,
           now,
         ),
     );
