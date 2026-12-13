@@ -275,11 +275,12 @@ function AkunPage() {
                   className={BTN_DARK}
                   onClick={() => {
                     if (!myCard.data) return;
-                    // ?src=qr marks a scan, so the statistics can count it.
+                    // ?src=qr marks a scan, so the statistics can count it. 1600 px keeps the
+                    // printed QR sharp at poster size.
                     downloadQrPng(
                       `${cardUrl(myCard.data.slug)}?src=qr`,
                       `qr-evergreen-${myCard.data.slug}.png`,
-                      1000,
+                      1600,
                     );
                   }}
                 >
