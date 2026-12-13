@@ -9,8 +9,9 @@ import {
   sha256Hex,
   verifyPassword,
 } from "./d1";
+import { SITE_URL } from "./brand";
 import type { Membership } from "./pricing";
-import type { PaidTier, Tier } from "./templates";
+import { PROMO58_NAME, type PaidTier, type Tier } from "./templates";
 
 export const SESSION_COOKIE = "kb_session";
 const SESSION_DAYS = 30;
@@ -193,12 +194,18 @@ function validateEmail(email: string): void {
   }
 }
 
+/** The block list is optional: a missing table must not break sign-in. */
 async function assertNotBlocked(db: D1Database, email: string): Promise<void> {
-  const blocked = await db
-    .prepare("SELECT email FROM admin_blocked_emails WHERE email = ?")
-    .bind(email)
-    .first<{ email: string }>();
-  if (blocked) throw new HttpError("Email ini diblokir. Hubungi admin.", 403);
+  try {
+    const blocked = await db
+      .prepare("SELECT email FROM admin_blocked_emails WHERE email = ?")
+      .bind(email)
+      .first<{ email: string }>();
+    if (blocked) throw new HttpError("Email ini diblokir. Hubungi admin.", 403);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    console.warn("Blocked-email check skipped", error);
+  }
 }
 
 async function findByEmail(db: D1Database, email: string) {
@@ -298,11 +305,30 @@ export async function logoutUser(request: Request): Promise<Response> {
   );
 }
 
-/** Records "Menunggu Verifikasi" and an admin order row for the same request. */
+/** A paid-plan order as the buyer sees it: the ID goes into the WhatsApp message. */
+export interface UpgradeOrder {
+  idOrder: string;
+  nama: string;
+  email: string;
+  tier: PaidTier;
+  paket: string;
+  kodePromo: string;
+  nominal: number;
+  cardUrl: string;
+  createdAt: string;
+}
+
+/** KB-20261213-A1B2 */
+function newOrderId(now: Date): string {
+  const day = now.toISOString().slice(0, 10).replace(/-/g, "");
+  return `KB-${day}-${randomHex(2).toUpperCase()}`;
+}
+
+/** Records "Menunggu Verifikasi", the order (orders + admin_orders) and returns its ID. */
 export async function requestUpgradeForUser(
   request: Request,
   body: Record<string, unknown>,
-): Promise<{ user: AppUser; found: boolean }> {
+): Promise<{ user: AppUser; order: UpgradeOrder }> {
   const user = await requireSessionUser(request);
   const tier = readString(body, "tier");
   if (tier !== "pro" && tier !== "superpro") throw new HttpError("Paket tidak dikenal.", 400);
@@ -314,7 +340,55 @@ export async function requestUpgradeForUser(
   const offer = offerFor(tier, founder);
   const now = nowIso();
 
-  await db.batch([
+  // A second click sends the buyer back to the same pending order, not a new one.
+  const pending = await db
+    .prepare(
+      `SELECT id_order, nama, email, paket, kode_promo, nominal, card_url, created_at
+       FROM orders WHERE email = ? AND paket = ? AND status = 'PENDING'
+       ORDER BY created_at DESC LIMIT 1`,
+    )
+    .bind(user.email, offer.name)
+    .first<{
+      id_order: string;
+      nama: string;
+      email: string;
+      paket: string;
+      kode_promo: string;
+      nominal: number;
+      card_url: string | null;
+      created_at: string;
+    }>();
+
+  const card = await db
+    .prepare("SELECT slug FROM public_cards WHERE owner_id = ?")
+    .bind(user.id)
+    .first<{ slug: string }>();
+
+  const order: UpgradeOrder = pending
+    ? {
+        idOrder: pending.id_order,
+        nama: pending.nama,
+        email: pending.email,
+        tier,
+        paket: pending.paket,
+        kodePromo: pending.kode_promo,
+        nominal: Number(pending.nominal),
+        cardUrl: pending.card_url ?? `${SITE_URL}/akun`,
+        createdAt: pending.created_at,
+      }
+    : {
+        idOrder: newOrderId(new Date(now)),
+        nama: user.name || user.email,
+        email: user.email,
+        tier,
+        paket: offer.name,
+        kodePromo: founder ? PROMO58_NAME : "",
+        nominal: offer.amount,
+        cardUrl: card ? `${SITE_URL}/k/${card.slug}` : `${SITE_URL}/akun`,
+        createdAt: now,
+      };
+
+  const statements = [
     db
       .prepare(
         "UPDATE app_users SET status = 'pending', requested_tier = ?, requested_founder = ?, updated_at = ? WHERE id = ?",
@@ -342,7 +416,32 @@ export async function requestUpgradeForUser(
          VALUES (?, ?, ?, ?, 'pending', 'belum_kirim', ?)`,
       )
       .bind(crypto.randomUUID(), user.email, offer.name, offer.amount, now),
-  ]);
+  ];
 
-  return { user, found: true };
+  if (!pending) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO orders
+            (id, id_order, user_id, nama, email, paket, kode_promo, nominal, status, card_url, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          order.idOrder,
+          user.id,
+          order.nama,
+          order.email,
+          order.paket,
+          order.kodePromo,
+          order.nominal,
+          order.cardUrl,
+          now,
+        ),
+    );
+  }
+
+  await db.batch(statements);
+
+  return { user, order };
 }

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, postJson } from "./api";
-import type { Membership } from "./pricing";
+import type { Membership, UpgradeOrderInfo } from "./pricing";
 import type { PaidTier } from "./templates";
 
 export interface SessionUser {
@@ -64,12 +64,18 @@ export function useFounderSlotsUsed() {
       return meta.founderSlotsUsed;
     },
     staleTime: 60_000,
+    // The slot count drops when the admin activates an order.
+    refetchInterval: 60_000,
   });
 }
 
-/** Marks the user as "Menunggu Verifikasi" for the plan they say they paid for. */
-export async function requestUpgrade(tier: PaidTier, _name: string, _email: string): Promise<void> {
-  await postJson("/api/user/upgrade", { tier });
+/**
+ * Stores the order with status PENDING and marks the user "Menunggu Verifikasi".
+ * Returns the order ID that goes into the WhatsApp confirmation.
+ */
+export async function requestUpgrade(tier: PaidTier): Promise<UpgradeOrderInfo> {
+  const state = await postJson<{ order: UpgradeOrderInfo }>("/api/user/upgrade", { tier });
+  return state.order;
 }
 
 export async function signOut(): Promise<void> {

@@ -1,4 +1,5 @@
 import type { D1Database } from "./admin-d1";
+import { ensureSchema } from "./schema.server";
 
 /** Bindings and secrets this Worker reads at runtime. */
 export interface WorkerBindings {
@@ -48,6 +49,8 @@ export async function getDB(): Promise<D1Database> {
   if (!bindings.DB) {
     throw new HttpError("Database Cloudflare D1 belum terhubung (binding DB).", 503);
   }
+  // A fresh D1 database gets its tables here, so auth never fails on a missing table.
+  await ensureSchema(bindings.DB);
   return bindings.DB;
 }
 
@@ -68,10 +71,35 @@ export function jsonResponse(body: unknown, status = 200, headers: HeadersInit =
   });
 }
 
+/** A D1/driver failure as a readable hint instead of one generic sentence. */
+function systemErrorDetail(error: unknown): { message: string; status: number } {
+  const detail = error instanceof Error ? error.message : String(error);
+  const missingTable = /no such table:\s*([\w.]+)/i.exec(detail);
+  if (missingTable) {
+    return {
+      message: `Database belum siap: tabel ${missingTable[1]} belum ada. Coba lagi sebentar lagi.`,
+      status: 503,
+    };
+  }
+  const missingColumn = /no such column:\s*([\w.]+)/i.exec(detail);
+  if (missingColumn) {
+    return {
+      message: `Database belum siap: kolom ${missingColumn[1]} belum ada. Hubungi admin.`,
+      status: 503,
+    };
+  }
+  return {
+    message: `Permintaan belum bisa diproses: ${detail.slice(0, 180) || "gangguan sistem"}. Coba lagi.`,
+    status: 500,
+  };
+}
+
 export function errorResponse(error: unknown): Response {
   if (error instanceof HttpError) return jsonResponse({ error: error.message }, error.status);
   console.error("D1 request failed", error);
-  return jsonResponse({ error: "Permintaan belum bisa diproses. Coba lagi." }, 500);
+  const { message, status } = systemErrorDetail(error);
+  const detail = error instanceof Error ? error.message : String(error);
+  return jsonResponse({ error: message, detail: detail.slice(0, 500) }, status);
 }
 
 export async function readJsonBody(request: Request): Promise<Record<string, unknown>> {

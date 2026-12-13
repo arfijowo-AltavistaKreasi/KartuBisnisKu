@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Clock, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -17,7 +18,7 @@ import {
   useMembership,
   useSessionUser,
 } from "@/lib/membership";
-import { confirmWaUrl, planOffer } from "@/lib/pricing";
+import { orderWaUrl, planOffer } from "@/lib/pricing";
 import { qrisImage } from "@/lib/qris";
 import { PLAN_DURATION, type PaidTier } from "@/lib/templates";
 
@@ -37,21 +38,36 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn }: Props
 
   const offer = tier && slots.data !== undefined ? planOffer(tier, slots.data) : null;
   const qris = offer ? qrisImage(offer.tier, offer.founder) : null;
-  const userName = user?.name?.trim() || "-";
-  const userEmail = user?.email?.trim() || "-";
   const pending = membership.data?.status === "pending";
+  const [sending, setSending] = useState(false);
 
+  // The order is saved first; WhatsApp opens with the order ID only after it is stored.
   const onConfirm = () => {
-    if (!offer || !user) return;
-    // The link itself opens WhatsApp; this only records "Menunggu Verifikasi".
-    requestUpgrade(offer.tier, user.name ?? "", user.email ?? "")
-      .then(() => {
-        toast.success("Status kamu: Menunggu Verifikasi", {
-          description: "Kirim bukti transfer di WhatsApp ya.",
+    if (!offer || !user || sending) return;
+    setSending(true);
+    // Open the tab during the click so the browser does not block it.
+    const tab = window.open("about:blank", "_blank");
+    requestUpgrade(offer.tier)
+      .then(async (order) => {
+        if (!order?.idOrder) throw new Error("Order belum tercatat. Coba sekali lagi.");
+        const url = orderWaUrl(order);
+        if (tab) tab.location.href = url;
+        else window.location.href = url;
+        toast.success("Order tercatat: Menunggu Verifikasi", {
+          description: `ID Order ${order.idOrder}. Kirim bukti transfer di WhatsApp ya.`,
         });
-        return queryClient.invalidateQueries({ queryKey: membershipKey(user.id) });
+        await queryClient.invalidateQueries({ queryKey: membershipKey(user.id) });
+        await queryClient.invalidateQueries({ queryKey: ["founder-slots"] });
       })
-      .catch(() => toast.error("Status belum tersimpan. Tekan tombol konfirmasi sekali lagi."));
+      .catch((caught: unknown) => {
+        tab?.close();
+        toast.error(
+          caught instanceof Error
+            ? caught.message
+            : "Status belum tersimpan. Tekan tombol konfirmasi sekali lagi.",
+        );
+      })
+      .finally(() => setSending(false));
   };
 
   return (
@@ -126,19 +142,14 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn }: Props
                 </ol>
                 <div className="grid gap-2">
                   <Button
-                    asChild
+                    type="button"
                     size="lg"
+                    onClick={onConfirm}
+                    disabled={sending}
                     className="h-auto min-h-14 whitespace-normal py-3 text-base font-semibold"
                   >
-                    <a
-                      href={confirmWaUrl(offer, userName, userEmail)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={onConfirm}
-                    >
-                      <MessageCircle className="size-5 shrink-0" aria-hidden />
-                      Saya Sudah Transfer, Konfirmasi via WA
-                    </a>
+                    <MessageCircle className="size-5 shrink-0" aria-hidden />
+                    {sending ? "Menyimpan order..." : "Saya Sudah Transfer, Konfirmasi via WA"}
                   </Button>
                   <p className="text-center text-xs text-muted-foreground">
                     Admin akan verifikasi max 1x24 jam.

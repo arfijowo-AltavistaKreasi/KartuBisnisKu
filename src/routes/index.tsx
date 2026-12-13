@@ -117,7 +117,11 @@ function Index() {
             Katalog, Lihat Lokasi, dan Simpan Kontakmu dalam 1 klik.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link to="/buat" className={cn(CTA_DARK, "w-full max-w-xs px-6 text-base sm:w-auto")}>
+            <Link
+              to="/buat"
+              search={{ tier: "free" }}
+              className={cn(CTA_DARK, "w-full max-w-xs px-6 text-base sm:w-auto")}
+            >
               Buat Kartu Gratis
               <ArrowRight className="size-4" aria-hidden />
             </Link>
@@ -202,7 +206,7 @@ function Index() {
                 </p>
               </div>
               <p className="text-sm leading-relaxed text-zinc-500">{FREE_PERKS}</p>
-              <Link to="/buat" className={cn(CTA_SECONDARY, "mt-auto")}>
+              <Link to="/buat" search={{ tier: "free" }} className={cn(CTA_SECONDARY, "mt-auto")}>
                 Buat Kartu Gratis
               </Link>
             </article>
@@ -237,7 +241,11 @@ function Index() {
                     </p>
                   </div>
                   <p className="text-sm leading-relaxed text-zinc-500">{PLANS[tier].perks}</p>
-                  <Link to="/buat" className={cn(featured ? CTA_DARK : CTA_SECONDARY, "mt-auto")}>
+                  <Link
+                    to="/buat"
+                    search={{ tier }}
+                    className={cn(featured ? CTA_DARK : CTA_SECONDARY, "mt-auto")}
+                  >
                     Pilih {PLANS[tier].label}
                   </Link>
                 </article>

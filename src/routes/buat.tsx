@@ -62,6 +62,11 @@ const DESCRIPTION =
   "Pilih template, isi data bisnismu, dan terbitkan kartu nama digitalmu dalam 2 menit.";
 
 export const Route = createFileRoute("/buat")({
+  // "Pilih PRO" on the home page lands here with ?tier=pro.
+  validateSearch: (search: Record<string, unknown>) => {
+    const tier = typeof search["tier"] === "string" ? search["tier"].toLowerCase() : "";
+    return TIER_ORDER.includes(tier as Tier) ? { tier: tier as Tier } : {};
+  },
   head: () => ({
     meta: [
       { title: TITLE },
@@ -222,7 +227,10 @@ function LockedNote({ children }: { children: string }) {
 
 function BuatPage() {
   const navigate = useNavigate();
-  const [card, setCard] = useState<CardData>(EMPTY_CARD);
+  const search = Route.useSearch();
+  const [card, setCard] = useState<CardData>(() =>
+    applyTierRules({ ...EMPTY_CARD, tier: search.tier ?? "free" }),
+  );
   const [upgradeTier, setUpgradeTier] = useState<PaidTier | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [cropImage, setCropImage] = useState<string | null>(null);
@@ -238,11 +246,17 @@ function BuatPage() {
       const raw = window.sessionStorage.getItem(DRAFT_KEY);
       if (!raw) return;
       window.sessionStorage.removeItem(DRAFT_KEY);
-      setCard(applyTierRules({ ...EMPTY_CARD, ...(JSON.parse(raw) as Partial<CardData>) }));
+      setCard(
+        applyTierRules({
+          ...EMPTY_CARD,
+          ...(JSON.parse(raw) as Partial<CardData>),
+          ...(search.tier ? { tier: search.tier } : {}),
+        }),
+      );
     } catch {
       // No usable draft: start from an empty card.
     }
-  }, []);
+  }, [search.tier]);
   const saveDraft = () => {
     try {
       window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(card));

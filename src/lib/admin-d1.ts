@@ -402,6 +402,11 @@ const OPTIONAL_TABLE_STATEMENTS = [
      expires_at TEXT, warnings INTEGER NOT NULL DEFAULT 0, card_status TEXT NOT NULL DEFAULT 'active',
      is_founder INTEGER NOT NULL DEFAULT 0, last_updated_by TEXT,
      created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS orders (
+     id TEXT PRIMARY KEY NOT NULL, id_order TEXT NOT NULL, user_id TEXT,
+     nama TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, paket TEXT NOT NULL,
+     kode_promo TEXT NOT NULL DEFAULT '', nominal INTEGER NOT NULL DEFAULT 0,
+     status TEXT NOT NULL DEFAULT 'PENDING', card_url TEXT, created_at TEXT NOT NULL)`,
 ];
 
 let optionalTablesReady = false;
@@ -1357,6 +1362,10 @@ async function activatePlan(
       .prepare(
         "UPDATE admin_orders SET status = 'paid' WHERE user_email = ? AND status = 'pending'",
       )
+      .bind(email),
+    // The order the buyer sent to WhatsApp becomes PAID in the same write.
+    database
+      .prepare("UPDATE orders SET status = 'PAID' WHERE email = ? AND status = 'PENDING'")
       .bind(email),
   ];
 
