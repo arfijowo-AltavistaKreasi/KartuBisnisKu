@@ -201,7 +201,13 @@ export function buildStoryCanvas(card: CardData): HTMLCanvasElement {
   roundedRect(ctx, PAD, qrTop, WIDTH - PAD * 2, qrPanel, 48);
   ctx.fill();
   const qrSize = 340;
+  // Put the QR inside the white panel, on the left, so it never covers the text above.
+  const qrX = PAD + 32;
+  const qrY = qrTop + Math.round((qrPanel - qrSize) / 2);
+  ctx.save();
+  ctx.translate(qrX, qrY);
   drawQr(ctx, `${cardUrl(card.slug)}?src=qr`, qrSize);
+  ctx.restore();
   ctx.fillStyle = "#111111";
   ctx.font = "700 38px system-ui, sans-serif";
   ctx.fillText("Scan untuk buka kartu", PAD + qrSize + 56, qrTop + 170);

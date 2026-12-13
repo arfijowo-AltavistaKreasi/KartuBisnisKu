@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Clock, Download, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -44,6 +44,14 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn }: Props
   const [failedQr, setFailedQr] = useState<string | null>(null);
   // The tall QRIS image is shown small first so the confirm button stays near the thumb.
   const [zoomed, setZoomed] = useState(false);
+
+  // Reset the zoom and the broken-image flag each time the popup is opened again.
+  useEffect(() => {
+    if (tier !== null) {
+      setZoomed(false);
+      setFailedQr(null);
+    }
+  }, [tier]);
 
   // The order is saved first; WhatsApp opens with the order ID only after it is stored.
   const onConfirm = () => {
