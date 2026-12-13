@@ -25,6 +25,7 @@ import { Route as ApiCardsStatsRouteImport } from './routes/api/cards/stats'
 import { Route as ApiCardsTrackRouteImport } from './routes/api/cards/track'
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
 import { Route as ApiUserAuthRouteImport } from './routes/api/user/auth'
+import { Route as ApiUserBundleRouteImport } from './routes/api/user/bundle'
 import { Route as ApiUserCardRouteImport } from './routes/api/user/card'
 import { Route as ApiUserCardsRouteImport } from './routes/api/user/cards'
 import { Route as ApiUserUpgradeRouteImport } from './routes/api/user/upgrade'
@@ -110,6 +111,11 @@ const ApiUserAuthRoute = ApiUserAuthRouteImport.update({
   path: '/api/user/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUserBundleRoute = ApiUserBundleRouteImport.update({
+  id: '/api/user/bundle',
+  path: '/api/user/bundle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiUserCardRoute = ApiUserCardRouteImport.update({
   id: '/api/user/card',
   path: '/api/user/card',
@@ -149,6 +155,7 @@ export interface FileRoutesByFullPath {
   '/api/cards/track': typeof ApiCardsTrackRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/user/auth': typeof ApiUserAuthRoute
+  '/api/user/bundle': typeof ApiUserBundleRoute
   '/api/user/card': typeof ApiUserCardRoute
   '/api/user/cards': typeof ApiUserCardsRoute
   '/api/user/upgrade': typeof ApiUserUpgradeRoute
@@ -171,6 +178,7 @@ export interface FileRoutesByTo {
   '/api/cards/track': typeof ApiCardsTrackRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/user/auth': typeof ApiUserAuthRoute
+  '/api/user/bundle': typeof ApiUserBundleRoute
   '/api/user/card': typeof ApiUserCardRoute
   '/api/user/cards': typeof ApiUserCardsRoute
   '/api/user/upgrade': typeof ApiUserUpgradeRoute
@@ -194,6 +202,7 @@ export interface FileRoutesById {
   '/api/cards/track': typeof ApiCardsTrackRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/user/auth': typeof ApiUserAuthRoute
+  '/api/user/bundle': typeof ApiUserBundleRoute
   '/api/user/card': typeof ApiUserCardRoute
   '/api/user/cards': typeof ApiUserCardsRoute
   '/api/user/upgrade': typeof ApiUserUpgradeRoute
@@ -218,6 +227,7 @@ export interface FileRouteTypes {
     | '/api/cards/track'
     | '/api/public/meta'
     | '/api/user/auth'
+    | '/api/user/bundle'
     | '/api/user/card'
     | '/api/user/cards'
     | '/api/user/upgrade'
@@ -240,6 +250,7 @@ export interface FileRouteTypes {
     | '/api/cards/track'
     | '/api/public/meta'
     | '/api/user/auth'
+    | '/api/user/bundle'
     | '/api/user/card'
     | '/api/user/cards'
     | '/api/user/upgrade'
@@ -262,6 +273,7 @@ export interface FileRouteTypes {
     | '/api/cards/track'
     | '/api/public/meta'
     | '/api/user/auth'
+    | '/api/user/bundle'
     | '/api/user/card'
     | '/api/user/cards'
     | '/api/user/upgrade'
@@ -285,6 +297,7 @@ export interface RootRouteChildren {
   ApiCardsTrackRoute: typeof ApiCardsTrackRoute
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiUserAuthRoute: typeof ApiUserAuthRoute
+  ApiUserBundleRoute: typeof ApiUserBundleRoute
   ApiUserCardRoute: typeof ApiUserCardRoute
   ApiUserCardsRoute: typeof ApiUserCardsRoute
   ApiUserUpgradeRoute: typeof ApiUserUpgradeRoute
@@ -405,6 +418,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUserAuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/user/bundle': {
+      id: '/api/user/bundle'
+      path: '/api/user/bundle'
+      fullPath: '/api/user/bundle'
+      preLoaderRoute: typeof ApiUserBundleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/user/card': {
       id: '/api/user/card'
       path: '/api/user/card'
@@ -453,6 +473,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCardsTrackRoute: ApiCardsTrackRoute,
   ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiUserAuthRoute: ApiUserAuthRoute,
+  ApiUserBundleRoute: ApiUserBundleRoute,
   ApiUserCardRoute: ApiUserCardRoute,
   ApiUserCardsRoute: ApiUserCardsRoute,
   ApiUserUpgradeRoute: ApiUserUpgradeRoute,

@@ -18,8 +18,9 @@ import {
   useMembership,
   useSessionUser,
 } from "@/lib/membership";
-import { orderWaUrl, planOffer } from "@/lib/pricing";
+import { cardDiscountMultiplier, formatRupiah, orderWaUrl, planOffer } from "@/lib/pricing";
 import { qrisImage } from "@/lib/qris";
+import { useMyCards } from "@/lib/card-store";
 import { PLAN_DURATION, type PaidTier } from "@/lib/templates";
 
 interface Props {
@@ -36,8 +37,18 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn, cardSlu
   const queryClient = useQueryClient();
   const slots = useFounderSlotsUsed();
   const membership = useMembership(user?.id);
-
+  const myCards = useMyCards(user?.id);
+  const paidCount = (myCards.data ?? []).filter(
+    (card) => card.tier === "pro" || card.tier === "superpro",
+  ).length;
   const offer = tier && slots.data !== undefined ? planOffer(tier, slots.data) : null;
+  const selectedCardTier = cardSlug
+    ? (myCards.data ?? []).find((card) => card.slug === cardSlug)?.tier
+    : undefined;
+  const position =
+    selectedCardTier === "pro" || selectedCardTier === "superpro" ? 1 : paidCount + 1;
+  const discountedAmount =
+    offer !== null ? Math.round(offer.amount * cardDiscountMultiplier(position)) : null;
   const qris = offer ? qrisImage(offer.tier, offer.founder) : null;
   const pending = membership.data?.status === "pending";
   const [sending, setSending] = useState(false);
@@ -106,7 +117,9 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn, cardSlu
               </div>
               <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-muted-foreground">Harga</dt>
-                <dd className="text-2xl font-extrabold tabular-nums text-primary">{offer.price}</dd>
+                <dd className="text-2xl font-extrabold tabular-nums text-primary">
+                  {discountedAmount !== null ? formatRupiah(discountedAmount) : offer.price}
+                </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-muted-foreground">Masa aktif</dt>

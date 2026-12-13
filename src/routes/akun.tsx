@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { BarChart3, Clock, Download, Lock, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
@@ -12,6 +12,7 @@ import { PaymentDialog } from "@/components/PaymentDialog";
 import { ShareStoryButton } from "@/components/ShareStoryButton";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
+import { postJson } from "@/lib/api";
 import { cardUrl } from "@/lib/brand";
 import { LINK_TYPES } from "@/lib/cards";
 import { myCardsKey, useCardStats, useMyCards } from "@/lib/card-store";
@@ -23,7 +24,7 @@ import {
   useMembership,
   useSessionUser,
 } from "@/lib/membership";
-import { activeTier, daysLeft, formatDate, planOffer } from "@/lib/pricing";
+import { activeTier, daysLeft, formatDate, orderWaUrl, planOffer, type UpgradeOrderInfo } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import {
   PLAN_DURATION,
@@ -100,6 +101,14 @@ function AkunPage() {
   const cards = myCards.data ?? [];
   const selectedCard = cards.find((card) => card.slug === selectedSlug) ?? cards[0] ?? null;
   const [payTier, setPayTier] = useState<PaidTier | null>(null);
+  const [bundleForm, setBundleForm] = useState({
+    tier: "pro" as PaidTier,
+    count: 3,
+    name: "",
+    phone: "",
+    email: "",
+  });
+  const [bundleSending, setBundleSending] = useState(false);
 
   const m = membership.data;
   const tier = activeTier(m);
@@ -110,6 +119,28 @@ function AkunPage() {
   const dailyPeak = Math.max(1, ...daily.map((row) => Math.max(row.views, row.qrScans)));
   const weekClicks = daily.reduce((total, row) => total + row.clicks, 0);
   const expired = Boolean(m && m.tier !== "free" && tier === "free");
+
+  async function submitBundle(event: FormEvent) {
+    event.preventDefault();
+    if (bundleSending) return;
+    setBundleSending(true);
+    try {
+      const result = await postJson<{ order: UpgradeOrderInfo }>("/api/user/bundle", {
+        tier: bundleForm.tier,
+        count: bundleForm.count,
+        name: bundleForm.name,
+        phone: bundleForm.phone,
+        email: bundleForm.email,
+      });
+      const url = orderWaUrl(result.order);
+      window.open(url, "_blank");
+      toast.success(`Order bundling tercatat: ${result.order.idOrder}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Order bundling gagal.");
+    } finally {
+      setBundleSending(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#F7F7F5]">
@@ -242,6 +273,62 @@ function AkunPage() {
                   </Button>
                 </div>
               )}
+            </section>
+
+            <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-900">
+                Paket Bundling
+              </h2>
+              <form className="grid gap-3" onSubmit={submitBundle}>
+                <label className="grid gap-1 text-sm">
+                  Paket
+                  <select
+                    className="rounded-lg border border-input bg-background px-3 py-2"
+                    value={bundleForm.tier}
+                    onChange={(e) =>
+                      setBundleForm((c) => ({ ...c, tier: e.target.value as PaidTier }))
+                    }
+                  >
+                    <option value="pro">PRO</option>
+                    <option value="superpro">SUPER PRO</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Jumlah kartu
+                  <select
+                    className="rounded-lg border border-input bg-background px-3 py-2"
+                    value={bundleForm.count}
+                    onChange={(e) =>
+                      setBundleForm((c) => ({ ...c, count: Number(e.target.value) }))
+                    }
+                  >
+                    <option value={3}>3 kartu</option>
+                    <option value={10}>10 kartu</option>
+                  </select>
+                </label>
+                <input
+                  className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  placeholder="Nama"
+                  value={bundleForm.name}
+                  onChange={(e) => setBundleForm((c) => ({ ...c, name: e.target.value }))}
+                />
+                <input
+                  className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  placeholder="Nomor WhatsApp"
+                  value={bundleForm.phone}
+                  onChange={(e) => setBundleForm((c) => ({ ...c, phone: e.target.value }))}
+                />
+                <input
+                  className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  placeholder="Email aktif"
+                  type="email"
+                  value={bundleForm.email}
+                  onChange={(e) => setBundleForm((c) => ({ ...c, email: e.target.value }))}
+                />
+                <Button type="submit" disabled={bundleSending} className={BTN_DARK}>
+                  {bundleSending ? "Mengirim..." : "Pesan Paket Bundling"}
+                </Button>
+              </form>
             </section>
 
             {myCards.isLoading && (

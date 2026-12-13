@@ -27,6 +27,15 @@ export interface PlanOffer {
   note: string;
 }
 
+/** Discount multiplier for the Nth paid card of an account: 1.0, 0.9, 0.8, 0.75, 0.5. */
+export function cardDiscountMultiplier(position: number): number {
+  if (position <= 1) return 1;
+  if (position === 2) return 0.9;
+  if (position === 3) return 0.8;
+  if (position === 4) return 0.75;
+  return 0.5;
+}
+
 /** Price of a plan right now: Founder price while slots remain, normal price after. */
 export function planOffer(tier: PaidTier, founderUsed: number): PlanOffer {
   return offerFor(tier, founderSlotsLeft(founderUsed) > 0);
