@@ -3,6 +3,7 @@ import { apiRequest, postJson } from "./api";
 import type { CardData, LinkType } from "./cards";
 
 export const myCardKey = (userId: string) => ["my-card", userId] as const;
+export const myCardsKey = (userId: string) => ["my-cards", userId] as const;
 
 /** The signed-in user's own card; null when they have not made one yet. */
 export function useMyCard(userId: string | undefined, enabled = true) {
@@ -12,6 +13,18 @@ export function useMyCard(userId: string | undefined, enabled = true) {
     queryFn: async (): Promise<CardData | null> => {
       const payload = await apiRequest<{ card: CardData | null }>("/api/user/card");
       return payload.card;
+    },
+  });
+}
+
+/** All cards owned by the signed-in user. */
+export function useMyCards(userId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: myCardsKey(userId ?? ""),
+    enabled: Boolean(userId) && enabled,
+    queryFn: async (): Promise<CardData[]> => {
+      const payload = await apiRequest<{ cards: CardData[] }>("/api/user/cards");
+      return payload.cards ?? [];
     },
   });
 }

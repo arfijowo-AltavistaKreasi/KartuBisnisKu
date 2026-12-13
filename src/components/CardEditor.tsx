@@ -169,7 +169,7 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
     setSaving(true);
     try {
       const payload = applyTierRules({ ...card, tier });
-      await postJson("/api/user/card", { card: payload });
+      await postJson("/api/user/card", { card: payload, slug: card.slug });
       onSaved(payload);
       toast.success("Perubahan kartu tersimpan.");
     } catch (error) {

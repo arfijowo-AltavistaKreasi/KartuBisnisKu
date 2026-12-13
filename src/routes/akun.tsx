@@ -14,7 +14,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { cardUrl } from "@/lib/brand";
 import { LINK_TYPES } from "@/lib/cards";
-import { myCardKey, useCardStats, useMyCard } from "@/lib/card-store";
+import { myCardKey, useCardStats, useMyCard, useMyCards } from "@/lib/card-store";
 import {
   accountKey,
   signOut,
@@ -91,6 +91,7 @@ function AkunPage() {
   const isAdmin = useIsAdmin(user?.id);
   const slots = useFounderSlotsUsed();
   const myCard = useMyCard(user?.id);
+  const myCards = useMyCards(user?.id);
   const [payTier, setPayTier] = useState<PaidTier | null>(null);
 
   const m = membership.data;
@@ -199,6 +200,29 @@ function AkunPage() {
                 )}
                 {myCard.data && <ShareStoryButton card={myCard.data} className={BTN_OUTLINE} />}
               </div>
+
+              {myCards.data && myCards.data.length > 0 && (
+                <div className="grid gap-2">
+                  <p className="text-sm font-semibold text-zinc-700">Kartu kamu</p>
+                  {myCards.data.map((card) => (
+                    <a
+                      key={card.slug}
+                      href={`/k/${card.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm hover:bg-zinc-100"
+                    >
+                      <span className="truncate font-medium text-zinc-900">
+                        {card.businessName || card.fullName}
+                      </span>
+                      <span className="text-xs text-zinc-500">/k/{card.slug}</span>
+                    </a>
+                  ))}
+                  <Button asChild variant="outline" className={BTN_OUTLINE}>
+                    <Link to="/buat">Buat kartu baru</Link>
+                  </Button>
+                </div>
+              )}
             </section>
 
             {myCard.isLoading && (

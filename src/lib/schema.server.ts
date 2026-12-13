@@ -42,8 +42,7 @@ const SCHEMA_STATEMENTS: string[] = [
     data TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL)`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS public_cards_owner_idx
-    ON public_cards(owner_id) WHERE owner_id IS NOT NULL`,
+  `DROP INDEX IF EXISTS public_cards_owner_idx`,
 
   `CREATE TABLE IF NOT EXISTS card_images (
     slug TEXT NOT NULL,

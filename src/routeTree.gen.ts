@@ -26,6 +26,7 @@ import { Route as ApiCardsTrackRouteImport } from './routes/api/cards/track'
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
 import { Route as ApiUserAuthRouteImport } from './routes/api/user/auth'
 import { Route as ApiUserCardRouteImport } from './routes/api/user/card'
+import { Route as ApiUserCardsRouteImport } from './routes/api/user/cards'
 import { Route as ApiUserUpgradeRouteImport } from './routes/api/user/upgrade'
 import { Route as ApiPublicJobsExpiryRemindersRouteImport } from './routes/api/public/jobs/expiry-reminders'
 
@@ -114,6 +115,11 @@ const ApiUserCardRoute = ApiUserCardRouteImport.update({
   path: '/api/user/card',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUserCardsRoute = ApiUserCardsRouteImport.update({
+  id: '/api/user/cards',
+  path: '/api/user/cards',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiUserUpgradeRoute = ApiUserUpgradeRouteImport.update({
   id: '/api/user/upgrade',
   path: '/api/user/upgrade',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/user/auth': typeof ApiUserAuthRoute
   '/api/user/card': typeof ApiUserCardRoute
+  '/api/user/cards': typeof ApiUserCardsRoute
   '/api/user/upgrade': typeof ApiUserUpgradeRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
 }
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/user/auth': typeof ApiUserAuthRoute
   '/api/user/card': typeof ApiUserCardRoute
+  '/api/user/cards': typeof ApiUserCardsRoute
   '/api/user/upgrade': typeof ApiUserUpgradeRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
 }
@@ -187,6 +195,7 @@ export interface FileRoutesById {
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/user/auth': typeof ApiUserAuthRoute
   '/api/user/card': typeof ApiUserCardRoute
+  '/api/user/cards': typeof ApiUserCardsRoute
   '/api/user/upgrade': typeof ApiUserUpgradeRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
 }
@@ -210,6 +219,7 @@ export interface FileRouteTypes {
     | '/api/public/meta'
     | '/api/user/auth'
     | '/api/user/card'
+    | '/api/user/cards'
     | '/api/user/upgrade'
     | '/api/public/jobs/expiry-reminders'
   fileRoutesByTo: FileRoutesByTo
@@ -231,6 +241,7 @@ export interface FileRouteTypes {
     | '/api/public/meta'
     | '/api/user/auth'
     | '/api/user/card'
+    | '/api/user/cards'
     | '/api/user/upgrade'
     | '/api/public/jobs/expiry-reminders'
   id:
@@ -252,6 +263,7 @@ export interface FileRouteTypes {
     | '/api/public/meta'
     | '/api/user/auth'
     | '/api/user/card'
+    | '/api/user/cards'
     | '/api/user/upgrade'
     | '/api/public/jobs/expiry-reminders'
   fileRoutesById: FileRoutesById
@@ -274,6 +286,7 @@ export interface RootRouteChildren {
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiUserAuthRoute: typeof ApiUserAuthRoute
   ApiUserCardRoute: typeof ApiUserCardRoute
+  ApiUserCardsRoute: typeof ApiUserCardsRoute
   ApiUserUpgradeRoute: typeof ApiUserUpgradeRoute
   ApiPublicJobsExpiryRemindersRoute: typeof ApiPublicJobsExpiryRemindersRoute
 }
@@ -399,6 +412,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUserCardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/user/cards': {
+      id: '/api/user/cards'
+      path: '/api/user/cards'
+      fullPath: '/api/user/cards'
+      preLoaderRoute: typeof ApiUserCardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/user/upgrade': {
       id: '/api/user/upgrade'
       path: '/api/user/upgrade'
@@ -434,6 +454,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiUserAuthRoute: ApiUserAuthRoute,
   ApiUserCardRoute: ApiUserCardRoute,
+  ApiUserCardsRoute: ApiUserCardsRoute,
   ApiUserUpgradeRoute: ApiUserUpgradeRoute,
   ApiPublicJobsExpiryRemindersRoute: ApiPublicJobsExpiryRemindersRoute,
 }

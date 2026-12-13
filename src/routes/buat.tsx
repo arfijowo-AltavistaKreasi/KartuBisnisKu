@@ -336,7 +336,10 @@ function BuatPage() {
   const doPublish = async () => {
     setPublishing(true);
     try {
-      const saved = await postJson<{ slug: string }>("/api/cards/publish", { card });
+      const saved = await postJson<{ slug: string }>("/api/cards/publish", {
+        card,
+        createNew: true,
+      });
       toast.success("Kartu kamu sudah terbit!");
       void navigate({ to: "/k/$slug", params: { slug: saved.slug } });
     } catch (error) {

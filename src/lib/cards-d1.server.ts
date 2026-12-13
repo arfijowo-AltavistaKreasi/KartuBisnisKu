@@ -158,6 +158,8 @@ async function syncAdminCard(
 export async function publishCardFromRequest(request: Request): Promise<{ slug: string }> {
   const body = await readJsonBody(request);
   const card = parseCard(body);
+  const createNew = body["createNew"] === true;
+  const requestedSlug = typeof body["slug"] === "string" ? (body["slug"] as string).trim() : "";
   const db = await getDB();
   const user = await readSessionUser(request);
 
@@ -180,14 +182,33 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
   const finalCard = applyTierRules({ ...card, tier: requestedTier });
   const { data, images } = splitImages(finalCard);
 
-  const existing = user
-    ? await db
-        .prepare("SELECT slug FROM public_cards WHERE owner_id = ?")
-        .bind(user.id)
-        .first<{ slug: string }>()
-    : null;
+  // A signed-in owner may target one of their own cards by slug (used by the editor).
+  let existing: { slug: string } | null = null;
+  if (user && requestedSlug && SLUG_PATTERN.test(requestedSlug)) {
+    existing = await db
+      .prepare("SELECT slug FROM public_cards WHERE slug = ? AND owner_id = ?")
+      .bind(requestedSlug, user.id)
+      .first<{ slug: string }>();
+  }
+  // Otherwise, when not explicitly creating a new card, reuse the owner's first card
+  // so the old single-card flow keeps working.
+  if (!existing && user && !createNew) {
+    existing = await db
+      .prepare("SELECT slug FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC LIMIT 1")
+      .bind(user.id)
+      .first<{ slug: string }>();
+  }
 
-  if (existing && plan === "free") {
+  const ownerHasCard =
+    user !== null &&
+    (
+      await db
+        .prepare("SELECT COUNT(*) AS n FROM public_cards WHERE owner_id = ?")
+        .bind(user.id)
+        .first<{ n: number }>()
+    )?.n !== 0;
+
+  if (user && plan === "free" && (existing || (createNew && ownerHasCard))) {
     throw new HttpError(
       "Kartu paket FREE terkunci setelah terbit dan tidak bisa diedit. Upgrade ke PRO atau SUPER PRO untuk mengubah kartu.",
       403,
@@ -289,20 +310,36 @@ export async function loadPublicCard(slug: string): Promise<CardData | null> {
 }
 
 export async function myCardOf(user: AppUser): Promise<CardData | null> {
+  const cards = await myCardsOf(user);
+  return cards[0] ?? null;
+}
+
+/** All cards owned by this user, oldest first. */
+export async function myCardsOf(user: AppUser): Promise<CardData[]> {
   const db = await getDB();
-  const row = await db
-    .prepare("SELECT slug, data FROM public_cards WHERE owner_id = ?")
+  const rows = await db
+    .prepare("SELECT slug, data FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC")
     .bind(user.id)
-    .first<{ slug: string; data: string }>();
-  if (!row) return null;
-  const parsed: unknown = JSON.parse(row.data);
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
-  const images = await readImages(db, row.slug);
-  return parseStoredCard({
-    ...(parsed as Record<string, unknown>),
-    ...images,
-    slug: row.slug,
-  });
+    .all<{ slug: string; data: string }>();
+  const cards: CardData[] = [];
+  for (const row of rows.results ?? []) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(row.data);
+    } catch {
+      continue;
+    }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) continue;
+    const images = await readImages(db, row.slug);
+    cards.push(
+      parseStoredCard({
+        ...(parsed as Record<string, unknown>),
+        ...images,
+        slug: row.slug,
+      }),
+    );
+  }
+  return cards;
 }
 
 export async function saveMyCard(request: Request): Promise<{ slug: string }> {
