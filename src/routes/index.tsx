@@ -107,7 +107,7 @@ function Index() {
         <section className="mx-auto max-w-3xl px-5 pb-12 pt-12 text-center sm:pt-16">
           <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-black/[0.06] bg-white px-4 py-1.5 text-xs font-semibold text-zinc-600 shadow-xs">
             <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
-            Kartu Nama Digital untuk UMKM Indonesia
+            Kartu Nama Digital untuk UMKM, Bisnis, dan Jasa Freelance Indonesia.
           </p>
           <h1 className="mt-6 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-zinc-900 sm:text-5xl">
             Link in Bio-nya <span className="text-emerald-700">Bisnis Indonesia</span>
@@ -133,8 +133,36 @@ function Index() {
             </a>
           </div>
           <p className="mt-3 text-sm text-zinc-500">
-            Gratis, jadi dalam 2 menit. Tanpa install aplikasi.
+            GRATIS, kurang dari 10 menit langsung jadi, tanpa ribet ! Tidak perlu install aplikasi.
           </p>
+        </section>
+
+        <section className="mx-auto max-w-3xl px-5 pb-8" aria-label="Promo PROMO58">
+          <div className="grid gap-3">
+            <PromoCountdown className="rounded-3xl" />
+            <div className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "8px",
+                }}
+              >
+                <Promo58Badge />
+                <Link
+                  to="/buat"
+                  className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#0F172A] px-4 py-1.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#1e293b] active:scale-[0.98]"
+                >
+                  Klaim Promo →
+                </Link>
+              </div>
+              <span className="mt-1 block">
+                PRO Rp 14.900/tahun &middot; SUPER PRO Rp 24.900/tahun.
+              </span>
+            </div>
+            <PromoTerms />
+          </div>
         </section>
 
         <section className="mx-auto max-w-3xl px-5 pb-16" aria-label="Fitur utama">
@@ -253,18 +281,15 @@ function Index() {
             })}
           </div>
 
-          <div className="mx-auto mt-6 grid max-w-3xl gap-3">
-            <PromoCountdown className="rounded-3xl" />
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
-              <Promo58Badge />
-              <span>PRO Rp 14.900/tahun &middot; SUPER PRO Rp 24.900/tahun.</span>
-            </div>
-            <PromoTerms />
-            <p className={cn(SURFACE, "p-4 text-sm leading-relaxed text-zinc-500")}>
-              Ke depan, AltavistaKreasi akan menambah pilihan Template KartuBisnisKu untuk semua
-              Tier (FREE, PRO, &amp; SUPER PRO), jadi kartumu bisa tampil makin segar.
-            </p>
-          </div>
+          <p
+            className={cn(
+              SURFACE,
+              "mx-auto mt-6 max-w-3xl p-4 text-sm leading-relaxed text-zinc-500",
+            )}
+          >
+            Ke depan, AltavistaKreasi akan menambah pilihan Template KartuBisnisKu untuk semua Tier
+            (FREE, PRO, &amp; SUPER PRO), jadi kartumu bisa tampil makin segar.
+          </p>
         </section>
 
         <section className="mx-auto max-w-3xl px-5 pb-16" aria-labelledby="faq">
