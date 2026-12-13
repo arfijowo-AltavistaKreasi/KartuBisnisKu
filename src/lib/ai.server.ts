@@ -6,9 +6,17 @@ import { DESCRIPTION_MAX, readableOn } from "./cards";
 import { customThemeSchema } from "./card-schema";
 import { BUTTON_RADII, normalizeCustomTheme, type CustomTheme } from "./templates";
 
-/** Model used for the copywriting helper. */
+/** Model used first for the AI helpers. */
 const GEMINI_MODEL = "gemini-2.5-flash";
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+/** Keys differ in which models they may open, so a 404 moves to the next name instead of failing. */
+const GEMINI_MODELS = [
+  GEMINI_MODEL,
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
+  "gemini-1.5-flash",
+];
+const GEMINI_URL = (model: string) =>
+  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 export const AI_TONES = ["Santai", "Profesional", "Persuasif"] as const;
 export type AiTone = (typeof AI_TONES)[number];
@@ -32,6 +40,28 @@ interface GeminiResponse {
   candidates?: { content?: { parts?: { text?: string }[] } }[];
 }
 
+/** POSTs to Gemini, trying the next model name only when the current one is not found. */
+async function geminiRequest(
+  apiKey: string,
+  body: Record<string, unknown>,
+): Promise<GeminiResponse> {
+  let status = 0;
+  let detail = "";
+  for (const model of GEMINI_MODELS) {
+    const response = await fetch(`${GEMINI_URL(model)}?key=${encodeURIComponent(apiKey)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (response.ok) return (await response.json()) as GeminiResponse;
+    status = response.status;
+    detail = await response.text().catch(() => "");
+    if (status !== 404) break;
+  }
+  console.error("Gemini request failed", status, detail.slice(0, 300));
+  throw geminiFailure(status);
+}
+
 /** A specific error for each Gemini status, so a bad key is not hidden behind "sibuk". */
 function geminiFailure(status: number): HttpError {
   if (status === 400 || status === 401 || status === 403) {
@@ -42,7 +72,7 @@ function geminiFailure(status: number): HttpError {
   }
   if (status === 404) {
     return new HttpError(
-      `Model AI tidak ditemukan (kode 404). Minta admin memeriksa ${GEMINI_MODEL}.`,
+      "Model AI belum tersedia untuk kunci ini. Minta admin memeriksa secret GEMINI_API_KEY di Worker.",
       503,
     );
   }
@@ -103,27 +133,15 @@ function parseCopy(raw: string): { bio: string; promo: string } {
 }
 
 async function askGemini(apiKey: string, prompt: string): Promise<{ bio: string; promo: string }> {
-  const response = await fetch(`${GEMINI_URL}?key=${encodeURIComponent(apiKey)}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.9,
-        maxOutputTokens: 500,
-        responseMimeType: "application/json",
-      },
-    }),
+  const payload = await geminiRequest(apiKey, {
+    systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.9,
+      maxOutputTokens: 500,
+      responseMimeType: "application/json",
+    },
   });
-
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("Gemini request failed", response.status, detail.slice(0, 300));
-    throw geminiFailure(response.status);
-  }
-
-  const payload = (await response.json()) as GeminiResponse;
   const text =
     payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
   try {
@@ -191,27 +209,15 @@ function parseTheme(raw: string): CustomTheme {
 }
 
 async function askGeminiTheme(apiKey: string, prompt: string): Promise<CustomTheme> {
-  const response = await fetch(`${GEMINI_URL}?key=${encodeURIComponent(apiKey)}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: THEME_SYSTEM_INSTRUCTION }] },
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.85,
-        maxOutputTokens: 600,
-        responseMimeType: "application/json",
-      },
-    }),
+  const payload = await geminiRequest(apiKey, {
+    systemInstruction: { parts: [{ text: THEME_SYSTEM_INSTRUCTION }] },
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.85,
+      maxOutputTokens: 600,
+      responseMimeType: "application/json",
+    },
   });
-
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("Gemini theme request failed", response.status, detail.slice(0, 300));
-    throw geminiFailure(response.status);
-  }
-
-  const payload = (await response.json()) as GeminiResponse;
   const text =
     payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
   try {
