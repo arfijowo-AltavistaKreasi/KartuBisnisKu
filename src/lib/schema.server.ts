@@ -194,6 +194,13 @@ const COLUMN_REPAIRS: Record<string, Record<string, string>> = {
     status: "TEXT NOT NULL DEFAULT 'active'",
     created_at: "TEXT NOT NULL DEFAULT ''",
   },
+  // An older table without "key" made every AI request fail with "no such column: key".
+  ai_copy_usage: {
+    key: "TEXT NOT NULL DEFAULT ''",
+    day: "TEXT NOT NULL DEFAULT ''",
+    count: "INTEGER NOT NULL DEFAULT 0",
+    updated_at: "TEXT NOT NULL DEFAULT ''",
+  },
 };
 
 /** Values of an old column that belong in the newer column name. */

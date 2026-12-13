@@ -53,11 +53,14 @@ async function readUsed(db: D1Database, key: string, day: string): Promise<numbe
 }
 
 async function addUsed(db: D1Database, key: string, day: string): Promise<void> {
+  // UPDATE then INSERT instead of ON CONFLICT: an older table may have no unique key.
+  const updated = await db
+    .prepare("UPDATE ai_copy_usage SET count = count + 1, updated_at = ? WHERE key = ? AND day = ?")
+    .bind(nowIso(), key, day)
+    .run();
+  if (Number(updated.meta?.changes ?? 0) > 0) return;
   await db
-    .prepare(
-      `INSERT INTO ai_copy_usage (key, day, count, updated_at) VALUES (?, ?, 1, ?)
-       ON CONFLICT(key, day) DO UPDATE SET count = count + 1, updated_at = excluded.updated_at`,
-    )
+    .prepare("INSERT INTO ai_copy_usage (key, day, count, updated_at) VALUES (?, ?, 1, ?)")
     .bind(key, day, nowIso())
     .run();
 }
