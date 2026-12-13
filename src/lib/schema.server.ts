@@ -133,7 +133,159 @@ const SCHEMA_STATEMENTS: string[] = [
     created_at TEXT NOT NULL)`,
 ];
 
+/**
+ * Columns an older database may lack. CREATE TABLE IF NOT EXISTS leaves an old table
+ * as it is, so every missing column is added here before the app reads it.
+ */
+const COLUMN_REPAIRS: Record<string, Record<string, string>> = {
+  app_users: {
+    name: "TEXT NOT NULL DEFAULT ''",
+    business: "TEXT NOT NULL DEFAULT ''",
+    password_hash: "TEXT NOT NULL DEFAULT ''",
+    password_salt: "TEXT NOT NULL DEFAULT ''",
+    tier: "TEXT NOT NULL DEFAULT 'free'",
+    status: "TEXT NOT NULL DEFAULT 'active'",
+    requested_tier: "TEXT",
+    requested_founder: "INTEGER NOT NULL DEFAULT 0",
+    is_founder: "INTEGER NOT NULL DEFAULT 0",
+    expires_at: "TEXT",
+    is_admin: "INTEGER NOT NULL DEFAULT 0",
+    warnings: "INTEGER NOT NULL DEFAULT 0",
+    card_status: "TEXT NOT NULL DEFAULT 'active'",
+    created_at: "TEXT NOT NULL DEFAULT ''",
+    updated_at: "TEXT NOT NULL DEFAULT ''",
+  },
+  user_sessions: {
+    token_hash: "TEXT NOT NULL DEFAULT ''",
+    user_id: "TEXT NOT NULL DEFAULT ''",
+    expires_at: "TEXT NOT NULL DEFAULT ''",
+    created_at: "TEXT NOT NULL DEFAULT ''",
+  },
+  public_cards: {
+    owner_id: "TEXT",
+    tier: "TEXT NOT NULL DEFAULT 'free'",
+    status: "TEXT NOT NULL DEFAULT 'active'",
+    data: "TEXT NOT NULL DEFAULT '{}'",
+    created_at: "TEXT NOT NULL DEFAULT ''",
+    updated_at: "TEXT NOT NULL DEFAULT ''",
+  },
+  card_upgrades: {
+    user_id: "TEXT NOT NULL DEFAULT ''",
+    email: "TEXT NOT NULL DEFAULT ''",
+    tier: "TEXT NOT NULL DEFAULT 'pro'",
+    founder: "INTEGER NOT NULL DEFAULT 0",
+    amount: "INTEGER NOT NULL DEFAULT 0",
+    status: "TEXT NOT NULL DEFAULT 'pending'",
+    created_at: "TEXT NOT NULL DEFAULT ''",
+    updated_at: "TEXT NOT NULL DEFAULT ''",
+  },
+  admin_orders: {
+    user_email: "TEXT NOT NULL DEFAULT ''",
+    package: "TEXT NOT NULL DEFAULT ''",
+    amount: "INTEGER NOT NULL DEFAULT 0",
+    status: "TEXT NOT NULL DEFAULT 'pending'",
+    email_status: "TEXT NOT NULL DEFAULT 'belum_kirim'",
+    created_at: "TEXT NOT NULL DEFAULT ''",
+  },
+  admin_cards: {
+    user_email: "TEXT NOT NULL DEFAULT ''",
+    card_link: "TEXT NOT NULL DEFAULT ''",
+    card_data: "TEXT NOT NULL DEFAULT '{}'",
+    status: "TEXT NOT NULL DEFAULT 'active'",
+    created_at: "TEXT NOT NULL DEFAULT ''",
+  },
+};
+
+/** Values of an old column that belong in the newer column name. */
+const LEGACY_COPY: Record<string, Record<string, string[]>> = {
+  app_users: {
+    name: ["nama", "full_name"],
+    business: ["nama_bisnis", "business_name"],
+    password_salt: ["salt"],
+  },
+};
+
+interface ColumnInfo {
+  exists: boolean;
+  /** NOT NULL without a default: an INSERT that omits this column fails. */
+  required: boolean;
+}
+
+async function tableColumns(
+  db: D1Database,
+  table: string,
+): Promise<Map<string, ColumnInfo> | null> {
+  try {
+    const result = await db
+      .prepare(`PRAGMA table_info(${table})`)
+      .all<{ name: string; notnull: number; dflt_value: string | null }>();
+    const columns = new Map<string, ColumnInfo>();
+    for (const row of result.results ?? []) {
+      columns.set(String(row.name), {
+        exists: true,
+        required: Number(row.notnull) === 1 && row.dflt_value === null,
+      });
+    }
+    return columns;
+  } catch (error) {
+    console.warn(`D1 table info for ${table} skipped:`, error);
+    return null;
+  }
+}
+
+/** Adds the columns of an older table in place; an already-complete table is untouched. */
+async function repairColumns(db: D1Database): Promise<void> {
+  for (const [table, columns] of Object.entries(COLUMN_REPAIRS)) {
+    const existing = await tableColumns(db, table);
+    const added = new Set<string>();
+    for (const [column, definition] of Object.entries(columns)) {
+      if (existing?.has(column)) continue;
+      try {
+        await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`).run();
+        added.add(column);
+      } catch (error) {
+        console.warn(`D1 column ${table}.${column} skipped:`, error);
+      }
+    }
+
+    const legacy = LEGACY_COPY[table];
+    if (!legacy || !existing) continue;
+    for (const [target, sources] of Object.entries(legacy)) {
+      if (!added.has(target)) continue;
+      for (const source of sources) {
+        if (!existing.has(source)) continue;
+        try {
+          await db
+            .prepare(
+              `UPDATE ${table} SET ${target} = ${source} WHERE (${target} IS NULL OR ${target} = '')`,
+            )
+            .run();
+          break;
+        } catch (error) {
+          console.warn(`D1 copy ${table}.${source} -> ${target} skipped:`, error);
+        }
+      }
+    }
+
+    // A legacy column that is still NOT NULL blocks every new INSERT; the value now
+    // lives in the new column, so the old one can go.
+    for (const sources of Object.values(legacy)) {
+      for (const source of sources) {
+        if (!existing.get(source)?.required) continue;
+        try {
+          await db.prepare(`ALTER TABLE ${table} DROP COLUMN ${source}`).run();
+          existing.delete(source);
+        } catch (error) {
+          console.warn(`D1 drop ${table}.${source} skipped:`, error);
+        }
+      }
+    }
+  }
+}
+
 let schemaReady: Promise<void> | null = null;
+/** At most one retry: a statement that can never succeed must not run on every request. */
+let schemaAttempts = 0;
 
 /** Small batches keep one failing statement from hiding the rest of the schema. */
 async function createSchema(db: D1Database): Promise<boolean> {
@@ -147,6 +299,7 @@ async function createSchema(db: D1Database): Promise<boolean> {
       console.warn("D1 schema statement skipped:", error);
     }
   }
+  await repairColumns(db);
   return allOk;
 }
 
@@ -157,7 +310,8 @@ async function createSchema(db: D1Database): Promise<boolean> {
 export function ensureSchema(db: D1Database): Promise<void> {
   if (!schemaReady) {
     schemaReady = createSchema(db).then((allOk) => {
-      if (!allOk) schemaReady = null;
+      schemaAttempts += 1;
+      if (!allOk && schemaAttempts < 2) schemaReady = null;
     });
   }
   return schemaReady;
