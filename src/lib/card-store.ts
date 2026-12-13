@@ -52,12 +52,15 @@ export interface CardStats {
 }
 
 /** PRO and SUPER PRO; the API refuses the FREE plan. */
-export function useCardStats(userId: string | undefined, enabled: boolean) {
+export function useCardStats(userId: string | undefined, enabled: boolean, slug?: string) {
   return useQuery({
-    queryKey: ["card-stats", userId ?? ""],
+    queryKey: ["card-stats", userId ?? "", slug ?? ""],
     enabled: Boolean(userId) && enabled,
     retry: false,
-    queryFn: () => apiRequest<CardStats>("/api/cards/stats"),
+    queryFn: () =>
+      apiRequest<CardStats>(
+        slug ? `/api/cards/stats?slug=${encodeURIComponent(slug)}` : "/api/cards/stats",
+      ),
   });
 }
 

@@ -418,15 +418,23 @@ export interface CardStats {
 }
 
 /** Statistics of the caller's own card; PRO gets the basics, SUPER PRO everything. */
-export async function cardStatsOf(user: AppUser): Promise<CardStats> {
+export async function cardStatsOf(user: AppUser, slug?: string): Promise<CardStats> {
   if (planOf(user) === "free") {
     throw new HttpError("Statistik kartu tersedia untuk paket PRO dan SUPER PRO.", 403);
   }
   const db = await getDB();
-  const card = await db
-    .prepare("SELECT slug FROM public_cards WHERE owner_id = ?")
-    .bind(user.id)
-    .first<{ slug: string }>();
+  const card =
+    slug && SLUG_PATTERN.test(slug)
+      ? await db
+          .prepare("SELECT slug FROM public_cards WHERE slug = ? AND owner_id = ?")
+          .bind(slug, user.id)
+          .first<{ slug: string }>()
+      : await db
+          .prepare(
+            "SELECT slug FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC LIMIT 1",
+          )
+          .bind(user.id)
+          .first<{ slug: string }>();
   const empty: CardStats = {
     viewsTotal: 0,
     viewsToday: 0,

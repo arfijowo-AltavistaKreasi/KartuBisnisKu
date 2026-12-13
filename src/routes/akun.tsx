@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { BarChart3, Clock, Download, Lock, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
@@ -14,7 +14,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { cardUrl } from "@/lib/brand";
 import { LINK_TYPES } from "@/lib/cards";
-import { myCardKey, useCardStats, useMyCard, useMyCards } from "@/lib/card-store";
+import { myCardsKey, useCardStats, useMyCards } from "@/lib/card-store";
 import {
   accountKey,
   signOut,
@@ -90,14 +90,21 @@ function AkunPage() {
   const membership = useMembership(user?.id);
   const isAdmin = useIsAdmin(user?.id);
   const slots = useFounderSlotsUsed();
-  const myCard = useMyCard(user?.id);
   const myCards = useMyCards(user?.id);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectedSlug && myCards.data && myCards.data.length > 0) {
+      setSelectedSlug(myCards.data[0]?.slug ?? null);
+    }
+  }, [myCards.data, selectedSlug]);
+  const cards = myCards.data ?? [];
+  const selectedCard = cards.find((card) => card.slug === selectedSlug) ?? cards[0] ?? null;
   const [payTier, setPayTier] = useState<PaidTier | null>(null);
 
   const m = membership.data;
   const tier = activeTier(m);
   const paidTier: PaidTier | null = tier === "pro" || tier === "superpro" ? tier : null;
-  const stats = useCardStats(user?.id, tier !== "free");
+  const stats = useCardStats(user?.id, tier !== "free", selectedCard?.slug);
   const clickRows = Object.entries(stats.data?.clicks ?? {}).sort((a, b) => b[1] - a[1]);
   const daily = stats.data?.daily ?? [];
   const dailyPeak = Math.max(1, ...daily.map((row) => Math.max(row.views, row.qrScans)));
@@ -198,25 +205,37 @@ function AkunPage() {
                     Perpanjang Paket
                   </Button>
                 )}
-                {myCard.data && <ShareStoryButton card={myCard.data} className={BTN_OUTLINE} />}
+                {selectedCard && <ShareStoryButton card={selectedCard} className={BTN_OUTLINE} />}
               </div>
 
               {myCards.data && myCards.data.length > 0 && (
                 <div className="grid gap-2">
                   <p className="text-sm font-semibold text-zinc-700">Kartu kamu</p>
                   {myCards.data.map((card) => (
-                    <a
-                      key={card.slug}
-                      href={`/k/${card.slug}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm hover:bg-zinc-100"
-                    >
-                      <span className="truncate font-medium text-zinc-900">
-                        {card.businessName || card.fullName}
-                      </span>
-                      <span className="text-xs text-zinc-500">/k/{card.slug}</span>
-                    </a>
+                    <div key={card.slug} className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSlug(card.slug)}
+                        className={`flex-1 rounded-xl border px-3 py-2 text-left text-sm transition ${
+                          selectedSlug === card.slug
+                            ? "border-primary bg-primary/5"
+                            : "border-zinc-200 bg-zinc-50 hover:bg-zinc-100"
+                        }`}
+                      >
+                        <span className="block truncate font-medium text-zinc-900">
+                          {card.businessName || card.fullName}
+                        </span>
+                        <span className="text-xs text-zinc-500">/k/{card.slug}</span>
+                      </button>
+                      <a
+                        href={`/k/${card.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary underline"
+                      >
+                        Lihat
+                      </a>
+                    </div>
                   ))}
                   <Button asChild variant="outline" className={BTN_OUTLINE}>
                     <Link to="/buat">Buat kartu baru</Link>
@@ -225,22 +244,25 @@ function AkunPage() {
               )}
             </section>
 
-            {myCard.isLoading && (
+            {myCards.isLoading && (
               <p className="rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] text-sm text-muted-foreground">
                 Memuat kartu kamu...
               </p>
             )}
 
-            {paidTier && myCard.data && (
+            {paidTier && selectedCard && (
               <CardEditor
-                card={myCard.data}
+                key={selectedCard.slug}
+                card={selectedCard}
                 tier={paidTier}
-                onSaved={(saved) => queryClient.setQueryData(myCardKey(user.id), saved)}
+                onSaved={() => {
+                  void queryClient.invalidateQueries({ queryKey: myCardsKey(user.id) });
+                }}
                 onUpgrade={() => setPayTier("superpro")}
               />
             )}
 
-            {tier === "free" && myCard.data && (
+            {tier === "free" && selectedCard && (
               <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
                 <p className="flex items-start gap-2 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
                   <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -250,14 +272,14 @@ function AkunPage() {
                   </span>
                 </p>
                 <Button asChild className={BTN_OUTLINE}>
-                  <Link to="/k/$slug" params={{ slug: myCard.data.slug }}>
+                  <Link to="/k/$slug" params={{ slug: selectedCard.slug }}>
                     Lihat Kartu Saya
                   </Link>
                 </Button>
               </section>
             )}
 
-            {tier === "free" && myCard.data && (
+            {tier === "free" && selectedCard && (
               <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-900">
@@ -276,15 +298,15 @@ function AkunPage() {
                     <TemplateTile
                       key={template.id}
                       template={template}
-                      selected={myCard.data?.templateId === template.id}
+                      selected={selectedCard?.templateId === template.id}
                       locked={template.tier !== "free"}
                     />
                   ))}
                 </div>
                 <AiThemeBuilder
                   tier="free"
-                  businessName={myCard.data.businessName || myCard.data.fullName}
-                  theme={myCard.data.customTheme}
+                  businessName={selectedCard.businessName || selectedCard.fullName}
+                  theme={selectedCard.customTheme}
                   selected={false}
                   onApply={() => undefined}
                   onUpgrade={() => setPayTier("superpro")}
@@ -295,7 +317,7 @@ function AkunPage() {
               </section>
             )}
 
-            {tier === "superpro" && myCard.data && (
+            {tier === "superpro" && selectedCard && (
               <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
@@ -310,17 +332,17 @@ function AkunPage() {
                   berubah.
                 </p>
                 <p className="break-all rounded-xl bg-zinc-50 px-3 py-2 text-xs text-muted-foreground">
-                  {cardUrl(myCard.data.slug)}?src=qr
+                  {cardUrl(selectedCard.slug)}?src=qr
                 </p>
                 <Button
                   className={BTN_DARK}
                   onClick={() => {
-                    if (!myCard.data) return;
+                    if (!selectedCard) return;
                     // ?src=qr marks a scan, so the statistics can count it. 1600 px keeps the
                     // printed QR sharp at poster size.
                     downloadQrPng(
-                      `${cardUrl(myCard.data.slug)}?src=qr`,
-                      `qr-evergreen-${myCard.data.slug}.png`,
+                      `${cardUrl(selectedCard.slug)}?src=qr`,
+                      `qr-evergreen-${selectedCard.slug}.png`,
                       1600,
                     );
                   }}
