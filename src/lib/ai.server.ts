@@ -25,7 +25,7 @@ function collectAiKeys(bindings: WorkerBindings): string[] {
     groq: 0,
     gemini: 1,
     nvidia: 2,
-    openai: 3,
+    openrouter: 3,
   };
   return [
     bindings.Gemini_API_Key_New,
@@ -158,20 +158,27 @@ function parseCopy(raw: string): { bio: string; promo: string } {
 }
 
 /** Detects which provider a key belongs to by its prefix. */
-function detectProvider(key: string): "gemini" | "groq" | "openai" | "nvidia" | null {
+function detectProvider(key: string): "gemini" | "groq" | "openrouter" | "nvidia" | null {
   const trimmed = key.trim();
   if (trimmed.startsWith("AIza")) return "gemini";
   if (trimmed.startsWith("gsk_")) return "groq";
   if (trimmed.startsWith("nvapi-")) return "nvidia";
-  if (trimmed.startsWith("sk-")) return "openai";
+  if (trimmed.startsWith("sk-or-")) return "openrouter";
   return null;
 }
 
 /** OpenAI-compatible endpoints for the supporting providers. */
-const OPENAI_COMPATIBLE: Record<"groq" | "openai" | "nvidia", { url: string; models: string[] }> = {
-  openai: {
-    url: "https://api.openai.com/v1/chat/completions",
-    models: ["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"],
+const OPENAI_COMPATIBLE: Record<
+  "groq" | "openrouter" | "nvidia",
+  { url: string; models: string[] }
+> = {
+  openrouter: {
+    url: "https://openrouter.ai/api/v1/chat/completions",
+    models: [
+      "openai/gpt-4o-mini",
+      "meta-llama/llama-3.3-70b-instruct",
+      "google/gemini-2.0-flash-001",
+    ],
   },
   groq: {
     url: "https://api.groq.com/openai/v1/chat/completions",
@@ -189,7 +196,7 @@ const OPENAI_COMPATIBLE: Record<"groq" | "openai" | "nvidia", { url: string; mod
 
 /** Calls an OpenAI-compatible chat endpoint, trying the next model on 404. */
 async function openAiCompatibleText(
-  provider: "groq" | "openai" | "nvidia",
+  provider: "groq" | "openrouter" | "nvidia",
   apiKey: string,
   system: string,
   prompt: string,
@@ -205,6 +212,9 @@ async function openAiCompatibleText(
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
+        ...(provider === "openrouter"
+          ? { "HTTP-Referer": "https://kartubisnisku.my.id", "X-Title": "KartuBisnisKu" }
+          : {}),
       },
       body: JSON.stringify({
         model,
