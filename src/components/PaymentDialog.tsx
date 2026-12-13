@@ -38,13 +38,22 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn, cardSlu
   const slots = useFounderSlotsUsed();
   const membership = useMembership(user?.id);
   const myCards = useMyCards(user?.id);
-  const paidCount = (myCards.data ?? []).filter(
-    (card) => card.tier === "pro" || card.tier === "superpro",
-  ).length;
+  const now = Date.now();
+  const paidCount = (myCards.data ?? []).filter((card) => {
+    if (card.tier !== "pro" && card.tier !== "superpro") return false;
+    if (!card.expiresAt) return true;
+    return new Date(card.expiresAt).getTime() > now;
+  }).length;
   const offer = tier && slots.data !== undefined ? planOffer(tier, slots.data) : null;
-  const selectedCardTier = cardSlug
-    ? (myCards.data ?? []).find((card) => card.slug === cardSlug)?.tier
+  const selectedCard = cardSlug
+    ? (myCards.data ?? []).find((card) => card.slug === cardSlug)
     : undefined;
+  const selectedCardTier =
+    selectedCard && (selectedCard.tier === "pro" || selectedCard.tier === "superpro")
+      ? selectedCard.expiresAt && new Date(selectedCard.expiresAt).getTime() <= now
+        ? "free"
+        : selectedCard.tier
+      : undefined;
   const position =
     selectedCardTier === "pro" || selectedCardTier === "superpro" ? 1 : paidCount + 1;
   const discountedAmount =

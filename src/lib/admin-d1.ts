@@ -1343,10 +1343,11 @@ async function activatePlan(
   const statements = [
     database
       .prepare(
-        `UPDATE app_users SET tier = ?, status = 'active', requested_tier = NULL,
-           requested_founder = 0, expires_at = ?, updated_at = ? WHERE email = ?`,
+        `UPDATE app_users SET tier = CASE WHEN ? = 'superpro' OR tier = 'superpro' THEN 'superpro' ELSE ? END,
+             status = 'active', requested_tier = NULL,
+             requested_founder = 0, expires_at = ?, updated_at = ? WHERE email = ?`,
       )
-      .bind(tier, expiresAt.toISOString(), now, email),
+      .bind(tier, tier, expiresAt.toISOString(), now, email),
     database
       .prepare(
         `UPDATE card_upgrades SET status = 'approved', updated_at = ?
@@ -1360,12 +1361,7 @@ async function activatePlan(
           : `UPDATE public_cards SET tier = ?, expires_at = ?, updated_at = ?
              WHERE owner_id IN (SELECT id FROM app_users WHERE email = ?)`,
       )
-      .bind(
-        tier,
-        expiresAt.toISOString(),
-        now,
-        ...(cardSlug ? [cardSlug] : [email]),
-      ),
+      .bind(tier, expiresAt.toISOString(), now, ...(cardSlug ? [cardSlug] : [email])),
     database
       .prepare(
         "UPDATE admin_orders SET status = 'paid' WHERE user_email = ? AND status = 'pending'",

@@ -433,18 +433,20 @@ export async function requestUpgradeForUser(
       created_at: string;
     }>();
 
-  let card: { slug: string; tier: string } | null = null;
+  let card: { slug: string; tier: string; expires_at: string | null } | null = null;
   if (cardSlug) {
     card = await db
-      .prepare("SELECT slug, tier FROM public_cards WHERE slug = ? AND owner_id = ?")
+      .prepare("SELECT slug, tier, expires_at FROM public_cards WHERE slug = ? AND owner_id = ?")
       .bind(cardSlug, user.id)
-      .first<{ slug: string; tier: string }>();
+      .first<{ slug: string; tier: string; expires_at: string | null }>();
     if (!card) throw new HttpError("Kartu tidak ditemukan.", 404);
   } else {
     card = await db
-      .prepare("SELECT slug, tier FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC LIMIT 1")
+      .prepare(
+        "SELECT slug, tier, expires_at FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC LIMIT 1",
+      )
       .bind(user.id)
-      .first<{ slug: string; tier: string }>();
+      .first<{ slug: string; tier: string; expires_at: string | null }>();
   }
 
   const paidCountRow = await db
@@ -454,7 +456,10 @@ export async function requestUpgradeForUser(
     .bind(user.id, now)
     .first<{ n: number }>();
   const paidCount = Number(paidCountRow?.n ?? 0);
-  const upgradingPaid = card?.tier === "pro" || card?.tier === "superpro";
+  const cardExpires = card?.expires_at ?? null;
+  const upgradingPaid =
+    (card?.tier === "pro" || card?.tier === "superpro") &&
+    (cardExpires === null || new Date(cardExpires).getTime() > new Date(now).getTime());
   const position = upgradingPaid ? 1 : paidCount + 1;
   const amount = Math.round(offer.amount * cardDiscountMultiplier(position));
 
