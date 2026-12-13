@@ -1,6 +1,7 @@
 import type { D1Database } from "./admin-d1";
 import { readSessionUser } from "./auth.server";
 import { getDB, HttpError, nowIso, workerBindings } from "./d1";
+import type { WorkerBindings } from "./d1";
 import { activeTier } from "./pricing";
 import { DESCRIPTION_MAX, readableOn } from "./cards";
 import { customThemeSchema } from "./card-schema";
@@ -17,6 +18,19 @@ const GEMINI_MODELS = [
 ];
 const GEMINI_URL = (model: string) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+/** Collects every Gemini key the Worker has, in priority order (newest first). */
+function collectAiKeys(bindings: WorkerBindings): string[] {
+  return [
+    bindings.Gemini_API_Key_New,
+    bindings.GEMINI_API_KEY,
+    bindings.KartuBisnisKu_2,
+    bindings.KartuBisnisKu_3,
+    bindings.KartuBisnisKu_4,
+  ]
+    .map((value) => (typeof value === "string" ? value.trim() : ""))
+    .filter(Boolean);
+}
 
 export const AI_TONES = ["Santai", "Profesional", "Persuasif"] as const;
 export type AiTone = (typeof AI_TONES)[number];
@@ -132,7 +146,10 @@ function parseCopy(raw: string): { bio: string; promo: string } {
   return { bio, promo };
 }
 
-async function askGemini(apiKey: string, prompt: string): Promise<{ bio: string; promo: string }> {
+async function askGeminiWithKey(
+  apiKey: string,
+  prompt: string,
+): Promise<{ bio: string; promo: string }> {
   const payload = await geminiRequest(apiKey, {
     systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
     contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -150,6 +167,24 @@ async function askGemini(apiKey: string, prompt: string): Promise<{ bio: string;
     console.error("Gemini returned unusable copy", error, text.slice(0, 300));
     throw new HttpError("AI belum bisa meracik teks. Coba lagi.", 502);
   }
+}
+
+/** Tries each available Gemini key until one succeeds. */
+async function askGemini(
+  apiKeys: string[],
+  prompt: string,
+): Promise<{ bio: string; promo: string }> {
+  let lastError: unknown;
+  for (const key of apiKeys) {
+    try {
+      return await askGeminiWithKey(key, prompt);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new HttpError("Fitur AI sedang sibuk. Coba lagi sebentar lagi.", 502);
 }
 
 export interface AiCopyResult {
@@ -208,7 +243,7 @@ function parseTheme(raw: string): CustomTheme {
   };
 }
 
-async function askGeminiTheme(apiKey: string, prompt: string): Promise<CustomTheme> {
+async function askGeminiThemeWithKey(apiKey: string, prompt: string): Promise<CustomTheme> {
   const payload = await geminiRequest(apiKey, {
     systemInstruction: { parts: [{ text: THEME_SYSTEM_INSTRUCTION }] },
     contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -226,6 +261,21 @@ async function askGeminiTheme(apiKey: string, prompt: string): Promise<CustomThe
     console.error("Gemini returned an unusable theme", error, text.slice(0, 300));
     throw new HttpError("AI belum bisa membuat desain yang aman. Coba ubah gayanya.", 502);
   }
+}
+
+/** Tries each available Gemini key until one succeeds. */
+async function askGeminiTheme(apiKeys: string[], prompt: string): Promise<CustomTheme> {
+  let lastError: unknown;
+  for (const key of apiKeys) {
+    try {
+      return await askGeminiThemeWithKey(key, prompt);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new HttpError("Fitur AI sedang sibuk. Coba lagi sebentar lagi.", 502);
 }
 
 export interface AiThemeResult {
@@ -248,8 +298,9 @@ export async function generateCustomTemplate(
     );
   }
 
-  const key = (await workerBindings()).GEMINI_API_KEY;
-  if (!key) {
+  const bindings = await workerBindings();
+  const keys = collectAiKeys(bindings);
+  if (keys.length === 0) {
     throw new HttpError(
       "Fitur AI sedang dalam konfigurasi. Coba lagi nanti atau pakai template bawaan.",
       503,
@@ -276,7 +327,7 @@ export async function generateCustomTemplate(
     "Buat satu tema kartu yang aman, kontras, dan sesuai gaya tersebut.",
   ].join("\n");
 
-  const customTheme = await askGeminiTheme(key, prompt);
+  const customTheme = await askGeminiTheme(keys, prompt);
   await addUsed(db, quotaKey, day);
   return { customTheme, remaining: Math.max(0, PAID_DAILY_LIMIT - used - 1) };
 }
@@ -286,8 +337,9 @@ export async function generateCopy(
   request: Request,
   body: Record<string, unknown>,
 ): Promise<AiCopyResult> {
-  const key = (await workerBindings()).GEMINI_API_KEY;
-  if (!key) {
+  const bindings = await workerBindings();
+  const keys = collectAiKeys(bindings);
+  if (keys.length === 0) {
     throw new HttpError(
       "Fitur AI sedang dalam konfigurasi. Coba lagi nanti atau isi deskripsi secara manual.",
       503,
@@ -326,7 +378,7 @@ export async function generateCopy(
     "Tulis bio dan promo untuk kartu nama digital bisnis ini.",
   ].join("\n");
 
-  const copy = await askGemini(key, prompt);
+  const copy = await askGemini(keys, prompt);
   await addUsed(db, quotaKey, day);
   return { ...copy, remaining: Math.max(0, limit - used - 1) };
 }

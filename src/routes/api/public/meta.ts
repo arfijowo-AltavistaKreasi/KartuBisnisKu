@@ -10,7 +10,13 @@ const DEFAULT_META = { founderSlotsUsed: 0, founderSlotsTotal: FOUNDER_SLOTS, ai
 async function aiReady(): Promise<boolean> {
   try {
     const env = await workerBindings();
-    return Boolean(env.GEMINI_API_KEY);
+    return Boolean(
+      env.Gemini_API_Key_New ||
+      env.GEMINI_API_KEY ||
+      env.KartuBisnisKu_2 ||
+      env.KartuBisnisKu_3 ||
+      env.KartuBisnisKu_4,
+    );
   } catch {
     return false;
   }

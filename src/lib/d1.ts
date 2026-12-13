@@ -10,6 +10,12 @@ export interface WorkerBindings {
   JWT_SECRET?: string;
   /** Server-side key for the Gemini API; never sent to the browser. */
   GEMINI_API_KEY?: string;
+  /** Newer Gemini key used as the main AI key. */
+  Gemini_API_Key_New?: string;
+  /** Supporting Gemini keys, tried when the main key fails. */
+  KartuBisnisKu_2?: string;
+  KartuBisnisKu_3?: string;
+  KartuBisnisKu_4?: string;
 }
 
 let capturedEnv: WorkerBindings = {};
