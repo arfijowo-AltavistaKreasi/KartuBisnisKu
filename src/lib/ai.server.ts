@@ -32,6 +32,26 @@ interface GeminiResponse {
   candidates?: { content?: { parts?: { text?: string }[] } }[];
 }
 
+/** A specific error for each Gemini status, so a bad key is not hidden behind "sibuk". */
+function geminiFailure(status: number): HttpError {
+  if (status === 400 || status === 401 || status === 403) {
+    return new HttpError(
+      `Kunci AI ditolak (kode ${status}). Minta admin memeriksa secret GEMINI_API_KEY.`,
+      503,
+    );
+  }
+  if (status === 404) {
+    return new HttpError(
+      `Model AI tidak ditemukan (kode 404). Minta admin memeriksa ${GEMINI_MODEL}.`,
+      503,
+    );
+  }
+  if (status === 429) {
+    return new HttpError("Kuota AI hari ini habis. Coba lagi besok.", 429);
+  }
+  return new HttpError(`Fitur AI sedang sibuk (kode ${status}). Coba lagi sebentar lagi.`, 502);
+}
+
 function jakartaDay(): string {
   const offset = 7 * 60 * 60 * 1000;
   return new Date(Date.now() + offset).toISOString().slice(0, 10);
@@ -100,7 +120,7 @@ async function askGemini(apiKey: string, prompt: string): Promise<{ bio: string;
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     console.error("Gemini request failed", response.status, detail.slice(0, 300));
-    throw new HttpError("Fitur AI sedang sibuk. Coba lagi sebentar lagi.", 502);
+    throw geminiFailure(response.status);
   }
 
   const payload = (await response.json()) as GeminiResponse;
@@ -188,7 +208,7 @@ async function askGeminiTheme(apiKey: string, prompt: string): Promise<CustomThe
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     console.error("Gemini theme request failed", response.status, detail.slice(0, 300));
-    throw new HttpError("Fitur AI sedang sibuk. Coba lagi sebentar lagi.", 502);
+    throw geminiFailure(response.status);
   }
 
   const payload = (await response.json()) as GeminiResponse;
