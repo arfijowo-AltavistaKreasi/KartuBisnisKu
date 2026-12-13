@@ -25,6 +25,13 @@ const EIGHT_LINKS: CardLink[] = [
   { type: "contact", value: "" },
 ];
 
+/** The full SUPER PRO card: 8 fixed buttons plus 2 custom buttons. */
+const TEN_LINKS: CardLink[] = [
+  ...EIGHT_LINKS,
+  { type: "custom", value: "c.com", label: "Katalog" },
+  { type: "custom", value: "d.com", label: "Promo" },
+];
+
 const card = (patch: Partial<CardData>): CardData => ({ ...EMPTY_CARD, ...patch });
 
 const localStorageData = new Map<string, string>();
@@ -50,42 +57,59 @@ afterEach(() => {
 });
 
 describe("templates per tier", () => {
-  it("gives FREE only Coklat Krem and Putih Grey", () => {
-    expect(templatesFor("free").map((t) => t.name)).toEqual(["Coklat Krem", "Putih Grey"]);
-  });
-
-  it("gives PRO 6 templates: the FREE ones plus 4 PRO ones", () => {
-    expect(templatesFor("pro").map((t) => t.name)).toEqual([
-      "Coklat Krem",
-      "Putih Grey",
-      "Soft Pink + Beige",
-      "Sage + Beige",
-      "Lavender + Peach",
-      "Burgundy Gold",
+  it("gives FREE only the 3 FREE designs", () => {
+    expect(templatesFor("free").map((t) => t.name)).toEqual([
+      "Minimalist Matte",
+      "Brutalist Bold",
+      "Dark Mode Carbon",
     ]);
   });
 
-  it("gives SUPER PRO 10 templates including the 4 SUPER PRO ones", () => {
+  it("gives PRO 9 templates: the FREE ones plus 6 PRO ones", () => {
+    expect(templatesFor("pro").map((t) => t.name)).toEqual([
+      "Minimalist Matte",
+      "Brutalist Bold",
+      "Dark Mode Carbon",
+      "Aurora Gradient",
+      "Glassmorphism",
+      "Holographic Foil",
+      "Neo Brutalism Pastel",
+      "Grainy Noise Texture",
+      "Soft Monochrome",
+    ]);
+  });
+
+  it("gives SUPER PRO 19 templates including the 10 new SUPER PRO ones", () => {
     const names = templatesFor("superpro").map((t) => t.name);
-    expect(names).toHaveLength(10);
-    expect(names.slice(6)).toEqual([
-      "Dark Neon Glass",
-      "Black Gold VIP",
-      "Emerald Luxury",
-      "Kuliner Bold Orange",
+    expect(names).toHaveLength(19);
+    expect(names.slice(9)).toEqual([
+      "Pastel Kawaii",
+      "Cyber Neon Blue",
+      "Marble Liquid",
+      "Pixel Art",
+      "Gold Marble",
+      "Botanical Leaf",
+      "Cyberpunk Neon",
+      "Clay 3D Pastel",
+      "Chrome Y2K",
+      "Blur Gradient",
     ]);
   });
 
   it("moves a card back to a FREE template when its tier does not include the template", () => {
-    expect(applyTierRules(card({ tier: "free", templateId: "burgundy-gold" })).templateId).toBe(
-      "coklat-krem",
+    expect(applyTierRules(card({ tier: "free", templateId: "glassmorphism" })).templateId).toBe(
+      "minimalist-matte",
     );
-    expect(applyTierRules(card({ tier: "pro", templateId: "dark-neon-glass" })).templateId).toBe(
-      "coklat-krem",
+    expect(applyTierRules(card({ tier: "pro", templateId: "cyber-neon-blue" })).templateId).toBe(
+      "minimalist-matte",
     );
-    expect(applyTierRules(card({ tier: "pro", templateId: "burgundy-gold" })).templateId).toBe(
-      "burgundy-gold",
+    expect(applyTierRules(card({ tier: "pro", templateId: "glassmorphism" })).templateId).toBe(
+      "glassmorphism",
     );
+    // A card that still points at a retired SUPER PRO template moves to the closest new design.
+    expect(
+      applyTierRules(card({ tier: "superpro", templateId: "dark-neon-glass" })).templateId,
+    ).toBe("cyber-neon-blue");
   });
 });
 
@@ -124,10 +148,31 @@ describe("local card storage", () => {
 });
 
 describe("link button limits", () => {
-  it("shows at most 3 buttons on FREE, 5 on PRO and 6 on SUPER PRO", () => {
+  it("shows at most 3 buttons on FREE, 5 on PRO and 10 on SUPER PRO", () => {
     expect(cardActions(card({ tier: "free", links: EIGHT_LINKS }))).toHaveLength(3);
     expect(cardActions(card({ tier: "pro", links: EIGHT_LINKS }))).toHaveLength(5);
-    expect(cardActions(card({ tier: "superpro", links: EIGHT_LINKS }))).toHaveLength(6);
+    expect(cardActions(card({ tier: "superpro", links: TEN_LINKS }))).toHaveLength(10);
+  });
+
+  it("keeps 8 fixed buttons plus 2 custom buttons on SUPER PRO", () => {
+    const actions = cardActions(card({ tier: "superpro", links: TEN_LINKS }));
+    expect(actions.filter((a) => a.type !== "custom")).toHaveLength(8);
+    expect(actions.filter((a) => a.type === "custom")).toHaveLength(2);
+
+    const threeCustom: CardLink[] = [
+      ...EIGHT_LINKS,
+      { type: "custom", value: "a.com", label: "A" },
+      { type: "custom", value: "b.com", label: "B" },
+      { type: "custom", value: "c.com", label: "C" },
+    ];
+    expect(
+      cardActions(card({ tier: "superpro", links: threeCustom })).filter(
+        (a) => a.type === "custom",
+      ),
+    ).toHaveLength(2);
+
+    const nineFixed: CardLink[] = [...EIGHT_LINKS, { type: "tiktok", value: "akun" }];
+    expect(cardActions(card({ tier: "superpro", links: nineFixed }))).toHaveLength(8);
   });
 
   it("never shows the same button twice", () => {
@@ -169,17 +214,29 @@ describe("fonts, button colour and extras per tier", () => {
     expect(TIER_RULES.superpro.brandFooter).toBe(false);
   });
 
-  it("keeps QR, gallery (max 4 photos) and floating WA for SUPER PRO only", () => {
+  it("gives FREE one gallery photo, PRO three and SUPER PRO six", () => {
     expect([TIER_RULES.free.qr, TIER_RULES.pro.qr, TIER_RULES.superpro.qr]).toEqual([
       false,
       false,
       true,
     ]);
     const gallery = ["a", "b", "c", "d", "e"];
-    expect(applyTierRules(card({ tier: "pro", gallery })).gallery).toEqual([]);
-    expect(applyTierRules(card({ tier: "superpro", gallery })).gallery).toHaveLength(4);
+    expect(TIER_RULES.free.maxGalleryPhotos).toBe(1);
+    expect(TIER_RULES.pro.maxGalleryPhotos).toBe(3);
+    expect(applyTierRules(card({ tier: "free", gallery })).gallery).toEqual(["a"]);
+    expect(applyTierRules(card({ tier: "pro", gallery })).gallery).toEqual(["a", "b", "c"]);
+    expect(TIER_RULES.superpro.maxGalleryPhotos).toBe(6);
+    const six = ["a", "b", "c", "d", "e", "f", "g"];
+    expect(applyTierRules(card({ tier: "superpro", gallery: six })).gallery).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+    ]);
     expect(applyTierRules(card({ tier: "pro", floatingWa: true })).floatingWa).toBe(false);
-    expect(applyTierRules(card({ tier: "superpro", floatingWa: true })).floatingWa).toBe(true);
+    expect(applyTierRules(card({ tier: "superpro", floatingWa: true })).floatingWa).toBe(false);
   });
 
   it("cuts the description at 150 characters", () => {

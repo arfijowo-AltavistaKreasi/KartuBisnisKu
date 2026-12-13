@@ -48,7 +48,7 @@ function assertCardMedia(card: CardData, planTier: Tier): void {
   if (sent > rules.maxGalleryPhotos) {
     throw new HttpError(
       rules.maxGalleryPhotos === 0
-        ? "Galeri foto hanya tersedia untuk paket SUPER PRO."
+        ? `Galeri foto belum tersedia untuk paket ${rules.label}.`
         : `Galeri foto paket ${rules.label} maksimal ${rules.maxGalleryPhotos} foto.`,
       400,
     );

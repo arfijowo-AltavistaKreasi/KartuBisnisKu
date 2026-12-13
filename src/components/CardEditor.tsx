@@ -122,10 +122,12 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
 
   const usedTypes = card.links.map((link) => link.type);
   const customCount = card.links.filter((link) => link.type === "custom").length;
+  const fixedCount = card.links.filter((link) => link.type !== "custom").length;
   const freeTypes = LINK_TYPE_ORDER.filter(
     (type) => type !== "custom" && !usedTypes.includes(type),
   );
-  const canAddLink = card.links.length < rules.maxLinks && freeTypes.length > 0;
+  const canAddLink =
+    fixedCount < rules.maxFixedLinks && card.links.length < rules.maxLinks && freeTypes.length > 0;
   const canAddCustom = card.links.length < rules.maxLinks && customCount < rules.maxCustomLinks;
 
   const setLink = (

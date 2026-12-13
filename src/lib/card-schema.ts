@@ -71,7 +71,7 @@ export const cardInput = z.object({
       }),
     )
     .max(LINK_TYPE_ORDER.length),
-  gallery: z.array(photo).max(4),
+  gallery: z.array(photo).max(6),
   qrTarget: z.enum(["wa", "ig", "page"]),
   floatingWa: z.boolean(),
   promo: z.string().max(60),

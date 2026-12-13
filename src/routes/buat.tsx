@@ -136,6 +136,46 @@ function resizePhoto(file: File, size = 360, quality = 0.82): Promise<string> {
   });
 }
 
+/** Crops a gallery photo to 3:1 and shrinks it, so a wide photo stays small. */
+function resizeWidePhoto(file: File, width = 960, quality = 0.72): Promise<string> {
+  const height = Math.round(width / 3);
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      const target = 3;
+      let sw = img.naturalWidth;
+      let sh = Math.round(sw / target);
+      if (sh > img.naturalHeight) {
+        sh = img.naturalHeight;
+        sw = Math.round(sh * target);
+      }
+      ctx?.drawImage(
+        img,
+        (img.naturalWidth - sw) / 2,
+        (img.naturalHeight - sh) / 2,
+        sw,
+        sh,
+        0,
+        0,
+        width,
+        height,
+      );
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Foto tidak bisa dibaca"));
+    };
+    img.src = url;
+  });
+}
+
 function saveContactFile(card: CardData) {
   const blob = new Blob([buildVCard(card)], { type: "text/vcard;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -273,17 +313,16 @@ function BuatPage() {
   const update = (patch: Partial<CardData>) => setCard((c) => ({ ...c, ...patch }));
 
   // Switching tier trims the card to what the new tier allows.
-  const pickTier = (tier: Tier) =>
-    setCard((c) =>
-      applyTierRules({ ...c, tier, floatingWa: TIER_RULES[tier].floatingWa || c.floatingWa }),
-    );
+  const pickTier = (tier: Tier) => setCard((c) => applyTierRules({ ...c, tier }));
 
   const usedTypes = card.links.map((l) => l.type);
   const customCount = card.links.filter((l) => l.type === "custom").length;
+  const fixedCount = card.links.filter((l) => l.type !== "custom").length;
   const freeTypes = LINK_TYPE_ORDER.filter(
     (type) => type !== "custom" && !usedTypes.includes(type),
   );
-  const canAddLink = card.links.length < rules.maxLinks && freeTypes.length > 0;
+  const canAddLink =
+    fixedCount < rules.maxFixedLinks && card.links.length < rules.maxLinks && freeTypes.length > 0;
   const canAddCustom = card.links.length < rules.maxLinks && customCount < rules.maxCustomLinks;
 
   const setLink = (
@@ -324,7 +363,9 @@ function BuatPage() {
     if (files.length > room) toast.info(`Maksimal ${rules.maxGalleryPhotos} foto.`);
     try {
       const photos = await Promise.all(
-        files.slice(0, Math.max(room, 0)).map((f) => resizePhoto(f, 480, 0.78)),
+        files
+          .slice(0, Math.max(room, 0))
+          .map((f) => (template.wideGallery ? resizeWidePhoto(f) : resizePhoto(f, 480, 0.78))),
       );
       setCard((c) => ({
         ...c,
@@ -698,7 +739,7 @@ function BuatPage() {
             <p className="mt-2 text-xs text-muted-foreground">
               Tombol custom memakai nama dan link tujuanmu sendiri. Paket FREE tidak bisa memakai
               tombol custom; PRO sampai {TIER_RULES.pro.maxCustomLinks} tombol, SUPER PRO sampai{" "}
-              {TIER_RULES.superpro.maxCustomLinks} tombol.
+              {TIER_RULES.superpro.maxCustomLinks} tombol custom.
             </p>
             {card.links.length >= rules.maxLinks && (
               <LockedNote>
@@ -783,25 +824,29 @@ function BuatPage() {
             )}
           </section>
 
-          {card.tier === "superpro" && (
-            <section aria-labelledby="fitur-superpro" className={SECTION}>
-              <h2 id="fitur-superpro" className={HEADING}>
-                Fitur SUPER PRO
-              </h2>
-
-              <div className="mt-4 flex items-baseline justify-between gap-3">
-                <p className="text-sm font-medium text-foreground">
+          {rules.maxGalleryPhotos > 0 && (
+            <section aria-labelledby="galeri" className={SECTION}>
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 id="galeri" className={HEADING}>
                   {template.galleryTitle ?? "Galeri Foto"}
-                </p>
+                </h2>
                 <span className="text-sm tabular-nums text-muted-foreground">
                   {card.gallery.length}/{rules.maxGalleryPhotos}
                 </span>
               </div>
-              <div className="mt-2 grid grid-cols-4 gap-2">
+              <div
+                className={cn(
+                  "mt-3 grid gap-2",
+                  template.wideGallery ? "grid-cols-1" : "grid-cols-3",
+                )}
+              >
                 {card.gallery.map((src, i) => (
                   <div
                     key={i}
-                    className="relative aspect-square overflow-hidden rounded-lg border border-border"
+                    className={cn(
+                      "relative overflow-hidden rounded-lg border border-border",
+                      template.wideGallery ? "aspect-[3/1]" : "aspect-square",
+                    )}
                   >
                     <img
                       src={src}
@@ -823,7 +868,10 @@ function BuatPage() {
                 {card.gallery.length < rules.maxGalleryPhotos && (
                   <label
                     htmlFor="gallery"
-                    className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-input text-xs font-semibold text-muted-foreground hover:border-primary/50"
+                    className={cn(
+                      "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-input text-xs font-semibold text-muted-foreground hover:border-primary/50",
+                      template.wideGallery ? "aspect-[3/1]" : "aspect-square",
+                    )}
                   >
                     <ImagePlus className="size-5" aria-hidden />
                     Tambah
@@ -833,14 +881,24 @@ function BuatPage() {
               <input
                 id="gallery"
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp"
                 multiple
                 onChange={onGallery}
                 className="sr-only"
               />
               <p className="mt-2 text-xs text-muted-foreground">
-                Maksimal 4 foto: portfolio, menu, atau produk.
+                {template.wideGallery
+                  ? `Maksimal ${rules.maxGalleryPhotos} foto landscape 3:1 (contoh 1200 x 400 px). Format PNG, JPG, JPEG, atau WebP.`
+                  : `Maksimal ${rules.maxGalleryPhotos} foto persegi 1:1: portfolio, menu, atau produk. Format PNG, JPG, JPEG, atau WebP.`}
               </p>
+            </section>
+          )}
+
+          {card.tier === "superpro" && (
+            <section aria-labelledby="fitur-superpro" className={SECTION}>
+              <h2 id="fitur-superpro" className={HEADING}>
+                Fitur SUPER PRO
+              </h2>
 
               {template.promoBanner && (
                 <div className="mt-5 grid gap-1.5">
@@ -880,21 +938,6 @@ function BuatPage() {
                   di-download di halaman kartu.
                 </p>
               </div>
-
-              <label className="mt-5 grid min-h-14 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border border-border px-4 py-3">
-                <input
-                  type="checkbox"
-                  checked={card.floatingWa}
-                  onChange={(e) => update({ floatingWa: e.target.checked })}
-                  className="size-5 accent-primary"
-                />
-                <span className="min-w-0 text-sm">
-                  <span className="block font-semibold text-foreground">Tombol WA Melayang</span>
-                  <span className="block text-muted-foreground">
-                    Tampil di pojok kanan bawah kartu, memakai nomor dari tombol Chat WhatsApp.
-                  </span>
-                </span>
-              </label>
             </section>
           )}
 

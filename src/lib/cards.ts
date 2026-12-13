@@ -86,7 +86,7 @@ export const EMPTY_CARD: CardData = {
   ],
   gallery: [],
   qrTarget: "page",
-  floatingWa: true,
+  floatingWa: false,
   promo: "",
   customTheme: EMPTY_CUSTOM_THEME,
 };
@@ -96,7 +96,7 @@ export const DEMO_CARDS: CardData[] = [
     ...EMPTY_CARD,
     slug: "warung-soto",
     tier: "free",
-    templateId: "coklat-krem",
+    templateId: "minimalist-matte",
     fullName: "Pak Slamet Riyadi",
     businessName: "Warung Soto Pak Slamet",
     role: "Pemilik",
@@ -113,7 +113,7 @@ export const DEMO_CARDS: CardData[] = [
     ...EMPTY_CARD,
     slug: "barbershop",
     tier: "superpro",
-    templateId: "dark-neon-glass",
+    templateId: "cyber-neon-blue",
     font: "oswald",
     fullName: "Rizky Pratama",
     businessName: "Gentle Cut Barbershop",
@@ -135,7 +135,7 @@ export const DEMO_CARDS: CardData[] = [
     ...EMPTY_CARD,
     slug: "laundry",
     tier: "pro",
-    templateId: "sage-beige",
+    templateId: "aurora-gradient",
     font: "montserrat",
     fullName: "Ibu Dewi Lestari",
     businessName: "Bersih Kilat Laundry",
@@ -282,6 +282,7 @@ export function applyTierRules(card: CardData): CardData {
   const template = getTemplate(card.templateId);
   const seen = new Set<LinkType>();
   let customCount = 0;
+  let fixedCount = 0;
   const links = card.links
     .filter((l) => {
       // A card may show one button per type, but several custom buttons.
@@ -291,7 +292,9 @@ export function applyTierRules(card: CardData): CardData {
         return true;
       }
       if (seen.has(l.type)) return false;
+      if (fixedCount >= rules.maxFixedLinks) return false;
       seen.add(l.type);
+      fixedCount += 1;
       return true;
     })
     .slice(0, rules.maxLinks);

@@ -10,6 +10,12 @@ interface Props {
   /** Preview cards show the download button but it does nothing. */
   interactive?: boolean;
   fileName?: string;
+  /** Colours the template gives the QR block; white with a dark button when absent. */
+  panel?: { bg: string; text: string; buttonBg: string; buttonText: string };
+  /** "row": code beside the text. "stack": code above the text, all centred. */
+  layout?: "row" | "stack";
+  /** Title above the description; "Scan QR Saya" when absent. */
+  title?: string;
 }
 
 function buildMatrix(value: string, level: "M" | "Q" = "M") {
@@ -60,6 +66,9 @@ export function CardQr({
   compact = false,
   interactive = true,
   fileName = "qr-kartubisnisku.png",
+  panel,
+  layout = "row",
+  title = "Scan QR Saya",
 }: Props) {
   const { path, box } = useMemo(() => {
     const { count, isDark } = buildMatrix(value);
@@ -72,13 +81,27 @@ export function CardQr({
   // The 4-module quiet zone shrinks the drawn modules, so the on-screen SVG grows a little.
   const px = compact ? 96 : 136;
   const btn =
-    "mt-2 inline-flex items-center gap-1.5 rounded-full bg-neutral-900 font-semibold text-white " +
+    "mt-2 inline-flex items-center gap-1.5 rounded-full font-semibold " +
     (compact ? "min-h-7 px-3 text-[11px]" : "min-h-10 px-4 text-sm");
+  const btnStyle = {
+    background: panel?.buttonBg ?? "#171717",
+    color: panel?.buttonText ?? "#FFFFFF",
+  };
+
+  const stacked = layout === "stack";
 
   return (
     <div
-      className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl bg-white p-3 text-left shadow-md"
-      style={{ color: "#1A1A1A", fontFamily: '"Poppins", system-ui, sans-serif' }}
+      className={
+        stacked
+          ? "flex w-full flex-col items-center gap-2 rounded-2xl p-4 text-center shadow-md"
+          : "grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl p-3 text-left shadow-md"
+      }
+      style={{
+        background: panel?.bg ?? "#FFFFFF",
+        color: panel?.text ?? "#1A1A1A",
+        fontFamily: '"Poppins", system-ui, sans-serif',
+      }}
     >
       <svg
         role="img"
@@ -88,7 +111,15 @@ export function CardQr({
         height={px}
         shapeRendering="crispEdges"
         className="shrink-0"
-        style={{ width: px, height: px }}
+        style={{
+          width: px,
+          height: px,
+          // A QR must sit on white: some template panels are dark.
+          background: "#FFFFFF",
+          padding: 6,
+          borderRadius: 8,
+          boxSizing: "content-box",
+        }}
       >
         <path d={path} fill="#000000" />
       </svg>
@@ -98,13 +129,9 @@ export function CardQr({
             compact ? "text-sm font-bold leading-tight" : "text-base font-bold leading-tight"
           }
         >
-          Scan QR Saya
+          {title}
         </p>
-        <p
-          className={
-            compact ? "mt-0.5 text-[11px] text-neutral-600" : "mt-0.5 text-xs text-neutral-600"
-          }
-        >
+        <p className={compact ? "mt-0.5 text-[11px] opacity-80" : "mt-0.5 text-xs opacity-80"}>
           {description}
         </p>
         {interactive ? (
@@ -112,12 +139,13 @@ export function CardQr({
             type="button"
             onClick={() => downloadQrPng(value, fileName)}
             className={`${btn} cursor-pointer`}
+            style={btnStyle}
           >
             <Download className="size-3.5 shrink-0" aria-hidden />
             Download
           </button>
         ) : (
-          <span className={btn}>
+          <span className={btn} style={btnStyle}>
             <Download className="size-3.5 shrink-0" aria-hidden />
             Download
           </span>
