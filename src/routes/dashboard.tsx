@@ -21,7 +21,12 @@ export const Route = createFileRoute("/dashboard")({
         content: "Kelola data administrasi KartuBisnisKu di Cloudflare D1.",
       },
       { name: "robots", content: "noindex" },
+      { name: "theme-color", content: "#0f172a" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Admin KBK" },
     ],
+    links: [{ rel: "manifest", href: "/dashboard-manifest.json" }],
   }),
   component: DashboardPage,
 });
@@ -122,6 +127,23 @@ function DashboardPage() {
     newPassword: "",
     confirmPassword: "",
   });
+  const [installPrompt, setInstallPrompt] = useState<
+    (Event & { prompt: () => Promise<void> }) | null
+  >(null);
+
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw-dashboard.js").catch(() => undefined);
+      });
+    }
+    const handler = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as Event & { prompt: () => Promise<void> });
+    };
+    window.addEventListener("beforeinstallprompt", handler);
+    return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
 
   const database = data ?? EMPTY_DATABASE;
   const users = database.users;
@@ -403,6 +425,18 @@ function DashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {installPrompt ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={async () => {
+                  await installPrompt.prompt();
+                  setInstallPrompt(null);
+                }}
+              >
+                Install App
+              </Button>
+            ) : null}
             <Button type="button" variant="outline" onClick={() => void loadDatabase()}>
               Muat ulang
             </Button>
