@@ -16,6 +16,14 @@ export function useMyCard(userId: string | undefined, enabled = true) {
   });
 }
 
+export interface CardStatsDay {
+  /** Jakarta date, YYYY-MM-DD. */
+  date: string;
+  views: number;
+  qrScans: number;
+  clicks: number;
+}
+
 export interface CardStats {
   /** All visits since the card was published. */
   viewsTotal: number;
@@ -26,6 +34,8 @@ export interface CardStats {
   qrScansWeek: number;
   /** Clicks per button in the last 7 days; custom buttons use "custom:<label>". */
   clicks: Record<string, number>;
+  /** Seven rows, oldest first. */
+  daily: CardStatsDay[];
 }
 
 /** PRO and SUPER PRO; the API refuses the FREE plan. */

@@ -11,7 +11,7 @@ import {
 } from "./d1";
 import { SITE_URL } from "./brand";
 import type { Membership } from "./pricing";
-import { PROMO58_NAME, type PaidTier, type Tier } from "./templates";
+import { FOUNDER_SLOTS, PROMO58_NAME, type PaidTier, type Tier } from "./templates";
 
 export const SESSION_COOKIE = "kb_session";
 const SESSION_DAYS = 30;
@@ -335,7 +335,7 @@ export async function requestUpgradeForUser(
 
   const db = await getDB();
   const founderUsed = await founderSlotsUsed(db);
-  const founder = founderUsed < 58;
+  const founder = founderUsed < FOUNDER_SLOTS;
   const { offerFor } = await import("./pricing");
   const offer = offerFor(tier, founder);
   const now = nowIso();

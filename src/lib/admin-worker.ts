@@ -41,8 +41,10 @@ export async function handleAdminWorkerRequest(
     }
 
     if (isAdminApi) {
+      // The dashboard needs a clear next step, not only an error: send the login page back.
+      const loginUrl = `/admin/login?redirect=${encodeURIComponent(url.pathname + url.search)}`;
       return Response.json(
-        { error: "Akses Ditolak - Login Admin Diperlukan." },
+        { error: "Akses Ditolak - Login Admin Diperlukan.", loginUrl },
         { status: 403, headers: { "Cache-Control": "no-store" } },
       );
     }

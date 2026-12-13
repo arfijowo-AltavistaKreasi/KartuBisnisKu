@@ -198,7 +198,7 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
           </span>
         </div>
         <p className="text-sm text-muted-foreground">
-          Pilih desain lain, lalu tekan Simpan Perubahan. Link dan QR Evergreen kamu tidak berubah.
+          Pilih desain lain, lalu tekan Simpan Perubahan. Link kartu kamu tidak berubah.
         </p>
         <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">
           {templatesFor(tier).map((template) => (

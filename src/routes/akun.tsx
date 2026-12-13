@@ -9,6 +9,7 @@ import { CardEditor, TemplateTile } from "@/components/CardEditor";
 import { downloadQrPng } from "@/components/CardQr";
 import { FounderCounter } from "@/components/FounderCounter";
 import { PaymentDialog } from "@/components/PaymentDialog";
+import { ShareStoryButton } from "@/components/ShareStoryButton";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import { cardUrl } from "@/lib/brand";
@@ -74,6 +75,13 @@ function buttonName(key: string): string {
   return LINK_TYPES[key as keyof typeof LINK_TYPES]?.label ?? key;
 }
 
+/** "Sen" or "Sel" for a Jakarta date (YYYY-MM-DD). */
+function dayLabel(date: string): string {
+  return new Intl.DateTimeFormat("id-ID", { weekday: "short", timeZone: "UTC" }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+}
+
 function AkunPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -90,6 +98,9 @@ function AkunPage() {
   const paidTier: PaidTier | null = tier === "pro" || tier === "superpro" ? tier : null;
   const stats = useCardStats(user?.id, tier !== "free");
   const clickRows = Object.entries(stats.data?.clicks ?? {}).sort((a, b) => b[1] - a[1]);
+  const daily = stats.data?.daily ?? [];
+  const dailyPeak = Math.max(1, ...daily.map((row) => Math.max(row.views, row.qrScans)));
+  const weekClicks = daily.reduce((total, row) => total + row.clicks, 0);
   const expired = Boolean(m && m.tier !== "free" && tier === "free");
 
   return (
@@ -186,6 +197,7 @@ function AkunPage() {
                     Perpanjang Paket
                   </Button>
                 )}
+                {myCard.data && <ShareStoryButton card={myCard.data} className={BTN_OUTLINE} />}
               </div>
             </section>
 
@@ -259,11 +271,16 @@ function AkunPage() {
               </section>
             )}
 
-            {paidTier && myCard.data && (
+            {tier === "superpro" && myCard.data && (
               <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-                <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
-                  QR Evergreen
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
+                    QR Evergreen
+                  </h2>
+                  <span className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                    SUPER PRO
+                  </span>
+                </div>
                 <p className="text-sm text-muted-foreground">
                   QR ini menuju link permanen kartumu. Cetak sekali, tetap berlaku walau data kartu
                   berubah.
@@ -317,10 +334,49 @@ function AkunPage() {
                         </div>
                       ))}
                     </dl>
-                    <p className="text-xs text-zinc-500">
-                      Total kunjungan {stats.data?.viewsTotal ?? 0} &middot; scan QR 7 hari terakhir{" "}
-                      {stats.data?.qrScansWeek ?? 0}.
-                    </p>
+                    <div className="grid gap-2 rounded-2xl bg-zinc-50 p-3">
+                      <p className="text-sm font-semibold text-zinc-900">7 hari terakhir</p>
+                      <div
+                        className="grid grid-cols-7 gap-1.5"
+                        role="img"
+                        aria-label={`Kunjungan per hari: ${daily.map((row) => `${dayLabel(row.date)} ${row.views}`).join(", ")}`}
+                      >
+                        {daily.map((row) => (
+                          <div key={row.date} className="grid justify-items-center gap-1">
+                            <div className="flex h-24 w-full items-end justify-center gap-0.5">
+                              <div
+                                className="w-1/2 rounded-t bg-emerald-600"
+                                style={{ height: `${Math.round((row.views / dailyPeak) * 100)}%` }}
+                              />
+                              <div
+                                className="w-1/2 rounded-t bg-zinc-900/70"
+                                style={{
+                                  height: `${Math.round((row.qrScans / dailyPeak) * 100)}%`,
+                                }}
+                              />
+                            </div>
+                            <span className="text-[10px] font-semibold text-zinc-500">
+                              {dayLabel(row.date)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-600">
+                        <span className="inline-flex items-center gap-1">
+                          <span className="size-2 rounded-full bg-emerald-600" aria-hidden />
+                          Kunjungan
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="size-2 rounded-full bg-zinc-900/70" aria-hidden />
+                          Scan QR
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-500">
+                        Total kunjungan {stats.data?.viewsTotal ?? 0} &middot; 7 hari:{" "}
+                        {stats.data?.viewsWeek ?? 0} kunjungan, {stats.data?.qrScansWeek ?? 0} scan
+                        QR, {weekClicks} klik tombol.
+                      </p>
+                    </div>
                     <div className="grid gap-2">
                       <p className="text-sm font-semibold text-zinc-900">
                         Klik per tombol (7 hari)

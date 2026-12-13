@@ -359,6 +359,15 @@ export async function trackCardEvent(request: Request): Promise<Response> {
   return jsonResponse({ ok: true });
 }
 
+export interface CardStatsDay {
+  /** Jakarta date, YYYY-MM-DD. */
+  date: string;
+  views: number;
+  qrScans: number;
+  /** Button taps that are not a QR scan. */
+  clicks: number;
+}
+
 export interface CardStats {
   viewsTotal: number;
   viewsToday: number;
@@ -367,6 +376,8 @@ export interface CardStats {
   qrScansWeek: number;
   /** Clicks per button in the last 7 days; custom buttons use "custom:<label>". */
   clicks: Record<string, number>;
+  /** Seven rows, oldest first, so the owner sees visits, QR scans and link taps per day. */
+  daily: CardStatsDay[];
 }
 
 /** Statistics of the caller's own card; PRO gets the basics, SUPER PRO everything. */
@@ -386,6 +397,7 @@ export async function cardStatsOf(user: AppUser): Promise<CardStats> {
     qrScans: 0,
     qrScansWeek: 0,
     clicks: {},
+    daily: [],
   };
   if (!card) return empty;
 
@@ -396,7 +408,7 @@ export async function cardStatsOf(user: AppUser): Promise<CardStats> {
   ).toISOString();
   const weekStart = new Date(new Date(dayStart).getTime() - 6 * 86_400_000).toISOString();
 
-  const [views, clicks] = await Promise.all([
+  const [views, clicks, perDay] = await Promise.all([
     db
       .prepare(
         `SELECT COUNT(*) AS total,
@@ -416,6 +428,20 @@ export async function cardStatsOf(user: AppUser): Promise<CardStats> {
       )
       .bind(weekStart, card.slug)
       .all<{ button: string; total: number; week_total: number | null }>(),
+    // One row per Jakarta day: visits, QR scans and the other button taps.
+    db
+      .prepare(
+        `SELECT date(created_at, '+7 hours') AS day,
+           SUM(CASE WHEN kind = 'view' THEN 1 ELSE 0 END) AS views,
+           SUM(CASE WHEN kind = 'click' AND button = ? THEN 1 ELSE 0 END) AS qr_scans,
+           SUM(CASE WHEN kind = 'click' AND (button IS NULL OR button <> ?) THEN 1 ELSE 0 END)
+             AS link_clicks
+         FROM card_analytics
+         WHERE slug = ? AND created_at >= ?
+         GROUP BY day`,
+      )
+      .bind(QR_SCAN_KEY, QR_SCAN_KEY, card.slug, weekStart)
+      .all<{ day: string; views: number; qr_scans: number | null; link_clicks: number | null }>(),
   ]);
 
   const counts: Record<string, number> = {};
@@ -430,6 +456,20 @@ export async function cardStatsOf(user: AppUser): Promise<CardStats> {
     }
     counts[row.button] = Number(row.week_total ?? 0);
   }
+  const byDay = new Map((perDay.results ?? []).map((row) => [row.day, row] as const));
+  const todayIndex = Math.floor((Date.now() + jakartaOffset) / 86_400_000);
+  const daily: CardStatsDay[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const date = new Date((todayIndex - i) * 86_400_000).toISOString().slice(0, 10);
+    const row = byDay.get(date);
+    daily.push({
+      date,
+      views: Number(row?.views ?? 0),
+      qrScans: Number(row?.qr_scans ?? 0),
+      clicks: Number(row?.link_clicks ?? 0),
+    });
+  }
+
   return {
     viewsTotal: Number(views?.total ?? 0),
     viewsToday: Number(views?.day_total ?? 0),
@@ -437,5 +477,6 @@ export async function cardStatsOf(user: AppUser): Promise<CardStats> {
     qrScans,
     qrScansWeek,
     clicks: counts,
+    daily,
   };
 }

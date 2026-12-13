@@ -79,8 +79,8 @@ const FAQ: { q: string; a: string }[] = [
     a: "Semua paket berbayar (PRO & SUPER PRO) dibayar per tahun (1 kali bayar untuk masa aktif 365 hari penuh), bukan biaya langganan bulanan.",
   },
   {
-    q: "Apa bedanya QR Code biasa dengan QR Evergreen di paket berbayar?",
-    a: "QR Evergreen mengarah ke link permanen kartumu (kartubisnisku.my.id/k/namabisnis). Artinya, jika suatu saat kamu mengganti nomor WA, foto, atau desain kartu di halaman Kelola Akun, QR Code yang sudah terlanjur dicetak di kemasan atau spanduk tidak perlu diganti.",
+    q: "Apa bedanya QR Code biasa dengan QR Evergreen?",
+    a: "QR Evergreen hanya ada di paket SUPER PRO. QR ini mengarah ke link permanen kartumu (kartubisnisku.my.id/k/namabisnis). Artinya, jika suatu saat kamu mengganti nomor WA, foto, atau desain kartu di halaman Kelola Akun, QR Code yang sudah terlanjur dicetak di kemasan atau spanduk tidak perlu diganti. Paket PRO mendapat tombol link, template, dan warna tombol, tanpa QR.",
   },
   {
     q: "Apakah pilihan template kartu akan bertambah di masa depan?",
@@ -190,7 +190,7 @@ function Index() {
             </h2>
             <p className="mx-auto mt-2 max-w-2xl text-sm text-zinc-500 sm:text-base">
               Mulai gratis selamanya, lalu naik ke PRO atau SUPER PRO saat bisnismu butuh lebih
-              banyak tombol, template, dan QR Evergreen.
+              banyak tombol dan template. QR Evergreen hanya di SUPER PRO.
             </p>
           </div>
 

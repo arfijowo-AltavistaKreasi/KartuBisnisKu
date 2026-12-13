@@ -69,6 +69,19 @@ export function useFounderSlotsUsed() {
   });
 }
 
+/** Whether the Worker has the AI key; undefined while loading. */
+export function useAiEnabled(): boolean | undefined {
+  const query = useQuery({
+    queryKey: ["ai-enabled"],
+    queryFn: async () => {
+      const meta = await apiRequest<{ aiEnabled?: boolean }>("/api/public/meta");
+      return meta.aiEnabled === true;
+    },
+    staleTime: 5 * 60_000,
+  });
+  return query.data;
+}
+
 /**
  * Stores the order with status PENDING and marks the user "Menunggu Verifikasi".
  * Returns the order ID that goes into the WhatsApp confirmation.
