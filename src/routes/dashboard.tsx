@@ -36,7 +36,8 @@ type AdminTab =
   | "reports"
   | "expiring"
   | "broadcasts"
-  | "logs";
+  | "logs"
+  | "profile";
 
 type TierFilter = "all" | "free" | "pro" | "superpro" | "founder";
 type TierChoice = "free" | "pro" | "superpro" | "founder";
@@ -52,6 +53,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: "expiring", label: "Mau Expired" },
   { id: "broadcasts", label: "Broadcast" },
   { id: "logs", label: "Log" },
+  { id: "profile", label: "Profil Admin" },
 ];
 
 const FORBIDDEN_TERMS = ["judi", "slot", "gacor", "pinjol", "togel", "porn", "penipuan"];
@@ -114,6 +116,12 @@ function DashboardPage() {
   const [reportForm, setReportForm] = useState({ reporter: "", reportedCard: "", reason: "" });
   const [ticketForm, setTicketForm] = useState({ email: "", subject: "", message: "" });
   const [broadcastForm, setBroadcastForm] = useState({ title: "", body: "" });
+  const [adminProfile, setAdminProfile] = useState<{ email: string; name: string } | null>(null);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
 
   const database = data ?? EMPTY_DATABASE;
   const users = database.users;
@@ -179,6 +187,15 @@ function DashboardPage() {
 
   useEffect(() => {
     void loadDatabase();
+    void fetch("/dashboard/api/me", { credentials: "include", cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return (await response.json()) as { email: string; name: string };
+      })
+      .then((profile) => {
+        if (profile) setAdminProfile(profile);
+      })
+      .catch(() => undefined);
   }, [loadDatabase]);
 
   async function runAction(action: AdminAction, successMessage: string): Promise<boolean> {
@@ -281,6 +298,34 @@ function DashboardPage() {
     ).then((saved) => {
       if (saved) setBroadcastForm({ title: "", body: "" });
     });
+  }
+
+  async function submitPassword(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      toast.error("Konfirmasi password baru tidak cocok.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await fetch("/dashboard/api/password", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword,
+        }),
+      });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(payload.error || "Password gagal diperbarui.");
+      toast.success("Password admin diperbarui.");
+      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Password gagal diperbarui.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function exportDatabase(): void {
@@ -1123,6 +1168,61 @@ function DashboardPage() {
                 ))
               )}
             </div>
+          </Panel>
+        )}
+
+        {activeTab === "profile" && (
+          <Panel title="Profil Admin">
+            <div className="grid gap-3 rounded-xl border border-border p-4">
+              <p className="text-sm">
+                <span className="font-semibold">Nama: </span>
+                {adminProfile?.name ?? "-"}
+              </p>
+              <p className="text-sm">
+                <span className="font-semibold">Email: </span>
+                {adminProfile?.email ?? "-"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Semua admin memiliki wewenang yang sama. Gunakan email dan password akun ini untuk
+                masuk ke dashboard.
+              </p>
+            </div>
+            <form
+              className="grid gap-3 rounded-xl border border-border p-4"
+              onSubmit={submitPassword}
+            >
+              <h3 className="font-semibold">Ubah Password</h3>
+              <Field
+                label="Password lama"
+                type="password"
+                required
+                value={passwordForm.currentPassword}
+                onChange={(value) =>
+                  setPasswordForm((current) => ({ ...current, currentPassword: value }))
+                }
+              />
+              <Field
+                label="Password baru"
+                type="password"
+                required
+                value={passwordForm.newPassword}
+                onChange={(value) =>
+                  setPasswordForm((current) => ({ ...current, newPassword: value }))
+                }
+              />
+              <Field
+                label="Konfirmasi password baru"
+                type="password"
+                required
+                value={passwordForm.confirmPassword}
+                onChange={(value) =>
+                  setPasswordForm((current) => ({ ...current, confirmPassword: value }))
+                }
+              />
+              <Button className="w-fit" disabled={busy}>
+                Simpan Password Baru
+              </Button>
+            </form>
           </Panel>
         )}
 

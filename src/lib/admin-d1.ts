@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createPasswordRecord, verifyPassword } from "./d1";
 
 export interface D1Result<T = unknown> {
   results: T[];
@@ -424,6 +425,102 @@ export async function ensureAdminTables(database: D1Database): Promise<void> {
   optionalTablesReady = true;
 }
 
+const ADMIN_ACCOUNTS = [
+  { email: "altavista.kreasi@gmail.com", name: "ADMIN 1" },
+  { email: "arfijowo@gmail.com", name: "ADMIN 2" },
+  { email: "arfijowo.2@gmail.com", name: "ADMIN 3" },
+];
+const ADMIN_SEED_PASSWORD = "admin1234567890";
+
+/** Makes sure the three named admin accounts exist in app_users and can log in. */
+export async function ensureAdminAccounts(database: D1Database): Promise<void> {
+  const now = nowIso();
+  for (const account of ADMIN_ACCOUNTS) {
+    const existing = await database
+      .prepare("SELECT id, name FROM app_users WHERE email = ?")
+      .bind(account.email)
+      .first<{ id: string; name: string }>();
+    if (!existing) {
+      const { hash, salt } = await createPasswordRecord(ADMIN_SEED_PASSWORD);
+      await database
+        .prepare(
+          `INSERT INTO app_users
+            (id, email, name, business, password_hash, password_salt, tier, status,
+             is_admin, is_founder, warnings, card_status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'free', 'active', 1, 0, 0, 'active', ?, ?)`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          account.email,
+          account.name,
+          "KartuBisnisKu",
+          hash,
+          salt,
+          now,
+          now,
+        )
+        .run();
+    } else {
+      await database
+        .prepare(
+          `UPDATE app_users SET is_admin = 1,
+             name = CASE WHEN name = '' THEN ? ELSE name END,
+             updated_at = ? WHERE email = ?`,
+        )
+        .bind(account.name, now, account.email)
+        .run();
+    }
+  }
+}
+
+export async function getAdminProfile(
+  database: D1Database,
+  email: string,
+): Promise<{ email: string; name: string }> {
+  const row = await database
+    .prepare("SELECT name FROM app_users WHERE email = ?")
+    .bind(email)
+    .first<{ name: string }>();
+  return { email, name: row?.name?.trim() || email.split("@")[0] || "Admin" };
+}
+
+export async function changeAdminPassword(
+  database: D1Database,
+  email: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  const row = await database
+    .prepare("SELECT password_hash, password_salt FROM app_users WHERE email = ?")
+    .bind(email)
+    .first<{ password_hash: string; password_salt: string }>();
+  if (!row) {
+    throw new AdminApiError(
+      "Akun admin ini tidak tersimpan di app_users. Ubah lewat secret ADMIN_USERS.",
+      404,
+    );
+  }
+  if (!(await verifyPassword(currentPassword, row.password_hash, row.password_salt))) {
+    throw new AdminApiError("Password lama salah.", 401);
+  }
+  const { hash, salt } = await createPasswordRecord(newPassword);
+  const now = nowIso();
+  await database
+    .prepare(
+      "UPDATE app_users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE email = ?",
+    )
+    .bind(hash, salt, now, email)
+    .run();
+  await addLog(
+    database,
+    email,
+    "ADMIN PASSWORD CHANGE",
+    "admin",
+    email,
+    "Password admin diperbarui",
+  );
+}
+
 export async function addLog(
   database: D1Database,
   actorEmail: string,
@@ -521,6 +618,35 @@ export async function handleAdminApiRequest(
       }
 
       await applyAdminAction(database, parsed.data, actorEmail);
+      return jsonResponse({ success: true });
+    }
+
+    if (request.method === "GET" && url.pathname === `${apiBase}/me`) {
+      return jsonResponse(await getAdminProfile(database, actorEmail));
+    }
+
+    if (request.method === "POST" && url.pathname === `${apiBase}/password`) {
+      let payload: unknown;
+      try {
+        payload = await request.json();
+      } catch {
+        throw new AdminApiError("Request body must be valid JSON.", 400);
+      }
+      const parsed = z
+        .object({
+          currentPassword: z.string().min(1).max(200),
+          newPassword: z.string().min(8).max(128),
+        })
+        .safeParse(payload);
+      if (!parsed.success) {
+        throw new AdminApiError("Password baru minimal 8 karakter.", 400);
+      }
+      await changeAdminPassword(
+        database,
+        actorEmail,
+        parsed.data.currentPassword,
+        parsed.data.newPassword,
+      );
       return jsonResponse({ success: true });
     }
 

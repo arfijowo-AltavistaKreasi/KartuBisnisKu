@@ -187,11 +187,6 @@ async function authenticateAdmin(
     };
   }
 
-  const users = parseAdminUsers(environment.ADMIN_USERS);
-  if (Object.prototype.hasOwnProperty.call(users, email) && users[email] === password) {
-    return { ok: true, email };
-  }
-
   const database = environment.DB;
   if (database) {
     try {
@@ -215,6 +210,11 @@ async function authenticateAdmin(
     } catch (error) {
       console.error("Admin login D1 check failed", error);
     }
+  }
+
+  const users = parseAdminUsers(environment.ADMIN_USERS);
+  if (Object.prototype.hasOwnProperty.call(users, email) && users[email] === password) {
+    return { ok: true, email };
   }
 
   if (Object.keys(users).length > 0) {
