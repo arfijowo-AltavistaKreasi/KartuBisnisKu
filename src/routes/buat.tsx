@@ -169,7 +169,10 @@ function TemplateTile({
       )}
     >
       <span
-        className="relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 px-3"
+        className={cn(
+          "relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 px-3 overflow-hidden",
+          t.className,
+        )}
         style={{ background: t.background }}
       >
         <span

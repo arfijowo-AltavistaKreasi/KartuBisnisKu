@@ -180,6 +180,8 @@ export interface CardTemplate {
   promoBanner?: boolean;
   /** Exact gradient of the top ribbon; when empty the ribbon follows the ring colour. */
   bannerBg?: string;
+  /** Extra CSS classes applied to the card root, e.g. texture layers. */
+  className?: string;
 }
 
 const blob = (size: string, at: string, colour: string) =>
@@ -188,22 +190,19 @@ const blob = (size: string, at: string, colour: string) =>
 const COKLAT_KREM: CardTemplate = {
   id: "coklat-krem",
   name: "Coklat Krem",
-  palette: "Coklat Pastel + Krem",
+  palette: "Abu Sejuk + Tetesan Air",
   tier: "free",
-  background: [
-    blob("70% 38%", "0% 0%", "#DDBE9F"),
-    blob("60% 34%", "100% 34%", "#EAD6BF"),
-    blob("75% 40%", "15% 100%", "#CFA985"),
-    "#F7EFE4",
-  ].join(", "),
-  text: "#4A2F1B",
-  muted: "#7E624A",
-  ring: "#8B5E3C",
-  primaryBg: "#7A4E2D",
-  primaryText: "#FFF8EF",
-  buttonBg: "rgba(255,255,255,0.68)",
-  buttonText: "#5A3A22",
-  buttonBorder: "rgba(122,78,45,0.3)",
+  className: "card-template-free template-free-1",
+  background: "#F1F5F9",
+  text: "#0F172A",
+  muted: "#334155",
+  ring: "#0F172A",
+  accent: "#0F172A",
+  primaryBg: "#0F172A",
+  primaryText: "#FFFFFF",
+  buttonBg: "#0F172A",
+  buttonText: "#FFFFFF",
+  buttonBorder: "#0F172A",
   headingWeight: 700,
   radius: "1rem",
 };
@@ -213,25 +212,19 @@ export const TEMPLATES: CardTemplate[] = [
   {
     id: "putih-grey",
     name: "Putih Grey",
-    palette: "Putih + Marmer Abu Lembut",
+    palette: "Hitam + Garis Gelombang",
     tier: "free",
-    background: [
-      "linear-gradient(115deg, transparent 38%, rgba(150,156,168,0.20) 45%, transparent 53%)",
-      "linear-gradient(68deg, transparent 56%, rgba(150,156,168,0.15) 63%, transparent 71%)",
-      "linear-gradient(140deg, transparent 12%, rgba(170,175,185,0.14) 18%, transparent 25%)",
-      blob("60% 40%", "92% 0%", "#E3E5EA"),
-      blob("65% 45%", "0% 100%", "#DADDE3"),
-      "#FAFAFA",
-    ].join(", "),
-    text: "#1F2328",
-    muted: "#646B76",
-    ring: "#9CA3AF",
-    accent: "#4B5563",
-    primaryBg: "#2B2F36",
-    primaryText: "#FFFFFF",
-    buttonBg: "rgba(255,255,255,0.85)",
-    buttonText: "#2B2F36",
-    buttonBorder: "#D1D5DB",
+    className: "card-template-free template-free-2",
+    background: "#0F1115",
+    text: "#F8FAFC",
+    muted: "#E2E8F0",
+    ring: "#FFFFFF",
+    accent: "#FFFFFF",
+    primaryBg: "#FFFFFF",
+    primaryText: "#0F172A",
+    buttonBg: "#FFFFFF",
+    buttonText: "#0F172A",
+    buttonBorder: "#FFFFFF",
     headingWeight: 700,
     radius: "0.875rem",
   },

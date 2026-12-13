@@ -111,7 +111,7 @@ export function BusinessCard({
   const pageUrl = `${origin}/k/${pageSlug}`;
 
   const btnBase = cn(
-    "flex w-full items-center justify-center gap-2.5 border font-semibold transition-transform active:scale-[0.98]",
+    "flex w-full items-center justify-center gap-2.5 border font-semibold transition-transform active:scale-[0.98] card-btn",
     compact ? "min-h-10 px-3 text-[13px]" : "min-h-14 px-5 text-base",
   );
   const custom = card.buttonColor;
@@ -151,7 +151,11 @@ export function BusinessCard({
 
   return (
     <div
-      className={cn("relative flex flex-col items-center overflow-hidden text-center", className)}
+      className={cn(
+        "relative flex flex-col items-center overflow-hidden text-center",
+        className,
+        t.className,
+      )}
       style={{ background: t.background, color: t.text, fontFamily: bodyFont }}
     >
       {/* Soft gradient ribbon; the round photo overlaps it for a bento-style header. */}
