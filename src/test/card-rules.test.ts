@@ -32,6 +32,15 @@ const TEN_LINKS: CardLink[] = [
   { type: "custom", value: "d.com", label: "Promo" },
 ];
 
+/** A PRO card: 3 fixed buttons plus 2 custom buttons. */
+const PRO_LINKS: CardLink[] = [
+  { type: "wa", value: "08123" },
+  { type: "maps", value: "maps.app.goo.gl/x" },
+  { type: "contact", value: "" },
+  { type: "custom", value: "c.com", label: "Katalog" },
+  { type: "custom", value: "d.com", label: "Promo" },
+];
+
 const card = (patch: Partial<CardData>): CardData => ({ ...EMPTY_CARD, ...patch });
 
 const localStorageData = new Map<string, string>();
@@ -150,7 +159,7 @@ describe("local card storage", () => {
 describe("link button limits", () => {
   it("shows at most 3 buttons on FREE, 5 on PRO and 10 on SUPER PRO", () => {
     expect(cardActions(card({ tier: "free", links: EIGHT_LINKS }))).toHaveLength(3);
-    expect(cardActions(card({ tier: "pro", links: EIGHT_LINKS }))).toHaveLength(5);
+    expect(cardActions(card({ tier: "pro", links: PRO_LINKS }))).toHaveLength(5);
     expect(cardActions(card({ tier: "superpro", links: TEN_LINKS }))).toHaveLength(10);
   });
 

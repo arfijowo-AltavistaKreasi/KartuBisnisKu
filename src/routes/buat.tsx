@@ -17,7 +17,6 @@ import { AiCopyBlock } from "@/components/AiCopyBlock";
 import { AiThemeBuilder } from "@/components/AiThemeBuilder";
 import { BusinessCard } from "@/components/BusinessCard";
 import { SiteHeader } from "@/components/SiteHeader";
-import { FounderCounter } from "@/components/FounderCounter";
 import { PaymentDialog } from "@/components/PaymentDialog";
 import { PhotoCropDialog } from "@/components/PhotoCropDialog";
 import { downloadQrPng } from "@/components/CardQr";
@@ -518,9 +517,6 @@ function BuatPage() {
                 <h2 id="pilih-paket" className={HEADING}>
                   Pilih Paket
                 </h2>
-                <div className="mt-4">
-                  <FounderCounter />
-                </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">
                   {(
                     [
@@ -528,28 +524,41 @@ function BuatPage() {
                         tier: "free" as Tier,
                         name: "FREE",
                         price: "Rp 0",
-                        quota: ["1 foto profil", "Maksimal 3 tombol link", "3 template dasar"],
+                        quota: [
+                          "3 Template Background",
+                          "3 Tombol Link Reguler",
+                          "1 Font",
+                          "1 Foto Galeri",
+                          "Watermark KartuBisnisKu",
+                        ],
                       },
                       {
                         tier: "pro" as Tier,
                         name: "PRO",
-                        price: "Rp 16.000/tahun",
+                        price: "Rp 14.900/tahun",
+                        regular: "Rp 29.000",
                         promo: "Hemat 50% dengan kode PROMO58",
                         quota: [
-                          "Maksimal 8 foto galeri",
-                          "Maksimal 10 tombol link",
-                          "Semua template PRO + 3x AI deskripsi/hari",
+                          "9 Template Background",
+                          "3 Tombol Link Reguler + 2 Tombol Bebas Isi Link Apa Saja",
+                          "3 Font Pilihan",
+                          "3 Foto Galeri",
+                          "Tanpa Watermark KartuBisnisKu",
                         ],
                       },
                       {
                         tier: "superpro" as Tier,
                         name: "SUPER PRO",
-                        price: "Rp 24.000/tahun",
+                        price: "Rp 24.900/tahun",
+                        regular: "Rp 49.000",
                         promo: "Hemat 50% dengan kode PROMO58",
                         quota: [
-                          "Unlimited foto galeri",
-                          "Maksimal 20 tombol link",
-                          "Semua template + AI Kreasiku & 20x AI deskripsi/hari",
+                          "19 Template Background",
+                          "8 Tombol Link Reguler + 2 Tombol Bebas Isi Link Apa Saja",
+                          "5 Font Pilihan",
+                          "6 Foto Galeri",
+                          "QR Code Khusus yang Bisa Diubah Isinya Kapan Saja (QR Evergreen)",
+                          "Tanpa Watermark KartuBisnisKu",
                         ],
                       },
                     ] as const
@@ -570,6 +579,11 @@ function BuatPage() {
                         )}
                       >
                         <span className="text-base font-extrabold text-zinc-900">{pkg.name}</span>
+                        {"regular" in pkg && pkg.regular && (
+                          <span className="text-xs text-muted-foreground">
+                            Reguler <s>{pkg.regular}</s>
+                          </span>
+                        )}
                         <span className="text-sm font-semibold text-emerald-700">{pkg.price}</span>
                         {"promo" in pkg && pkg.promo && (
                           <span className="text-[11px] font-bold text-amber-700">{pkg.promo}</span>

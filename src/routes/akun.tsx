@@ -7,7 +7,6 @@ import { AiThemeBuilder } from "@/components/AiThemeBuilder";
 import { AuthButtons } from "@/components/AuthButtons";
 import { CardEditor, TemplateTile } from "@/components/CardEditor";
 import { downloadQrPng } from "@/components/CardQr";
-import { FounderCounter } from "@/components/FounderCounter";
 import { PaymentDialog } from "@/components/PaymentDialog";
 import { ShareStoryButton } from "@/components/ShareStoryButton";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -524,7 +523,6 @@ function AkunPage() {
                 <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
                   Upgrade Paket
                 </h2>
-                <FounderCounter />
                 {PAID.filter((p) => !tierAllows(tier, p)).map((p) => {
                   const offer = slots.data !== undefined ? planOffer(p, slots.data) : null;
                   return (

@@ -91,7 +91,7 @@ export const TIER_RULES: Record<Tier, TierRules> = {
     id: "pro",
     label: "PRO",
     maxLinks: 5,
-    maxFixedLinks: 5,
+    maxFixedLinks: 3,
     fonts: ["poppins", "playfair", "montserrat"],
     customButtonColor: true,
     brandFooter: false,
