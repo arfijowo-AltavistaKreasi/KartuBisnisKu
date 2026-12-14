@@ -2,8 +2,8 @@
 -- KartuBisnisKu keeps its kbk_* application tables; DokumenKu and AsistenKu
 -- will use dok_* and ask_* prefixes in their own repositories.
 -- This migration only adds tables/columns and copies data. It never drops data.
-
-ALTER TABLE users ADD COLUMN full_name TEXT NOT NULL DEFAULT '';
+-- full_name is already created by 0002 and repaired at runtime by schema.server.ts,
+-- so it is not re-added here; this keeps the migration safe to run more than once.
 
 CREATE TABLE IF NOT EXISTS business_profiles (
   id TEXT PRIMARY KEY NOT NULL,

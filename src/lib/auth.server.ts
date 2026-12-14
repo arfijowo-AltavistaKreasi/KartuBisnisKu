@@ -50,6 +50,42 @@ interface AppUserRow {
 const USER_COLUMNS = `id, email, name, business, tier, status, requested_tier,
   requested_founder, is_founder, expires_at, is_admin, card_status`;
 
+const KBK_APP_CODE = "KARTUBISNISKU";
+
+function mapSubscriptionTier(value: string): Tier {
+  const upper = String(value ?? "").toUpperCase();
+  if (upper === "SUPER_PRO") return "superpro";
+  if (upper === "PRO") return "pro";
+  return "free";
+}
+
+/** Reads the KBK tier from the shared user_subscriptions table, or null when absent. */
+async function readKbkSubscription(
+  db: D1Database,
+  userId: string,
+): Promise<{ tier: Tier; expiresAt: string | null } | null> {
+  try {
+    const row = await db
+      .prepare(
+        "SELECT tier, expires_at FROM user_subscriptions WHERE user_id = ? AND app_code = ? LIMIT 1",
+      )
+      .bind(userId, KBK_APP_CODE)
+      .first<{ tier: string; expires_at: string | null }>();
+    if (!row) return null;
+    return { tier: mapSubscriptionTier(row.tier), expiresAt: row.expires_at };
+  } catch (error) {
+    console.warn("KBK subscription read skipped:", error);
+    return null;
+  }
+}
+
+/** Prefers the shared subscription tier over users.tier, keeping users.tier as fallback. */
+async function enrichUserRow<T extends AppUserRow>(db: D1Database, row: T): Promise<T> {
+  const sub = await readKbkSubscription(db, row.id);
+  if (!sub) return row;
+  return { ...row, tier: sub.tier, expires_at: sub.expiresAt ?? row.expires_at } as T;
+}
+
 const TIERS: Tier[] = ["free", "pro", "superpro"];
 
 function toAppUser(row: AppUserRow): AppUser {
@@ -119,7 +155,9 @@ export async function readSessionUser(request: Request): Promise<AppUser | null>
     )
     .bind(tokenHash, nowIso())
     .first<AppUserRow>();
-  return row ? toAppUser(row) : null;
+  if (!row) return null;
+  const enriched = await enrichUserRow(db, row);
+  return toAppUser(enriched);
 }
 
 export async function requireSessionUser(request: Request): Promise<AppUser> {
@@ -247,6 +285,19 @@ export async function registerUser(body: Record<string, unknown>): Promise<Respo
     .bind(id, email, name, business, record.hash, record.salt, now, now)
     .run();
 
+  // Mirror the free plan into the shared subscription table (best effort).
+  try {
+    await db
+      .prepare(
+        `INSERT INTO user_subscriptions (id, user_id, app_code, tier, promo_code, expires_at, created_at)
+         VALUES (?, ?, 'KARTUBISNISKU', 'FREE', '', NULL, ?)`,
+      )
+      .bind(crypto.randomUUID(), id, now)
+      .run();
+  } catch (error) {
+    console.warn("KBK subscription insert skipped:", error);
+  }
+
   const user = toAppUser({
     id,
     email,
@@ -279,13 +330,14 @@ export async function loginUser(body: Record<string, unknown>): Promise<Response
   if (!row || !(await verifyPassword(password, row.password_hash, row.password_salt))) {
     throw new HttpError("Email atau password salah.", 401);
   }
-  if (toAppUser(row).cardStatus === "blocked") {
+  const enriched = await enrichUserRow(db, row);
+  if (toAppUser(enriched).cardStatus === "blocked") {
     throw new HttpError("Akun ini diblokir. Hubungi admin.", 403);
   }
 
   const token = await createSession(db, row.id);
   return Response.json(
-    { user: toAppUser(row), membership: membershipOf(toAppUser(row)) },
+    { user: toAppUser(enriched), membership: membershipOf(toAppUser(enriched)) },
     { headers: { "Cache-Control": "no-store", "Set-Cookie": sessionCookie(token) } },
   );
 }

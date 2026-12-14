@@ -1137,6 +1137,8 @@ async function updateUserTier(
   const expiresAt = new Date(now);
   expiresAt.setFullYear(expiresAt.getFullYear() + 1);
   const planExpires = planTier === "free" ? null : expiresAt.toISOString();
+  const subscriptionTier =
+    planTier === "superpro" ? "SUPER_PRO" : planTier === "pro" ? "PRO" : "FREE";
   await saveLoggedAction(
     database,
     [
@@ -1165,6 +1167,21 @@ async function updateUserTier(
            WHERE owner_id IN (SELECT id FROM users WHERE email = ?)`,
         )
         .bind(planTier, now, user.email),
+      database
+        .prepare(
+          `UPDATE user_subscriptions SET tier = ?, expires_at = ?
+           WHERE user_id IN (SELECT id FROM users WHERE email = ?) AND app_code = 'KARTUBISNISKU'`,
+        )
+        .bind(subscriptionTier, planExpires, user.email),
+      database
+        .prepare(
+          `INSERT INTO user_subscriptions (id, user_id, app_code, tier, promo_code, expires_at, created_at)
+           SELECT ?, u.id, 'KARTUBISNISKU', ?, '', ?, ?
+           FROM users u
+           WHERE u.email = ?
+             AND NOT EXISTS (SELECT 1 FROM user_subscriptions s WHERE s.user_id = u.id AND s.app_code = 'KARTUBISNISKU')`,
+        )
+        .bind(crypto.randomUUID(), subscriptionTier, planExpires, now, user.email),
     ],
     actorEmail,
     "USER TIER ACTIVATE",
@@ -1530,6 +1547,33 @@ async function activatePlan(
     database
       .prepare("UPDATE orders SET status = 'PAID' WHERE email = ? AND status = 'PENDING'")
       .bind(email),
+    database
+      .prepare(
+        `UPDATE user_subscriptions SET tier = CASE WHEN ? = 'SUPER_PRO' OR tier = 'SUPER_PRO' THEN 'SUPER_PRO' ELSE ? END,
+             expires_at = ?
+         WHERE user_id IN (SELECT id FROM users WHERE email = ?) AND app_code = 'KARTUBISNISKU'`,
+      )
+      .bind(
+        tier === "superpro" ? "SUPER_PRO" : "PRO",
+        tier === "superpro" ? "SUPER_PRO" : "PRO",
+        expiresAt.toISOString(),
+        email,
+      ),
+    database
+      .prepare(
+        `INSERT INTO user_subscriptions (id, user_id, app_code, tier, promo_code, expires_at, created_at)
+         SELECT ?, u.id, 'KARTUBISNISKU', ?, '', ?, ?
+         FROM users u
+         WHERE u.email = ?
+           AND NOT EXISTS (SELECT 1 FROM user_subscriptions s WHERE s.user_id = u.id AND app_code = 'KARTUBISNISKU')`,
+      )
+      .bind(
+        crypto.randomUUID(),
+        tier === "superpro" ? "SUPER_PRO" : "PRO",
+        expiresAt.toISOString(),
+        now,
+        email,
+      ),
   ];
 
   if (giveFounder) {
