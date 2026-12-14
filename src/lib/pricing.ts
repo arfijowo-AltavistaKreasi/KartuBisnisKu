@@ -93,14 +93,14 @@ export function formatDateTime(iso: string): string {
 export function orderConfirmMessage(order: UpgradeOrderInfo): string {
   const promo = order.kodePromo ? ` (${order.kodePromo})` : "";
   return [
-    "Halo Admin KartuBisnisKu, saya sudah transfer dan mau konfirmasi pembayaran.",
+    "Halo Admin KartuBisnisKu, saya sudah transfer via QRIS untuk aktivasi paket. Berikut bukti transfernya:",
     "",
     `ID Order: ${order.idOrder}`,
     `Tanggal: ${formatDateTime(order.createdAt)}`,
     `Nama: ${order.nama}`,
     `Email: ${order.email}`,
     `Link Kartu: ${order.cardUrl}`,
-    `Paket: ${order.paket}${promo}`,
+    `Paket: ${order.paket}${promo} - ${formatRupiah(order.nominal)}`,
     `Nominal: ${formatRupiah(order.nominal)} / ${PLAN_DURATION}`,
     "Status: PENDING",
     "",

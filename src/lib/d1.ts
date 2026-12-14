@@ -94,6 +94,12 @@ function systemErrorDetail(error: unknown): { message: string; status: number } 
       status: 503,
     };
   }
+  if (/NOT NULL constraint failed/i.test(detail) || /SQLITE_CONSTRAINT/i.test(detail)) {
+    return {
+      message: "Data pesanan belum lengkap. Coba lagi ya.",
+      status: 400,
+    };
+  }
   if (/pbkdf2/i.test(detail)) {
     return {
       message: "Verifikasi password gagal. Coba lagi.",

@@ -409,8 +409,8 @@ const OPTIONAL_TABLE_STATEMENTS = [
      created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS orders (
      id TEXT PRIMARY KEY NOT NULL, id_order TEXT NOT NULL, user_id TEXT,
-     nama TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, paket TEXT NOT NULL,
-     kode_promo TEXT NOT NULL DEFAULT '', nominal INTEGER NOT NULL DEFAULT 0,
+     nama TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', user_email TEXT NOT NULL DEFAULT '',
+     paket TEXT NOT NULL, kode_promo TEXT NOT NULL DEFAULT '', nominal INTEGER NOT NULL DEFAULT 0,
      status TEXT NOT NULL DEFAULT 'PENDING', card_url TEXT, created_at TEXT NOT NULL)`,
 ];
 
@@ -432,6 +432,7 @@ export async function ensureAdminTables(database: D1Database): Promise<void> {
     "user_id TEXT",
     "nama TEXT NOT NULL DEFAULT ''",
     "email TEXT NOT NULL DEFAULT ''",
+    "user_email TEXT NOT NULL DEFAULT ''",
     "paket TEXT NOT NULL DEFAULT ''",
     "kode_promo TEXT NOT NULL DEFAULT ''",
     "nominal INTEGER NOT NULL DEFAULT 0",
@@ -742,8 +743,8 @@ async function getAdminData(database: D1Database, offset: number): Promise<Admin
     safeAll<AdminUser>(database, usersSql, [limit, offset]),
     safeAll<AdminOrder>(
       database,
-      `SELECT id, id_order, user_id, nama, email, paket, kode_promo, nominal,
-              status, card_url, created_at
+      `SELECT id, id_order, user_id, nama, COALESCE(NULLIF(email, ''), user_email) AS email,
+              paket, kode_promo, nominal, status, card_url, created_at
          FROM orders ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
       [limit, offset],
     ),
@@ -1203,12 +1204,13 @@ async function createOrder(
       database
         .prepare(
           `INSERT INTO orders
-            (id, id_order, user_id, nama, email, paket, kode_promo, nominal, status, card_url, created_at)
-           VALUES (?, ?, NULL, '', ?, ?, '', ?, ?, NULL, ?)`,
+            (id, id_order, user_id, nama, email, user_email, paket, kode_promo, nominal, status, card_url, created_at)
+           VALUES (?, ?, NULL, '', ?, ?, ?, '', ?, ?, NULL, ?)`,
         )
         .bind(
           id,
           idOrder,
+          action.userEmail.toLowerCase(),
           action.userEmail.toLowerCase(),
           action.packageName,
           action.amount,
@@ -1238,7 +1240,9 @@ async function updateOrder(
   // Marking an order paid also activates the plan of the matching account.
   if (action === "paid") {
     const order = await database
-      .prepare("SELECT email, paket FROM orders WHERE id = ?")
+      .prepare(
+        "SELECT COALESCE(NULLIF(email, ''), user_email) AS email, paket FROM orders WHERE id = ?",
+      )
       .bind(id)
       .first<{ email: string; paket: string }>();
     const name = order?.paket.toLowerCase() ?? "";
@@ -1541,12 +1545,16 @@ async function activatePlan(
       )
       .bind(tier, expiresAt.toISOString(), now, ...(cardSlug ? [cardSlug] : [email])),
     database
-      .prepare("UPDATE orders SET status = 'paid' WHERE email = ? AND status = 'pending'")
-      .bind(email),
+      .prepare(
+        "UPDATE orders SET status = 'paid' WHERE (email = ? OR user_email = ?) AND status = 'pending'",
+      )
+      .bind(email, email),
     // The order the buyer sent to WhatsApp becomes PAID in the same write.
     database
-      .prepare("UPDATE orders SET status = 'PAID' WHERE email = ? AND status = 'PENDING'")
-      .bind(email),
+      .prepare(
+        "UPDATE orders SET status = 'PAID' WHERE (email = ? OR user_email = ?) AND status = 'PENDING'",
+      )
+      .bind(email, email),
     database
       .prepare(
         `UPDATE user_subscriptions SET tier = CASE WHEN ? = 'SUPER_PRO' OR tier = 'SUPER_PRO' THEN 'SUPER_PRO' ELSE ? END,
@@ -1666,8 +1674,10 @@ async function rejectUpgrade(database: D1Database, id: string, actorEmail: strin
         )
         .bind(now, upgrade.email),
       database
-        .prepare("UPDATE orders SET status = 'refunded' WHERE email = ? AND status = 'pending'")
-        .bind(upgrade.email),
+        .prepare(
+          "UPDATE orders SET status = 'refunded' WHERE (email = ? OR user_email = ?) AND status = 'pending'",
+        )
+        .bind(upgrade.email, upgrade.email),
     ],
     actorEmail,
     "UPGRADE REJECT",

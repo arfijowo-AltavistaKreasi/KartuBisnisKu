@@ -86,7 +86,8 @@ const SCHEMA_STATEMENTS: string[] = [
     id_order TEXT NOT NULL,
     user_id TEXT,
     nama TEXT NOT NULL DEFAULT '',
-    email TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    user_email TEXT NOT NULL DEFAULT '',
     paket TEXT NOT NULL,
     kode_promo TEXT NOT NULL DEFAULT '',
     nominal INTEGER NOT NULL DEFAULT 0,
@@ -219,6 +220,8 @@ const COLUMN_REPAIRS: Record<string, Record<string, string>> = {
     updated_at: "TEXT NOT NULL DEFAULT ''",
   },
   orders: {
+    email: "TEXT NOT NULL DEFAULT ''",
+    user_email: "TEXT NOT NULL DEFAULT ''",
     card_slug: "TEXT",
   },
   admin_orders: {
@@ -247,6 +250,10 @@ const COLUMN_REPAIRS: Record<string, Record<string, string>> = {
 
 /** Values of an old column that belong in the newer column name. */
 const LEGACY_COPY: Record<string, Record<string, string[]>> = {
+  orders: {
+    user_email: ["email"],
+    email: ["user_email"],
+  },
   users: {
     name: ["nama", "full_name"],
     full_name: ["name"],

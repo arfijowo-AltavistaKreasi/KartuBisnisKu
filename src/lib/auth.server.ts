@@ -458,14 +458,15 @@ export async function requestBundleForUser(
     db
       .prepare(
         `INSERT INTO orders
-          (id, id_order, user_id, nama, email, paket, kode_promo, nominal, status, card_url, card_slug, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, NULL, ?)`,
+          (id, id_order, user_id, nama, email, user_email, paket, kode_promo, nominal, status, card_url, card_slug, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, NULL, ?)`,
       )
       .bind(
         crypto.randomUUID(),
         idOrder,
         user.id,
         name,
+        email,
         email,
         packageName,
         founder ? PROMO58_NAME : "",
@@ -510,11 +511,11 @@ export async function requestUpgradeForUser(
   // A second click sends the buyer back to the same pending order, not a new one.
   const pending = await db
     .prepare(
-      `SELECT id_order, nama, email, paket, kode_promo, nominal, card_url, created_at
-       FROM orders WHERE email = ? AND paket = ? AND status = 'PENDING'
+      `SELECT id_order, nama, COALESCE(NULLIF(email, ''), user_email) AS email, paket, kode_promo, nominal, card_url, created_at
+       FROM orders WHERE (email = ? OR user_email = ?) AND paket = ? AND status = 'PENDING'
        ORDER BY created_at DESC LIMIT 1`,
     )
-    .bind(user.email, offer.name)
+    .bind(user.email, user.email, offer.name)
     .first<{
       id_order: string;
       nama: string;
@@ -616,14 +617,16 @@ export async function requestUpgradeForUser(
       db
         .prepare(
           `INSERT INTO orders
-            (id, id_order, user_id, nama, email, paket, kode_promo, nominal, status, card_url, card_slug, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)`,
+            (id, id_order, user_id, nama, email, user_email, paket, kode_promo, nominal, status, card_url, card_slug, created_at)
+
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)`,
         )
         .bind(
           crypto.randomUUID(),
           order.idOrder,
           user.id,
           order.nama,
+          order.email,
           order.email,
           order.paket,
           order.kodePromo,
