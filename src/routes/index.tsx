@@ -223,9 +223,6 @@ function Index() {
             >
               Cara Buat Kartu dalam 3 Menit
             </h2>
-            <p className="mt-2 text-sm text-zinc-500 sm:text-base">
-              1. Isi Nama &amp; Nomor WA → 2. Pilih Desain → 3. Bagikan Link ke Pelanggan
-            </p>
           </div>
           <ol className="mt-6 grid gap-3 sm:grid-cols-3">
             <li className="rounded-2xl border border-black/[0.06] bg-white p-4 text-center shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
