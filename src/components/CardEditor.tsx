@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
-import { Camera, Check, Crop, Lock, Plus, Save, Trash2 } from "lucide-react";
+import { Camera, Check, Crop, Eye, Lock, Plus, Save, Trash2 } from "lucide-react";
+import { BusinessCard } from "@/components/BusinessCard";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { AiCopyBlock } from "@/components/AiCopyBlock";
 import { AiThemeBuilder } from "@/components/AiThemeBuilder";
@@ -122,6 +130,7 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
     locked: boolean;
     nextAvailableAt: string | null;
   } | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
     setCard(initial);
@@ -239,14 +248,15 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
         <p className="text-sm text-muted-foreground">
           Pilih desain lain, lalu tekan Simpan Perubahan. Link kartu kamu tidak berubah.
         </p>
-        <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">
+        <div className="flex gap-2.5 overflow-x-auto pb-2 pt-1 snap-x">
           {templatesFor(tier).map((template) => (
-            <TemplateTile
-              key={template.id}
-              template={template}
-              selected={card.templateId === template.id}
-              onPick={() => update({ templateId: template.id })}
-            />
+            <div key={template.id} className="w-32 shrink-0 snap-start sm:w-36">
+              <TemplateTile
+                template={template}
+                selected={card.templateId === template.id}
+                onPick={() => update({ templateId: template.id })}
+              />
+            </div>
           ))}
         </div>
         <AiThemeBuilder
@@ -510,16 +520,72 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
         </div>
       </div>
 
-      <Button
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          className="h-14 text-base font-semibold"
+          onClick={() => setPreviewOpen(true)}
+        >
+          <Eye className="size-5" aria-hidden /> Preview Kartu
+        </Button>
+        <Button
+          type="button"
+          size="lg"
+          className="h-14 text-base font-semibold"
+          onClick={() => void save()}
+          disabled={saving}
+        >
+          <Save className="size-5" aria-hidden />
+          {saving ? "Menyimpan..." : "Simpan Perubahan"}
+        </Button>
+      </div>
+
+      {/* Floating preview button */}
+      <button
         type="button"
-        size="lg"
-        className="h-14 text-base font-semibold"
-        onClick={() => void save()}
-        disabled={saving}
+        onClick={() => setPreviewOpen(true)}
+        className="fixed bottom-6 right-6 z-40 inline-flex h-12 items-center gap-2 rounded-full bg-zinc-900 px-5 text-sm font-semibold text-white shadow-lg transition-all hover:bg-zinc-800 active:scale-[0.98]"
+        aria-label="Preview Kartu"
       >
-        <Save className="size-5" aria-hidden />
-        {saving ? "Menyimpan..." : "Simpan Perubahan"}
-      </Button>
+        <Eye className="size-4" aria-hidden /> Preview Kartu
+      </button>
+
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-h-[92dvh] max-w-3xl overflow-y-auto rounded-2xl p-4">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-xl">Preview Kartu</DialogTitle>
+            <DialogDescription>
+              Simulasi kartu final dari data draf yang sedang diedit.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mx-auto w-full max-w-sm overflow-hidden rounded-[2rem] border border-border shadow-card">
+            <BusinessCard card={card} mode="live" />
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11"
+              onClick={() => setPreviewOpen(false)}
+            >
+              Tutup Preview
+            </Button>
+            <Button
+              type="button"
+              className="h-11"
+              disabled={saving}
+              onClick={() => {
+                setPreviewOpen(false);
+                void save();
+              }}
+            >
+              Simpan Perubahan Sekarang
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <PhotoCropDialog
         image={cropImage}

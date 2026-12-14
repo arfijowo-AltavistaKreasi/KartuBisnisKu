@@ -244,6 +244,17 @@ function AkunPage() {
                   </Button>
                 )}
                 {selectedCard && <ShareStoryButton card={selectedCard} className={BTN_OUTLINE} />}
+                <Button
+                  type="button"
+                  className={BTN_OUTLINE}
+                  onClick={() => {
+                    document
+                      .getElementById("bundle-section")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                >
+                  Pesan Paket Bundling
+                </Button>
               </div>
 
               {myCards.data && myCards.data.length > 0 && (
@@ -282,61 +293,7 @@ function AkunPage() {
               )}
             </section>
 
-            <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-900">
-                Paket Bundling
-              </h2>
-              <form className="grid gap-3" onSubmit={submitBundle}>
-                <label className="grid gap-1 text-sm">
-                  Paket
-                  <select
-                    className="rounded-lg border border-input bg-background px-3 py-2"
-                    value={bundleForm.tier}
-                    onChange={(e) =>
-                      setBundleForm((c) => ({ ...c, tier: e.target.value as PaidTier }))
-                    }
-                  >
-                    <option value="pro">PRO</option>
-                    <option value="superpro">SUPER PRO</option>
-                  </select>
-                </label>
-                <label className="grid gap-1 text-sm">
-                  Jumlah kartu
-                  <select
-                    className="rounded-lg border border-input bg-background px-3 py-2"
-                    value={bundleForm.count}
-                    onChange={(e) =>
-                      setBundleForm((c) => ({ ...c, count: Number(e.target.value) }))
-                    }
-                  >
-                    <option value={3}>3 kartu</option>
-                    <option value={10}>10 kartu</option>
-                  </select>
-                </label>
-                <input
-                  className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                  placeholder="Nama"
-                  value={bundleForm.name}
-                  onChange={(e) => setBundleForm((c) => ({ ...c, name: e.target.value }))}
-                />
-                <input
-                  className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                  placeholder="Nomor WhatsApp"
-                  value={bundleForm.phone}
-                  onChange={(e) => setBundleForm((c) => ({ ...c, phone: e.target.value }))}
-                />
-                <input
-                  className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                  placeholder="Email aktif"
-                  type="email"
-                  value={bundleForm.email}
-                  onChange={(e) => setBundleForm((c) => ({ ...c, email: e.target.value }))}
-                />
-                <Button type="submit" disabled={bundleSending} className={BTN_DARK}>
-                  {bundleSending ? "Mengirim..." : "Pesan Paket Bundling"}
-                </Button>
-              </form>
-            </section>
+            {/* Pesan Paket Bundling dipindah ke bawah */}
 
             {myCards.isLoading && (
               <p className="rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] text-sm text-muted-foreground">
@@ -596,6 +553,65 @@ function AkunPage() {
                 })}
               </section>
             )}
+
+            <section
+              id="bundle-section"
+              className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]"
+            >
+              <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-900">
+                Pesan Paket Bundling
+              </h2>
+              <form className="grid gap-3" onSubmit={submitBundle}>
+                <label className="grid gap-1 text-sm">
+                  Paket
+                  <select
+                    className="rounded-lg border border-input bg-background px-3 py-2"
+                    value={bundleForm.tier}
+                    onChange={(e) =>
+                      setBundleForm((c) => ({ ...c, tier: e.target.value as PaidTier }))
+                    }
+                  >
+                    <option value="pro">PRO</option>
+                    <option value="superpro">SUPER PRO</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Jumlah kartu
+                  <select
+                    className="rounded-lg border border-input bg-background px-3 py-2"
+                    value={bundleForm.count}
+                    onChange={(e) =>
+                      setBundleForm((c) => ({ ...c, count: Number(e.target.value) }))
+                    }
+                  >
+                    <option value={3}>3 kartu</option>
+                    <option value={10}>10 kartu</option>
+                  </select>
+                </label>
+                <input
+                  className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  placeholder="Nama"
+                  value={bundleForm.name}
+                  onChange={(e) => setBundleForm((c) => ({ ...c, name: e.target.value }))}
+                />
+                <input
+                  className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  placeholder="Nomor WhatsApp"
+                  value={bundleForm.phone}
+                  onChange={(e) => setBundleForm((c) => ({ ...c, phone: e.target.value }))}
+                />
+                <input
+                  className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  placeholder="Email aktif"
+                  type="email"
+                  value={bundleForm.email}
+                  onChange={(e) => setBundleForm((c) => ({ ...c, email: e.target.value }))}
+                />
+                <Button type="submit" disabled={bundleSending} className={BTN_DARK}>
+                  {bundleSending ? "Mengirim..." : "Pesan Paket Bundling"}
+                </Button>
+              </form>
+            </section>
 
             <section className="grid gap-2">
               {isAdmin.data && (

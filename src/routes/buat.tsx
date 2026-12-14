@@ -464,16 +464,12 @@ function BuatPage() {
   const goPrev = () => setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3) : s));
 
   const mainButtonLabel =
-    card.tier === "free"
-      ? "Terbitkan Kartu Gratis"
-      : card.tier === "pro"
-        ? "Lanjut Bayar PRO (Rp 14.900)"
-        : "Lanjut Bayar SUPER PRO (Rp 24.900)";
+    card.tier === "free" ? "Terbitkan Kartu Gratis" : "Terbitkan & Lanjut Pembayaran QRIS";
 
   const stepLabels = [
-    "Langkah 1: Data Usaha",
-    "Langkah 2: Kontak & Foto",
-    "Langkah 3: Desain & Paket",
+    "Langkah 1: Isi Data Awal",
+    "Langkah 2: Isi Data Tambahan",
+    "Langkah 3: Desain Kartu",
   ];
 
   return (
@@ -515,121 +511,216 @@ function BuatPage() {
         </nav>
 
         <form onSubmit={onSubmit} className="mt-6 grid gap-6">
-          {/* Step 1: Data Usaha */}
+          {/* Step 1: Isi Data Awal */}
           {step === 1 && (
-            <section aria-labelledby="data-usaha" className={SECTION}>
-              <h2 id="data-usaha" className={HEADING}>
-                Data Usaha
-              </h2>
-              <div className="mt-4 grid gap-4">
-                <div className="grid gap-1.5">
-                  <Label htmlFor="photo" className="text-sm font-medium">
-                    Foto Profil / Logo Usaha
-                  </Label>
-                  <label
-                    htmlFor="photo"
-                    className="grid min-h-16 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border-2 border-dashed border-input bg-muted/40 px-4 py-3 transition-colors hover:border-primary/50"
-                  >
-                    {card.photo ? (
-                      <img
-                        src={card.photo}
-                        alt="Pratinjau foto profil"
-                        width={48}
-                        height={48}
-                        className="size-12 shrink-0 rounded-full object-cover"
-                      />
-                    ) : (
-                      <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
-                        <Camera className="size-5" aria-hidden />
-                      </span>
-                    )}
-                    <span className="min-w-0 text-sm">
-                      <span className="block font-semibold text-foreground">
-                        {card.photo ? "Ganti foto" : "Pilih foto dari galeri"}
-                      </span>
-                      <span className="block text-muted-foreground">
-                        JPG atau PNG, wajah atau logo bisnismu.
-                      </span>
-                    </span>
-                  </label>
-                  <input
-                    id="photo"
-                    type="file"
-                    accept="image/*"
-                    onChange={onPhoto}
-                    className="sr-only"
-                  />
+            <>
+              <section aria-labelledby="pilih-paket" className={SECTION}>
+                <h2 id="pilih-paket" className={HEADING}>
+                  Pilih Paket
+                </h2>
+                <div className="mt-4">
+                  <FounderCounter />
                 </div>
-
-                <div className="grid gap-1.5">
-                  <Label htmlFor="fullName" className="text-sm font-medium">
-                    Nama Pemilik / Usaha <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    id="fullName"
-                    value={card.fullName}
-                    onChange={(e) => update({ fullName: e.target.value })}
-                    placeholder="Budi Santoso"
-                    autoComplete="off"
-                    className="h-12 text-base"
-                  />
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  {(
+                    [
+                      {
+                        tier: "free" as Tier,
+                        name: "FREE",
+                        price: "Rp 0",
+                        quota: ["1 foto profil", "Maksimal 3 tombol link", "3 template dasar"],
+                      },
+                      {
+                        tier: "pro" as Tier,
+                        name: "PRO",
+                        price: "Rp 16.000/tahun",
+                        promo: "Hemat 50% dengan kode PROMO58",
+                        quota: [
+                          "Maksimal 8 foto galeri",
+                          "Maksimal 10 tombol link",
+                          "Semua template PRO + 3x AI deskripsi/hari",
+                        ],
+                      },
+                      {
+                        tier: "superpro" as Tier,
+                        name: "SUPER PRO",
+                        price: "Rp 24.000/tahun",
+                        promo: "Hemat 50% dengan kode PROMO58",
+                        quota: [
+                          "Unlimited foto galeri",
+                          "Maksimal 20 tombol link",
+                          "Semua template + AI Kreasiku & 20x AI deskripsi/hari",
+                        ],
+                      },
+                    ] as const
+                  ).map((pkg) => {
+                    const active = card.tier === pkg.tier;
+                    return (
+                      <button
+                        key={pkg.tier}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => pickTier(pkg.tier)}
+                        className={cn(
+                          "flex flex-col gap-2 rounded-2xl border-2 p-4 text-left transition-all active:scale-[0.98]",
+                          active
+                            ? "border-emerald-700 bg-emerald-50 shadow-card"
+                            : "border-border bg-white hover:border-emerald-300",
+                        )}
+                      >
+                        <span className="text-base font-extrabold text-zinc-900">{pkg.name}</span>
+                        <span className="text-sm font-semibold text-emerald-700">{pkg.price}</span>
+                        {"promo" in pkg && pkg.promo && (
+                          <span className="text-[11px] font-bold text-amber-700">{pkg.promo}</span>
+                        )}
+                        <ul className="mt-1 grid gap-1 text-xs text-zinc-600">
+                          {pkg.quota.map((q) => (
+                            <li key={q} className="flex items-start gap-1.5">
+                              <Check
+                                className="mt-0.5 size-3.5 shrink-0 text-emerald-700"
+                                aria-hidden
+                              />
+                              <span>{q}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </button>
+                    );
+                  })}
                 </div>
-
-                <div className="grid gap-1.5">
-                  <Label htmlFor="role" className="text-sm font-medium">
-                    Pekerjaan / Jenis Usaha
-                  </Label>
-                  <Input
-                    id="role"
-                    value={card.role}
-                    onChange={(e) => update({ role: e.target.value })}
-                    placeholder="Pemilik Warung, Tukang Servis AC"
-                    autoComplete="off"
-                    className="h-12 text-base"
-                  />
+                <div className="mt-3 grid gap-2">
+                  <PromoCountdown />
+                  <PromoTerms />
                 </div>
+                {card.tier !== "free" && (
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    {tierAllows(myTier, card.tier)
+                      ? `Paket ${rules.label} kamu aktif. Kartu ini bisa langsung diterbitkan.`
+                      : membership.data?.status === "pending"
+                        ? "Pembayaranmu sedang Menunggu Verifikasi admin (max 1x24 jam)."
+                        : `Kamu bisa mencoba paket ${rules.label} di sini. Bayar 1x untuk 1 tahun saat menerbitkan.`}
+                  </p>
+                )}
+              </section>
 
-                <div className="grid gap-1.5">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <Label htmlFor="description" className="text-sm font-medium">
-                      Deskripsi Singkat Usaha
+              <section aria-labelledby="data-usaha" className={SECTION}>
+                <h2 id="data-usaha" className={HEADING}>
+                  Data Usaha
+                </h2>
+                <div className="mt-4 grid gap-4">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="photo" className="text-sm font-medium">
+                      Foto Profil / Logo Usaha
                     </Label>
-                    <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
-                      {card.description.length}/{DESCRIPTION_MAX}
-                    </span>
+                    <label
+                      htmlFor="photo"
+                      className="grid min-h-16 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border-2 border-dashed border-input bg-muted/40 px-4 py-3 transition-colors hover:border-primary/50"
+                    >
+                      {card.photo ? (
+                        <img
+                          src={card.photo}
+                          alt="Pratinjau foto profil"
+                          width={48}
+                          height={48}
+                          className="size-12 shrink-0 rounded-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-secondary text-primary">
+                          <Camera className="size-5" aria-hidden />
+                        </span>
+                      )}
+                      <span className="min-w-0 text-sm">
+                        <span className="block font-semibold text-foreground">
+                          {card.photo ? "Ganti foto" : "Pilih foto dari galeri"}
+                        </span>
+                        <span className="block text-muted-foreground">
+                          JPG atau PNG, wajah atau logo bisnismu.
+                        </span>
+                      </span>
+                    </label>
+                    <input
+                      id="photo"
+                      type="file"
+                      accept="image/*"
+                      onChange={onPhoto}
+                      className="sr-only"
+                    />
                   </div>
-                  <Textarea
-                    id="description"
-                    value={card.description}
-                    onChange={(e) =>
-                      update({ description: e.target.value.slice(0, DESCRIPTION_MAX) })
+
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="fullName" className="text-sm font-medium">
+                      Nama Pemilik / Usaha <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="fullName"
+                      value={card.fullName}
+                      onChange={(e) => update({ fullName: e.target.value })}
+                      placeholder="Budi Santoso"
+                      autoComplete="off"
+                      className="h-12 text-base"
+                    />
+                  </div>
+
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="role" className="text-sm font-medium">
+                      Pekerjaan / Jenis Usaha
+                    </Label>
+                    <Input
+                      id="role"
+                      value={card.role}
+                      onChange={(e) => update({ role: e.target.value })}
+                      placeholder="Pemilik Warung, Tukang Servis AC"
+                      autoComplete="off"
+                      className="h-12 text-base"
+                    />
+                  </div>
+
+                  <div className="grid gap-1.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <Label htmlFor="description" className="text-sm font-medium">
+                        Deskripsi Singkat Usaha
+                      </Label>
+                      <span
+                        className="text-xs tabular-nums text-muted-foreground"
+                        aria-live="polite"
+                      >
+                        {card.description.length}/{DESCRIPTION_MAX}
+                      </span>
+                    </div>
+                    <Textarea
+                      id="description"
+                      value={card.description}
+                      onChange={(e) =>
+                        update({ description: e.target.value.slice(0, DESCRIPTION_MAX) })
+                      }
+                      placeholder="Ceritakan bisnismu dalam 1-2 kalimat."
+                      maxLength={DESCRIPTION_MAX}
+                      rows={3}
+                      className="text-base"
+                    />
+                  </div>
+
+                  <AiCopyBlock
+                    className="sm:col-span-2"
+                    tier={card.tier}
+                    businessName={card.businessName || card.fullName}
+                    bidangUsaha={card.role}
+                    onApply={(copy) =>
+                      update({
+                        description: copy.bio.slice(0, DESCRIPTION_MAX),
+                        ...(card.tier === "superpro" && copy.promo
+                          ? { promo: copy.promo.slice(0, 60) }
+                          : {}),
+                      })
                     }
-                    placeholder="Ceritakan bisnismu dalam 1-2 kalimat."
-                    maxLength={DESCRIPTION_MAX}
-                    rows={3}
-                    className="text-base"
                   />
                 </div>
-
-                <AiCopyBlock
-                  className="sm:col-span-2"
-                  tier={card.tier}
-                  businessName={card.businessName || card.fullName}
-                  bidangUsaha={card.role}
-                  onApply={(copy) =>
-                    update({
-                      description: copy.bio.slice(0, DESCRIPTION_MAX),
-                      ...(card.tier === "superpro" && copy.promo
-                        ? { promo: copy.promo.slice(0, 60) }
-                        : {}),
-                    })
-                  }
-                />
-              </div>
-            </section>
+              </section>
+            </>
           )}
 
-          {/* Step 2: Kontak & Foto */}
+          {/* Step 2: Isi Data Tambahan */}
           {step === 2 && (
             <section aria-labelledby="kontak-foto" className={SECTION}>
               <h2 id="kontak-foto" className={HEADING}>
@@ -865,70 +956,9 @@ function BuatPage() {
             </section>
           )}
 
-          {/* Step 3: Desain & Paket */}
+          {/* Step 3: Desain Kartu */}
           {step === 3 && (
             <>
-              <section aria-labelledby="pilih-paket" className={SECTION}>
-                <h2 id="pilih-paket" className={HEADING}>
-                  Pilih Paket
-                </h2>
-                <div className="mt-4">
-                  <FounderCounter />
-                </div>
-                <div
-                  role="radiogroup"
-                  aria-labelledby="pilih-paket"
-                  className="mt-3 grid grid-cols-3 gap-1 rounded-full border border-black/[0.06] bg-zinc-100/80 p-1"
-                >
-                  {TIER_ORDER.map((tier) => {
-                    const active = card.tier === tier;
-                    return (
-                      <button
-                        key={tier}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() => pickTier(tier)}
-                        className={cn(
-                          "min-h-[40px] rounded-full px-2 text-xs font-medium transition-all active:scale-[0.98] sm:text-sm",
-                          active
-                            ? "bg-white font-semibold text-zinc-900 shadow-sm"
-                            : "text-zinc-700 hover:text-zinc-900",
-                        )}
-                      >
-                        {TIER_RULES[tier].label}
-                      </button>
-                    );
-                  })}
-                </div>
-                {card.tier === "free" ? (
-                  <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-                    <span className="font-semibold text-zinc-900">GRATIS SELAMANYA.</span>{" "}
-                    {TIER_PERKS.free}
-                  </p>
-                ) : (
-                  <div className="mt-3 rounded-2xl bg-zinc-50 px-4 py-3">
-                    <PlanPrice tier={card.tier} />
-                    <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-                      {TIER_PERKS[card.tier]}
-                    </p>
-                  </div>
-                )}
-                <div className="mt-3 grid gap-2">
-                  <PromoCountdown />
-                  <PromoTerms />
-                </div>
-                {card.tier !== "free" && (
-                  <p className="mt-3 text-sm text-muted-foreground">
-                    {tierAllows(myTier, card.tier)
-                      ? `Paket ${rules.label} kamu aktif. Kartu ini bisa langsung diterbitkan.`
-                      : membership.data?.status === "pending"
-                        ? "Pembayaranmu sedang Menunggu Verifikasi admin (max 1x24 jam)."
-                        : `Kamu bisa mencoba paket ${rules.label} di sini. Bayar 1x untuk 1 tahun saat menerbitkan.`}
-                  </p>
-                )}
-              </section>
-
               <section aria-labelledby="pilih-template" className={SECTION}>
                 <h2 id="pilih-template" className={HEADING}>
                   Pilih Template

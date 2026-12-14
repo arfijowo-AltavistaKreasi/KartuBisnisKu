@@ -177,6 +177,7 @@ function Index() {
                 </span>
                 <Link
                   to="/buat"
+                  search={{ tier: "pro" }}
                   className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#0F172A] px-4 py-1.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#1e293b] active:scale-[0.98]"
                 >
                   Klaim Promo
