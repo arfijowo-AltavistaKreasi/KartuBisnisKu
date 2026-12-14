@@ -20,6 +20,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { FounderCounter } from "@/components/FounderCounter";
 import { PaymentDialog } from "@/components/PaymentDialog";
 import { PhotoCropDialog } from "@/components/PhotoCropDialog";
+import { downloadQrPng } from "@/components/CardQr";
 import { PlanPrice, PromoCountdown, PromoTerms } from "@/components/Promo";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import {
@@ -35,6 +36,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -67,6 +69,7 @@ import {
 import { useMembership, useSessionUser } from "@/lib/membership";
 import { activeTier } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
+import { cardUrl } from "@/lib/brand";
 
 const TITLE = "Buat Kartu Gratis - KartuBisnisKu";
 const DESCRIPTION =
@@ -280,32 +283,48 @@ function BuatPage() {
   const [upgradeTier, setUpgradeTier] = useState<PaidTier | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [cropImage, setCropImage] = useState<string | null>(null);
+  const [galleryCropImage, setGalleryCropImage] = useState<string | null>(null);
+  const [galleryCropQueue, setGalleryCropQueue] = useState<File[]>([]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewWide, setPreviewWide] = useState(false);
   const [confirmFree, setConfirmFree] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
   const user = useSessionUser();
   const membership = useMembership(user?.id);
   const myTier = activeTier(membership.data);
 
   useEffect(() => {
     try {
-      const raw = window.sessionStorage.getItem(DRAFT_KEY);
-      if (!raw) return;
-      window.sessionStorage.removeItem(DRAFT_KEY);
-      setCard(
-        applyTierRules({
-          ...EMPTY_CARD,
-          ...(JSON.parse(raw) as Partial<CardData>),
-          ...(search.tier ? { tier: search.tier } : {}),
-        }),
-      );
+      const raw = window.localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        window.localStorage.removeItem(DRAFT_KEY);
+        setCard(
+          applyTierRules({
+            ...EMPTY_CARD,
+            ...(JSON.parse(raw) as Partial<CardData>),
+            ...(search.tier ? { tier: search.tier } : {}),
+          }),
+        );
+      }
     } catch {
       // No usable draft: start from an empty card.
+    } finally {
+      setHydrated(true);
     }
   }, [search.tier]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(card));
+    } catch {
+      // Too large to keep (many photos): the user re-enters the card after refresh.
+    }
+  }, [card, hydrated]);
   const saveDraft = () => {
     try {
-      window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(card));
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(card));
     } catch {
       // Too large to keep (many photos): the user re-enters the card after signing in.
     }
@@ -374,24 +393,19 @@ function BuatPage() {
     reader.readAsDataURL(file);
   };
 
-  const onGallery = async (e: ChangeEvent<HTMLInputElement>) => {
+  const onGallery = (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     e.target.value = "";
     const room = rules.maxGalleryPhotos - card.gallery.length;
     if (files.length > room) toast.info(`Maksimal ${rules.maxGalleryPhotos} foto.`);
-    try {
-      const photos = await Promise.all(
-        files
-          .slice(0, Math.max(room, 0))
-          .map((f) => (template.wideGallery ? resizeWidePhoto(f) : resizePhoto(f, 480, 0.78))),
-      );
-      setCard((c) => ({
-        ...c,
-        gallery: [...c.gallery, ...photos].slice(0, rules.maxGalleryPhotos),
-      }));
-    } catch {
-      toast.error("Foto tidak bisa dibaca. Coba foto lain.");
-    }
+    const selected = files.slice(0, Math.max(room, 0));
+    if (selected.length === 0) return;
+    const reader = new FileReader();
+    reader.onload = () =>
+      setGalleryCropImage(typeof reader.result === "string" ? reader.result : null);
+    reader.onerror = () => toast.error("Foto tidak bisa dibaca. Coba foto lain.");
+    reader.readAsDataURL(selected[0]!);
+    setGalleryCropQueue(selected.slice(1));
   };
 
   // The card is stored in Cloudflare D1, so the link works on any phone.
@@ -402,8 +416,13 @@ function BuatPage() {
         card,
         createNew: true,
       });
+      try {
+        window.localStorage.removeItem(DRAFT_KEY);
+      } catch {
+        // ignore
+      }
+      setPublishedSlug(saved.slug);
       toast.success("Kartu kamu sudah terbit!");
-      void navigate({ to: "/k/$slug", params: { slug: saved.slug } });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Kartu gagal disimpan. Coba lagi.");
     } finally {
@@ -823,6 +842,10 @@ function BuatPage() {
                               </label>
                             )}
                           </div>
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            Gunakan foto mendatar (rasio 3:1 atau 16:9, maks. 5MB) agar tampilan
+                            rapi dan tidak terpotong.
+                          </p>
                           <input
                             id="gallery"
                             type="file"
@@ -1079,29 +1102,70 @@ function BuatPage() {
       {/* Sticky bottom bar */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/70 bg-white/95 px-4 py-3 backdrop-blur-md">
         <div className="mx-auto flex max-w-3xl items-center gap-2">
-          {step < 3 ? (
+          {step === 1 && (
             <>
               <button
                 type="button"
                 onClick={() => setPreviewOpen(true)}
-                className={cn(PILL_SECONDARY, "flex-1")}
+                className={cn(PILL_SECONDARY, "flex-1 text-xs sm:text-sm")}
               >
-                <Eye className="size-4" aria-hidden /> Lihat Hasil Kartu
+                <Eye className="size-4" aria-hidden /> Lihat Kartu
               </button>
-              <button type="button" onClick={goNext} className={cn(PILL_EMERALD, "flex-[1.3]")}>
+              <button
+                type="button"
+                onClick={goNext}
+                className={cn(PILL_EMERALD, "flex-[1.3] text-xs sm:text-sm")}
+              >
                 Lanjut <ArrowRightIcon className="size-4" aria-hidden />
               </button>
             </>
-          ) : (
+          )}
+          {step === 2 && (
             <>
-              <button type="button" onClick={goPrev} className={cn(PILL_SECONDARY, "flex-1")}>
+              <button
+                type="button"
+                onClick={goPrev}
+                className={cn(PILL_SECONDARY, "flex-1 text-xs sm:text-sm")}
+              >
                 <ArrowLeft className="size-4" aria-hidden /> Kembali
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                className={cn(PILL_SECONDARY, "flex-1 text-xs sm:text-sm")}
+              >
+                <Eye className="size-4" aria-hidden /> Lihat Kartu
+              </button>
+              <button
+                type="button"
+                onClick={goNext}
+                className={cn(PILL_EMERALD, "flex-[1.3] text-xs sm:text-sm")}
+              >
+                Lanjut <ArrowRightIcon className="size-4" aria-hidden />
+              </button>
+            </>
+          )}
+          {step === 3 && (
+            <>
+              <button
+                type="button"
+                onClick={goPrev}
+                className={cn(PILL_SECONDARY, "flex-1 text-xs sm:text-sm")}
+              >
+                <ArrowLeft className="size-4" aria-hidden /> Kembali
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+                className={cn(PILL_SECONDARY, "flex-1 text-xs sm:text-sm")}
+              >
+                <Eye className="size-4" aria-hidden /> Lihat Kartu
               </button>
               <button
                 type="button"
                 onClick={handleMainAction}
                 disabled={publishing}
-                className={cn(PILL_EMERALD, "flex-[1.3]")}
+                className={cn(PILL_EMERALD, "flex-[1.3] text-xs sm:text-sm")}
               >
                 <Rocket className="size-5" aria-hidden />
                 {publishing ? "Menerbitkan..." : mainButtonLabel}
@@ -1111,12 +1175,95 @@ function BuatPage() {
         </div>
       </div>
 
+      <Dialog open={!!publishedSlug} onOpenChange={(open) => !open && setPublishedSlug(null)}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-xl">Selamat! Kartu Bisnismu Sudah Aktif</DialogTitle>
+            <DialogDescription>
+              Bagikan link kartumu ke pelanggan. Taruh link di bio WhatsApp atau Instagram.
+            </DialogDescription>
+          </DialogHeader>
+          {publishedSlug && (
+            <div className="grid gap-3">
+              <p className="break-all rounded-xl bg-muted px-3 py-2 text-sm text-foreground">
+                {cardUrl(publishedSlug)}
+              </p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <Button
+                  type="button"
+                  className="h-11"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(cardUrl(publishedSlug));
+                      toast.success("Link disalin.");
+                    } catch {
+                      toast.error("Gagal menyalin link.");
+                    }
+                  }}
+                >
+                  Salin Link
+                </Button>
+                <Button
+                  type="button"
+                  className="h-11"
+                  onClick={() => {
+                    const text = `Lihat kartu bisnis saya: ${cardUrl(publishedSlug)}`;
+                    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+                  }}
+                >
+                  Bagikan ke WhatsApp
+                </Button>
+                <Button
+                  type="button"
+                  className="h-11"
+                  onClick={() => downloadQrPng(cardUrl(publishedSlug), `qr-${publishedSlug}.png`)}
+                >
+                  Download QR Code
+                </Button>
+              </div>
+              <Button asChild variant="outline" className="h-11">
+                <a href={`/k/${publishedSlug}`} target="_blank" rel="noopener noreferrer">
+                  Lihat Kartu Saya
+                </a>
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <PhotoCropDialog
         image={cropImage}
         onClose={() => setCropImage(null)}
         onSave={(photo) => {
           update({ photo });
           setCropImage(null);
+        }}
+      />
+
+      <PhotoCropDialog
+        image={galleryCropImage}
+        aspectRatio={template.wideGallery ? 3 : 1}
+        onClose={() => {
+          setGalleryCropImage(null);
+          setGalleryCropQueue([]);
+        }}
+        onSave={(photo) => {
+          setCard((c) => ({
+            ...c,
+            gallery: [...c.gallery, photo].slice(0, rules.maxGalleryPhotos),
+          }));
+          setGalleryCropImage(null);
+          const next = galleryCropQueue[0];
+          if (next) {
+            setGalleryCropQueue((q) => q.slice(1));
+            const reader = new FileReader();
+            reader.onload = () =>
+              setGalleryCropImage(typeof reader.result === "string" ? reader.result : null);
+            reader.onerror = () => toast.error("Foto tidak bisa dibaca. Coba foto lain.");
+            reader.readAsDataURL(next);
+          } else {
+            setGalleryCropQueue([]);
+          }
         }}
       />
 

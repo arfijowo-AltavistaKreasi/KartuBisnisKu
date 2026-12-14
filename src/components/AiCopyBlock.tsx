@@ -47,6 +47,13 @@ export function AiCopyBlock({ businessName, bidangUsaha, tier, onApply, classNam
       setMessage("Isi Nama Bisnis dulu supaya AI bisa meracik.");
       return;
     }
+    const words = `${businessName} ${bidangUsaha}`.trim().split(/\s+/).filter(Boolean);
+    if (words.length < 2) {
+      setMessage(
+        "Tulis minimal 2–3 kata tentang usahamu (contoh: jual soto ayam kampung) agar AI bisa meraciknya.",
+      );
+      return;
+    }
     setLoading(true);
     setMessage(null);
     try {

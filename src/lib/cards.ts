@@ -248,14 +248,18 @@ export const LINK_TYPES: Record<LinkType, LinkTypeInfo> = {
 export const LINK_TYPE_ORDER = Object.keys(LINK_TYPES) as LinkType[];
 
 /** Where a link button goes; null when empty or for "contact", which downloads a contact file instead. */
-export function linkHref(link: CardLink): string | null {
+export function linkHref(link: CardLink, card?: CardData): string | null {
   const value = link.value.trim();
   switch (link.type) {
     case "contact":
       return null;
     case "wa": {
       const n = normalizeWhatsApp(value);
-      return n ? `https://wa.me/${n}` : null;
+      if (!n) return null;
+      const name = card?.businessName?.trim() || card?.fullName?.trim();
+      if (!name) return `https://wa.me/${n}`;
+      const text = `Halo ${name}, saya melihat info usaha Anda dari KartuBisnisKu.`;
+      return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
     }
     case "ig": {
       const h = cleanHandle(value);
@@ -327,13 +331,13 @@ export function cardActions(card: CardData): CardAction[] {
   return applyTierRules(card).links.map((link) => ({
     type: link.type,
     label: link.type === "custom" ? link.label?.trim() || "Buka Link" : LINK_TYPES[link.type].label,
-    href: linkHref(link),
+    href: linkHref(link, card),
   }));
 }
 
 function hrefOf(card: CardData, type: LinkType): string | null {
   const link = card.links.find((l) => l.type === type);
-  return link ? linkHref(link) : null;
+  return link ? linkHref(link, card) : null;
 }
 
 export function whatsappHref(card: CardData): string | null {

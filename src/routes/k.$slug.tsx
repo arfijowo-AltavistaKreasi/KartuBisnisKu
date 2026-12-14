@@ -94,7 +94,7 @@ function PublicCardPage() {
             to="/buat"
             className="mt-6 inline-flex h-14 w-full items-center justify-center rounded-full bg-primary px-6 text-base font-bold text-primary-foreground"
           >
-            Buat Kartu Gratis
+            Buat Kartu Bisnismu Gratis
           </Link>
         </div>
       </div>
@@ -105,6 +105,14 @@ function PublicCardPage() {
 
   return (
     <div className="flex min-h-screen justify-center" style={{ background: t.background }}>
+      {demo && (
+        <Link
+          to="/"
+          className="fixed left-4 top-4 z-50 inline-flex items-center gap-1 rounded-full bg-white/90 px-4 py-2 text-sm font-semibold text-zinc-900 shadow-md backdrop-blur"
+        >
+          ← Kembali ke Halaman Utama
+        </Link>
+      )}
       <main className="w-full max-w-md">
         <h1 className="sr-only">
           {card.businessName || card.fullName} - Kartu nama digital KartuBisnisKu
