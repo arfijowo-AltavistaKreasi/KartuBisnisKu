@@ -3,11 +3,11 @@ import {
   addDaysIso,
   createPasswordRecord,
   getDB,
+  hashPassword,
   HttpError,
   nowIso,
   randomHex,
   sha256Hex,
-  verifyPassword,
 } from "./d1";
 import { SITE_URL } from "./brand";
 import type { Membership } from "./pricing";
@@ -16,6 +16,15 @@ import { FOUNDER_SLOTS, PROMO58_NAME, type PaidTier, type Tier } from "./templat
 export const SESSION_COOKIE = "kb_session";
 const SESSION_DAYS = 30;
 const MIN_PASSWORD_LENGTH = 8;
+
+function sameHashLocal(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) {
+    difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return difference === 0;
+}
 
 export interface AppUser {
   id: string;
@@ -327,8 +336,40 @@ export async function loginUser(body: Record<string, unknown>): Promise<Response
   const db = await getDB();
   await assertNotBlocked(db, email);
   const row = await findByEmail(db, email);
-  if (!row || !(await verifyPassword(password, row.password_hash, row.password_salt))) {
+  if (!row) {
     throw new HttpError("Email atau password salah.", 401);
+  }
+  // Verify with the fast native path first; fall back to the pure-JS path for
+  // legacy hashes that use more than 100,000 iterations.
+  const nativeHash = await hashPassword(password, row.password_salt);
+  let passwordOk = sameHashLocal(nativeHash, row.password_hash);
+  let legacyMatch = false;
+  if (!passwordOk) {
+    for (const iterations of [120_000]) {
+      const legacyHash = await hashPassword(password, row.password_salt, iterations);
+      if (sameHashLocal(legacyHash, row.password_hash)) {
+        passwordOk = true;
+        legacyMatch = true;
+        break;
+      }
+    }
+  }
+  if (!passwordOk) {
+    throw new HttpError("Email atau password salah.", 401);
+  }
+  // Re-hash legacy passwords to the supported iteration count on successful login.
+  if (legacyMatch) {
+    try {
+      const record = await createPasswordRecord(password);
+      await db
+        .prepare(
+          "UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?",
+        )
+        .bind(record.hash, record.salt, nowIso(), row.id)
+        .run();
+    } catch (error) {
+      console.warn("Password re-hash skipped:", error);
+    }
   }
   const enriched = await enrichUserRow(db, row);
   if (toAppUser(enriched).cardStatus === "blocked") {

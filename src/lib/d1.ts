@@ -94,6 +94,12 @@ function systemErrorDetail(error: unknown): { message: string; status: number } 
       status: 503,
     };
   }
+  if (/pbkdf2/i.test(detail)) {
+    return {
+      message: "Verifikasi password gagal. Coba lagi.",
+      status: 401,
+    };
+  }
   return {
     message: `Permintaan belum bisa diproses: ${detail.slice(0, 180) || "gangguan sistem"}. Coba lagi.`,
     status: 500,
@@ -154,29 +160,97 @@ const PASSWORD_ITERATIONS = 100_000;
 /** Hashes made before this limit was found; verifyPassword still accepts them. */
 const LEGACY_ITERATIONS = [120_000];
 
+/**
+ * Pure-JavaScript PBKDF2-HMAC-SHA256. Used for legacy hashes whose iteration
+ * count exceeds the Cloudflare Workers limit, where crypto.subtle.deriveBits
+ * would throw. HMAC itself is not subject to that limit.
+ */
+async function pbkdf2HmacSha256(
+  password: string,
+  salt: Uint8Array,
+  iterations: number,
+  keyLength: number,
+): Promise<Uint8Array> {
+  const enc = new TextEncoder();
+  const passwordKey = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(password),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const hLen = 32;
+  const numBlocks = Math.ceil(keyLength / hLen);
+  const output = new Uint8Array(numBlocks * hLen);
+  for (let block = 1; block <= numBlocks; block++) {
+    const saltBlock = new Uint8Array(salt.length + 4);
+    saltBlock.set(salt);
+    saltBlock[salt.length] = (block >>> 24) & 0xff;
+    saltBlock[salt.length + 1] = (block >>> 16) & 0xff;
+    saltBlock[salt.length + 2] = (block >>> 8) & 0xff;
+    saltBlock[salt.length + 3] = block & 0xff;
+    let u = new Uint8Array(await crypto.subtle.sign("HMAC", passwordKey, saltBlock));
+    const t = new Uint8Array(u);
+    for (let i = 2; i <= iterations; i++) {
+      u = new Uint8Array(await crypto.subtle.sign("HMAC", passwordKey, u));
+      for (let j = 0; j < hLen; j++) t[j] = (t[j] ?? 0) ^ (u[j] ?? 0);
+    }
+    output.set(t, (block - 1) * hLen);
+  }
+  return output.slice(0, keyLength);
+}
+
 export async function hashPassword(
   password: string,
   saltHex: string,
   iterations: number = PASSWORD_ITERATIONS,
 ): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(password),
-    "PBKDF2",
-    false,
-    ["deriveBits"],
-  );
-  const bits = await crypto.subtle.deriveBits(
-    {
-      name: "PBKDF2",
-      salt: hexToBytes(saltHex) as unknown as BufferSource,
-      iterations,
-      hash: "SHA-256",
-    },
-    key,
-    256,
-  );
-  return bytesToHex(new Uint8Array(bits));
+  // Fast path: native WebCrypto PBKDF2 (works in Node/tests and in Workers up to 100,000).
+  if (iterations <= 100_000) {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(password),
+      "PBKDF2",
+      false,
+      ["deriveBits"],
+    );
+    const bits = await crypto.subtle.deriveBits(
+      {
+        name: "PBKDF2",
+        salt: hexToBytes(saltHex) as unknown as BufferSource,
+        iterations,
+        hash: "SHA-256",
+      },
+      key,
+      256,
+    );
+    return bytesToHex(new Uint8Array(bits));
+  }
+  // Legacy high-iteration hashes: try native first (Node supports them), then
+  // fall back to pure JS when the runtime rejects the iteration count.
+  try {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(password),
+      "PBKDF2",
+      false,
+      ["deriveBits"],
+    );
+    const bits = await crypto.subtle.deriveBits(
+      {
+        name: "PBKDF2",
+        salt: hexToBytes(saltHex) as unknown as BufferSource,
+        iterations,
+        hash: "SHA-256",
+      },
+      key,
+      256,
+    );
+    return bytesToHex(new Uint8Array(bits));
+  } catch {
+    const bytes = await pbkdf2HmacSha256(password, hexToBytes(saltHex), iterations, 32);
+    return bytesToHex(bytes);
+  }
 }
 
 export async function createPasswordRecord(
