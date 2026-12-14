@@ -21,7 +21,12 @@ export const Route = createFileRoute("/dashboard")({
         content: "Kelola data administrasi KartuBisnisKu di Cloudflare D1.",
       },
       { name: "robots", content: "noindex" },
+      { name: "theme-color", content: "#0f172a" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Admin KBK" },
     ],
+    links: [{ rel: "manifest", href: "/dashboard-manifest.json" }],
   }),
   component: DashboardPage,
 });
@@ -36,7 +41,8 @@ type AdminTab =
   | "reports"
   | "expiring"
   | "broadcasts"
-  | "logs";
+  | "logs"
+  | "profile";
 
 type TierFilter = "all" | "free" | "pro" | "superpro" | "founder";
 type TierChoice = "free" | "pro" | "superpro" | "founder";
@@ -52,6 +58,7 @@ const TABS: { id: AdminTab; label: string }[] = [
   { id: "expiring", label: "Mau Expired" },
   { id: "broadcasts", label: "Broadcast" },
   { id: "logs", label: "Log" },
+  { id: "profile", label: "Profil Admin" },
 ];
 
 const FORBIDDEN_TERMS = ["judi", "slot", "gacor", "pinjol", "togel", "porn", "penipuan"];
@@ -114,6 +121,29 @@ function DashboardPage() {
   const [reportForm, setReportForm] = useState({ reporter: "", reportedCard: "", reason: "" });
   const [ticketForm, setTicketForm] = useState({ email: "", subject: "", message: "" });
   const [broadcastForm, setBroadcastForm] = useState({ title: "", body: "" });
+  const [adminProfile, setAdminProfile] = useState<{ email: string; name: string } | null>(null);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [installPrompt, setInstallPrompt] = useState<
+    (Event & { prompt: () => Promise<void> }) | null
+  >(null);
+
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw-dashboard.js").catch(() => undefined);
+      });
+    }
+    const handler = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as Event & { prompt: () => Promise<void> });
+    };
+    window.addEventListener("beforeinstallprompt", handler);
+    return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
 
   const database = data ?? EMPTY_DATABASE;
   const users = database.users;
@@ -179,6 +209,15 @@ function DashboardPage() {
 
   useEffect(() => {
     void loadDatabase();
+    void fetch("/dashboard/api/me", { credentials: "include", cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return (await response.json()) as { email: string; name: string };
+      })
+      .then((profile) => {
+        if (profile) setAdminProfile(profile);
+      })
+      .catch(() => undefined);
   }, [loadDatabase]);
 
   async function runAction(action: AdminAction, successMessage: string): Promise<boolean> {
@@ -283,6 +322,37 @@ function DashboardPage() {
     });
   }
 
+  async function submitPassword(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      toast.error("Konfirmasi password baru tidak cocok.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await fetch("/dashboard/api/password", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword,
+        }),
+      });
+      const payload = (await response.json()) as { error?: string; detail?: string };
+      if (!response.ok) {
+        const detail = payload.detail ? ` (${payload.detail})` : "";
+        throw new Error((payload.error || "Password gagal diperbarui.") + detail);
+      }
+      toast.success("Password admin diperbarui.");
+      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Password gagal diperbarui.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function exportDatabase(): void {
     if (!data) return;
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -355,6 +425,18 @@ function DashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {installPrompt ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={async () => {
+                  await installPrompt.prompt();
+                  setInstallPrompt(null);
+                }}
+              >
+                Install App
+              </Button>
+            ) : null}
             <Button type="button" variant="outline" onClick={() => void loadDatabase()}>
               Muat ulang
             </Button>
@@ -1126,6 +1208,61 @@ function DashboardPage() {
           </Panel>
         )}
 
+        {activeTab === "profile" && (
+          <Panel title="Profil Admin">
+            <div className="grid gap-3 rounded-xl border border-border p-4">
+              <p className="text-sm">
+                <span className="font-semibold">Nama: </span>
+                {adminProfile?.name ?? "-"}
+              </p>
+              <p className="text-sm">
+                <span className="font-semibold">Email: </span>
+                {adminProfile?.email ?? "-"}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Semua admin memiliki wewenang yang sama. Gunakan email dan password akun ini untuk
+                masuk ke dashboard.
+              </p>
+            </div>
+            <form
+              className="grid gap-3 rounded-xl border border-border p-4"
+              onSubmit={submitPassword}
+            >
+              <h3 className="font-semibold">Ubah Password</h3>
+              <Field
+                label="Password lama"
+                type="password"
+                required
+                value={passwordForm.currentPassword}
+                onChange={(value) =>
+                  setPasswordForm((current) => ({ ...current, currentPassword: value }))
+                }
+              />
+              <Field
+                label="Password baru"
+                type="password"
+                required
+                value={passwordForm.newPassword}
+                onChange={(value) =>
+                  setPasswordForm((current) => ({ ...current, newPassword: value }))
+                }
+              />
+              <Field
+                label="Konfirmasi password baru"
+                type="password"
+                required
+                value={passwordForm.confirmPassword}
+                onChange={(value) =>
+                  setPasswordForm((current) => ({ ...current, confirmPassword: value }))
+                }
+              />
+              <Button className="w-fit" disabled={busy}>
+                Simpan Password Baru
+              </Button>
+            </form>
+          </Panel>
+        )}
+
         {activeTab === "logs" && (
           <Panel title="Log Admin">
             <DataList
@@ -1279,7 +1416,6 @@ function OrderCard({
           {order.paket} · {formatRupiah(order.nominal)} · {order.status} ·{" "}
           {formatDate(order.created_at)}
         </p>
-        <p className="text-xs text-muted-foreground">Email: {order.email_status}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         {order.status === "pending" && (
@@ -1311,19 +1447,6 @@ function OrderCard({
             Refund
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() =>
-            void runAction(
-              { type: "order.action", id: order.id, action: "email-sent" },
-              "Status email diperbarui.",
-            )
-          }
-        >
-          Tandai Email Terkirim
-        </Button>
         <Button
           size="sm"
           variant="destructive"

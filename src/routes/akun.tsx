@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { BarChart3, Clock, Download, Lock, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
@@ -9,11 +9,13 @@ import { CardEditor, TemplateTile } from "@/components/CardEditor";
 import { downloadQrPng } from "@/components/CardQr";
 import { FounderCounter } from "@/components/FounderCounter";
 import { PaymentDialog } from "@/components/PaymentDialog";
+import { ShareStoryButton } from "@/components/ShareStoryButton";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
+import { postJson } from "@/lib/api";
 import { cardUrl } from "@/lib/brand";
 import { LINK_TYPES } from "@/lib/cards";
-import { myCardKey, useCardStats, useMyCard } from "@/lib/card-store";
+import { myCardsKey, useCardStats, useMyCards } from "@/lib/card-store";
 import {
   accountKey,
   signOut,
@@ -22,7 +24,14 @@ import {
   useMembership,
   useSessionUser,
 } from "@/lib/membership";
-import { activeTier, daysLeft, formatDate, planOffer } from "@/lib/pricing";
+import {
+  activeTier,
+  daysLeft,
+  formatDate,
+  orderWaUrl,
+  planOffer,
+  type UpgradeOrderInfo,
+} from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import {
   PLAN_DURATION,
@@ -74,6 +83,13 @@ function buttonName(key: string): string {
   return LINK_TYPES[key as keyof typeof LINK_TYPES]?.label ?? key;
 }
 
+/** "Sen" or "Sel" for a Jakarta date (YYYY-MM-DD). */
+function dayLabel(date: string): string {
+  return new Intl.DateTimeFormat("id-ID", { weekday: "short", timeZone: "UTC" }).format(
+    new Date(`${date}T00:00:00Z`),
+  );
+}
+
 function AkunPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -82,15 +98,56 @@ function AkunPage() {
   const membership = useMembership(user?.id);
   const isAdmin = useIsAdmin(user?.id);
   const slots = useFounderSlotsUsed();
-  const myCard = useMyCard(user?.id);
+  const myCards = useMyCards(user?.id);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectedSlug && myCards.data && myCards.data.length > 0) {
+      setSelectedSlug(myCards.data[0]?.slug ?? null);
+    }
+  }, [myCards.data, selectedSlug]);
+  const cards = myCards.data ?? [];
+  const selectedCard = cards.find((card) => card.slug === selectedSlug) ?? cards[0] ?? null;
   const [payTier, setPayTier] = useState<PaidTier | null>(null);
+  const [bundleForm, setBundleForm] = useState({
+    tier: "pro" as PaidTier,
+    count: 3,
+    name: "",
+    phone: "",
+    email: "",
+  });
+  const [bundleSending, setBundleSending] = useState(false);
 
   const m = membership.data;
   const tier = activeTier(m);
   const paidTier: PaidTier | null = tier === "pro" || tier === "superpro" ? tier : null;
-  const stats = useCardStats(user?.id, tier !== "free");
+  const stats = useCardStats(user?.id, tier !== "free", selectedCard?.slug);
   const clickRows = Object.entries(stats.data?.clicks ?? {}).sort((a, b) => b[1] - a[1]);
+  const daily = stats.data?.daily ?? [];
+  const dailyPeak = Math.max(1, ...daily.map((row) => Math.max(row.views, row.qrScans)));
+  const weekClicks = daily.reduce((total, row) => total + row.clicks, 0);
   const expired = Boolean(m && m.tier !== "free" && tier === "free");
+
+  async function submitBundle(event: FormEvent) {
+    event.preventDefault();
+    if (bundleSending) return;
+    setBundleSending(true);
+    try {
+      const result = await postJson<{ order: UpgradeOrderInfo }>("/api/user/bundle", {
+        tier: bundleForm.tier,
+        count: bundleForm.count,
+        name: bundleForm.name,
+        phone: bundleForm.phone,
+        email: bundleForm.email,
+      });
+      const url = orderWaUrl(result.order);
+      window.open(url, "_blank");
+      toast.success(`Order bundling tercatat: ${result.order.idOrder}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Order bundling gagal.");
+    } finally {
+      setBundleSending(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#F7F7F5]">
@@ -186,25 +243,120 @@ function AkunPage() {
                     Perpanjang Paket
                   </Button>
                 )}
+                {selectedCard && <ShareStoryButton card={selectedCard} className={BTN_OUTLINE} />}
               </div>
+
+              {myCards.data && myCards.data.length > 0 && (
+                <div className="grid gap-2">
+                  <p className="text-sm font-semibold text-zinc-700">Kartu kamu</p>
+                  {myCards.data.map((card) => (
+                    <div key={card.slug} className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSlug(card.slug)}
+                        className={`flex-1 rounded-xl border px-3 py-2 text-left text-sm transition ${
+                          selectedSlug === card.slug
+                            ? "border-primary bg-primary/5"
+                            : "border-zinc-200 bg-zinc-50 hover:bg-zinc-100"
+                        }`}
+                      >
+                        <span className="block truncate font-medium text-zinc-900">
+                          {card.businessName || card.fullName}
+                        </span>
+                        <span className="text-xs text-zinc-500">/k/{card.slug}</span>
+                      </button>
+                      <a
+                        href={`/k/${card.slug}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary underline"
+                      >
+                        Lihat
+                      </a>
+                    </div>
+                  ))}
+                  <Button asChild variant="outline" className={BTN_OUTLINE}>
+                    <Link to="/buat">Buat kartu baru</Link>
+                  </Button>
+                </div>
+              )}
             </section>
 
-            {myCard.isLoading && (
+            <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-900">
+                Paket Bundling
+              </h2>
+              <form className="grid gap-3" onSubmit={submitBundle}>
+                <label className="grid gap-1 text-sm">
+                  Paket
+                  <select
+                    className="rounded-lg border border-input bg-background px-3 py-2"
+                    value={bundleForm.tier}
+                    onChange={(e) =>
+                      setBundleForm((c) => ({ ...c, tier: e.target.value as PaidTier }))
+                    }
+                  >
+                    <option value="pro">PRO</option>
+                    <option value="superpro">SUPER PRO</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Jumlah kartu
+                  <select
+                    className="rounded-lg border border-input bg-background px-3 py-2"
+                    value={bundleForm.count}
+                    onChange={(e) =>
+                      setBundleForm((c) => ({ ...c, count: Number(e.target.value) }))
+                    }
+                  >
+                    <option value={3}>3 kartu</option>
+                    <option value={10}>10 kartu</option>
+                  </select>
+                </label>
+                <input
+                  className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  placeholder="Nama"
+                  value={bundleForm.name}
+                  onChange={(e) => setBundleForm((c) => ({ ...c, name: e.target.value }))}
+                />
+                <input
+                  className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  placeholder="Nomor WhatsApp"
+                  value={bundleForm.phone}
+                  onChange={(e) => setBundleForm((c) => ({ ...c, phone: e.target.value }))}
+                />
+                <input
+                  className="rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  placeholder="Email aktif"
+                  type="email"
+                  value={bundleForm.email}
+                  onChange={(e) => setBundleForm((c) => ({ ...c, email: e.target.value }))}
+                />
+                <Button type="submit" disabled={bundleSending} className={BTN_DARK}>
+                  {bundleSending ? "Mengirim..." : "Pesan Paket Bundling"}
+                </Button>
+              </form>
+            </section>
+
+            {myCards.isLoading && (
               <p className="rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] text-sm text-muted-foreground">
                 Memuat kartu kamu...
               </p>
             )}
 
-            {paidTier && myCard.data && (
+            {paidTier && selectedCard && (
               <CardEditor
-                card={myCard.data}
+                key={selectedCard.slug}
+                card={selectedCard}
                 tier={paidTier}
-                onSaved={(saved) => queryClient.setQueryData(myCardKey(user.id), saved)}
+                onSaved={() => {
+                  void queryClient.invalidateQueries({ queryKey: myCardsKey(user.id) });
+                }}
                 onUpgrade={() => setPayTier("superpro")}
               />
             )}
 
-            {tier === "free" && myCard.data && (
+            {tier === "free" && selectedCard && (
               <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
                 <p className="flex items-start gap-2 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
                   <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -214,14 +366,14 @@ function AkunPage() {
                   </span>
                 </p>
                 <Button asChild className={BTN_OUTLINE}>
-                  <Link to="/k/$slug" params={{ slug: myCard.data.slug }}>
+                  <Link to="/k/$slug" params={{ slug: selectedCard.slug }}>
                     Lihat Kartu Saya
                   </Link>
                 </Button>
               </section>
             )}
 
-            {tier === "free" && myCard.data && (
+            {tier === "free" && selectedCard && (
               <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-900">
@@ -233,22 +385,22 @@ function AkunPage() {
                 </div>
                 <p className="text-sm text-muted-foreground">
                   Paket FREE memakai template dasar dan tidak bisa diganti setelah terbit. Paket PRO
-                  membuka 6 template, SUPER PRO 10 template, dan desainnya bisa diganti kapan saja.
+                  membuka 9 template, SUPER PRO 19 template, dan desainnya bisa diganti kapan saja.
                 </p>
                 <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">
                   {templatesFor("superpro").map((template) => (
                     <TemplateTile
                       key={template.id}
                       template={template}
-                      selected={myCard.data?.templateId === template.id}
+                      selected={selectedCard?.templateId === template.id}
                       locked={template.tier !== "free"}
                     />
                   ))}
                 </div>
                 <AiThemeBuilder
                   tier="free"
-                  businessName={myCard.data.businessName || myCard.data.fullName}
-                  theme={myCard.data.customTheme}
+                  businessName={selectedCard.businessName || selectedCard.fullName}
+                  theme={selectedCard.customTheme}
                   selected={false}
                   onApply={() => undefined}
                   onUpgrade={() => setPayTier("superpro")}
@@ -259,27 +411,33 @@ function AkunPage() {
               </section>
             )}
 
-            {paidTier && myCard.data && (
+            {tier === "superpro" && selectedCard && (
               <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-                <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
-                  QR Evergreen
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
+                    QR Evergreen
+                  </h2>
+                  <span className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                    SUPER PRO
+                  </span>
+                </div>
                 <p className="text-sm text-muted-foreground">
                   QR ini menuju link permanen kartumu. Cetak sekali, tetap berlaku walau data kartu
                   berubah.
                 </p>
                 <p className="break-all rounded-xl bg-zinc-50 px-3 py-2 text-xs text-muted-foreground">
-                  {cardUrl(myCard.data.slug)}?src=qr
+                  {cardUrl(selectedCard.slug)}?src=qr
                 </p>
                 <Button
                   className={BTN_DARK}
                   onClick={() => {
-                    if (!myCard.data) return;
-                    // ?src=qr marks a scan, so the statistics can count it.
+                    if (!selectedCard) return;
+                    // ?src=qr marks a scan, so the statistics can count it. 1600 px keeps the
+                    // printed QR sharp at poster size.
                     downloadQrPng(
-                      `${cardUrl(myCard.data.slug)}?src=qr`,
-                      `qr-evergreen-${myCard.data.slug}.png`,
-                      1000,
+                      `${cardUrl(selectedCard.slug)}?src=qr`,
+                      `qr-evergreen-${selectedCard.slug}.png`,
+                      1600,
                     );
                   }}
                 >
@@ -316,10 +474,49 @@ function AkunPage() {
                         </div>
                       ))}
                     </dl>
-                    <p className="text-xs text-zinc-500">
-                      Total kunjungan {stats.data?.viewsTotal ?? 0} &middot; scan QR 7 hari terakhir{" "}
-                      {stats.data?.qrScansWeek ?? 0}.
-                    </p>
+                    <div className="grid gap-2 rounded-2xl bg-zinc-50 p-3">
+                      <p className="text-sm font-semibold text-zinc-900">7 hari terakhir</p>
+                      <div
+                        className="grid grid-cols-7 gap-1.5"
+                        role="img"
+                        aria-label={`Kunjungan per hari: ${daily.map((row) => `${dayLabel(row.date)} ${row.views}`).join(", ")}`}
+                      >
+                        {daily.map((row) => (
+                          <div key={row.date} className="grid justify-items-center gap-1">
+                            <div className="flex h-24 w-full items-end justify-center gap-0.5">
+                              <div
+                                className="w-1/2 rounded-t bg-emerald-600"
+                                style={{ height: `${Math.round((row.views / dailyPeak) * 100)}%` }}
+                              />
+                              <div
+                                className="w-1/2 rounded-t bg-zinc-900/70"
+                                style={{
+                                  height: `${Math.round((row.qrScans / dailyPeak) * 100)}%`,
+                                }}
+                              />
+                            </div>
+                            <span className="text-[10px] font-semibold text-zinc-500">
+                              {dayLabel(row.date)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-600">
+                        <span className="inline-flex items-center gap-1">
+                          <span className="size-2 rounded-full bg-emerald-600" aria-hidden />
+                          Kunjungan
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="size-2 rounded-full bg-zinc-900/70" aria-hidden />
+                          Scan QR
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-500">
+                        Total kunjungan {stats.data?.viewsTotal ?? 0} &middot; 7 hari:{" "}
+                        {stats.data?.viewsWeek ?? 0} kunjungan, {stats.data?.qrScansWeek ?? 0} scan
+                        QR, {weekClicks} klik tombol.
+                      </p>
+                    </div>
                     <div className="grid gap-2">
                       <p className="text-sm font-semibold text-zinc-900">
                         Klik per tombol (7 hari)
@@ -429,7 +626,12 @@ function AkunPage() {
           </>
         )}
       </main>
-      <PaymentDialog tier={payTier} onClose={() => setPayTier(null)} returnTo="/akun" />
+      <PaymentDialog
+        tier={payTier}
+        onClose={() => setPayTier(null)}
+        returnTo="/akun"
+        cardSlug={selectedCard?.slug}
+      />
     </div>
   );
 }

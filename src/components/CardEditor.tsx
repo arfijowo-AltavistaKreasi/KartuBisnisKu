@@ -63,7 +63,10 @@ export function TemplateTile({
       )}
     >
       <span
-        className="relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 px-3"
+        className={cn(
+          "relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 px-3 overflow-hidden",
+          template.className,
+        )}
         style={{ background: template.background }}
       >
         <span
@@ -119,10 +122,12 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
 
   const usedTypes = card.links.map((link) => link.type);
   const customCount = card.links.filter((link) => link.type === "custom").length;
+  const fixedCount = card.links.filter((link) => link.type !== "custom").length;
   const freeTypes = LINK_TYPE_ORDER.filter(
     (type) => type !== "custom" && !usedTypes.includes(type),
   );
-  const canAddLink = card.links.length < rules.maxLinks && freeTypes.length > 0;
+  const canAddLink =
+    fixedCount < rules.maxFixedLinks && card.links.length < rules.maxLinks && freeTypes.length > 0;
   const canAddCustom = card.links.length < rules.maxLinks && customCount < rules.maxCustomLinks;
 
   const setLink = (
@@ -169,7 +174,7 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
     setSaving(true);
     try {
       const payload = applyTierRules({ ...card, tier });
-      await postJson("/api/user/card", { card: payload });
+      await postJson("/api/user/card", { card: payload, slug: card.slug });
       onSaved(payload);
       toast.success("Perubahan kartu tersimpan.");
     } catch (error) {
@@ -198,7 +203,7 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
           </span>
         </div>
         <p className="text-sm text-muted-foreground">
-          Pilih desain lain, lalu tekan Simpan Perubahan. Link dan QR Evergreen kamu tidak berubah.
+          Pilih desain lain, lalu tekan Simpan Perubahan. Link kartu kamu tidak berubah.
         </p>
         <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">
           {templatesFor(tier).map((template) => (

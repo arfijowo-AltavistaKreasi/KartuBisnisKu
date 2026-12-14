@@ -48,7 +48,7 @@ function assertCardMedia(card: CardData, planTier: Tier): void {
   if (sent > rules.maxGalleryPhotos) {
     throw new HttpError(
       rules.maxGalleryPhotos === 0
-        ? "Galeri foto hanya tersedia untuk paket SUPER PRO."
+        ? `Galeri foto belum tersedia untuk paket ${rules.label}.`
         : `Galeri foto paket ${rules.label} maksimal ${rules.maxGalleryPhotos} foto.`,
       400,
     );
@@ -158,6 +158,8 @@ async function syncAdminCard(
 export async function publishCardFromRequest(request: Request): Promise<{ slug: string }> {
   const body = await readJsonBody(request);
   const card = parseCard(body);
+  const createNew = body["createNew"] === true;
+  const requestedSlug = typeof body["slug"] === "string" ? (body["slug"] as string).trim() : "";
   const db = await getDB();
   const user = await readSessionUser(request);
 
@@ -175,19 +177,50 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
     }
   }
 
-  const requestedTier: Tier = user ? card.tier : "free";
+  // A signed-in owner may target one of their own cards by slug (used by the editor).
+  let existing: { slug: string } | null = null;
+  if (user && requestedSlug && SLUG_PATTERN.test(requestedSlug)) {
+    existing = await db
+      .prepare("SELECT slug FROM public_cards WHERE slug = ? AND owner_id = ?")
+      .bind(requestedSlug, user.id)
+      .first<{ slug: string }>();
+  }
+  // Otherwise, when not explicitly creating a new card, reuse the owner's first card
+  // so the old single-card flow keeps working.
+  if (!existing && user && !createNew) {
+    existing = await db
+      .prepare("SELECT slug FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC LIMIT 1")
+      .bind(user.id)
+      .first<{ slug: string }>();
+  }
+
+  let existingTier: Tier = "free";
+  let existingExpires: string | null = null;
+  if (existing) {
+    const info = await db
+      .prepare("SELECT tier, expires_at FROM public_cards WHERE slug = ?")
+      .bind(existing.slug)
+      .first<{ tier: string; expires_at: string | null }>();
+    existingTier = (info?.tier as Tier) ?? "free";
+    existingExpires = info?.expires_at ?? null;
+  }
+
+  const requestedTier: Tier = user ? (existing ? existingTier : "free") : "free";
   assertCardMedia(card, requestedTier);
   const finalCard = applyTierRules({ ...card, tier: requestedTier });
+  finalCard.expiresAt = existing ? existingExpires : null;
   const { data, images } = splitImages(finalCard);
 
-  const existing = user
-    ? await db
-        .prepare("SELECT slug FROM public_cards WHERE owner_id = ?")
+  const ownerHasCard =
+    user !== null &&
+    (
+      await db
+        .prepare("SELECT COUNT(*) AS n FROM public_cards WHERE owner_id = ?")
         .bind(user.id)
-        .first<{ slug: string }>()
-    : null;
+        .first<{ n: number }>()
+    )?.n !== 0;
 
-  if (existing && plan === "free") {
+  if (user && plan === "free" && (existing || (createNew && ownerHasCard))) {
     throw new HttpError(
       "Kartu paket FREE terkunci setelah terbit dan tidak bisa diedit. Upgrade ke PRO atau SUPER PRO untuk mengubah kartu.",
       403,
@@ -198,8 +231,10 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
   if (existing && SLUG_PATTERN.test(existing.slug)) {
     slug = existing.slug;
     await db
-      .prepare(`UPDATE public_cards SET data = ?, tier = ?, updated_at = ? WHERE slug = ?`)
-      .bind(JSON.stringify({ ...data, slug }), finalCard.tier, nowIso(), slug)
+      .prepare(
+        `UPDATE public_cards SET data = ?, tier = ?, expires_at = ?, updated_at = ? WHERE slug = ?`,
+      )
+      .bind(JSON.stringify({ ...data, slug }), finalCard.tier, finalCard.expiresAt, nowIso(), slug)
       .run();
   } else {
     const base = slugBase(finalCard);
@@ -211,10 +246,18 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
     const now = nowIso();
     const result = await db
       .prepare(
-        `INSERT INTO public_cards (slug, owner_id, tier, status, data, created_at, updated_at)
-         VALUES (?, ?, ?, 'active', ?, ?, ?)`,
+        `INSERT INTO public_cards (slug, owner_id, tier, status, data, expires_at, is_founder, created_at, updated_at)
+         VALUES (?, ?, ?, 'active', ?, ?, 0, ?, ?)`,
       )
-      .bind(slug, user?.id ?? null, finalCard.tier, JSON.stringify({ ...data, slug }), now, now)
+      .bind(
+        slug,
+        user?.id ?? null,
+        finalCard.tier,
+        JSON.stringify({ ...data, slug }),
+        finalCard.expiresAt,
+        now,
+        now,
+      )
       .run();
     if (!result.success) throw new HttpError("Kartu belum bisa disimpan. Coba lagi.", 500);
   }
@@ -247,8 +290,8 @@ export async function loadPublicCard(slug: string): Promise<CardData | null> {
   const db = await getDB();
   const row = await db
     .prepare(
-      `SELECT c.data, c.status, COALESCE(u.tier, 'free') AS plan_tier,
-        u.expires_at AS plan_expires, u.card_status AS owner_card_status,
+      `SELECT c.data, c.status, COALESCE(c.tier, 'free') AS plan_tier,
+        c.expires_at AS plan_expires, u.card_status AS owner_card_status,
         (SELECT a.status FROM admin_cards a
           WHERE a.card_link = '/k/' || c.slug ORDER BY a.created_at DESC LIMIT 1) AS admin_card_status,
         (SELECT b.email FROM admin_blocked_emails b WHERE b.email = u.email) AS blocked_email
@@ -289,20 +332,38 @@ export async function loadPublicCard(slug: string): Promise<CardData | null> {
 }
 
 export async function myCardOf(user: AppUser): Promise<CardData | null> {
+  const cards = await myCardsOf(user);
+  return cards[0] ?? null;
+}
+
+/** All cards owned by this user, oldest first. */
+export async function myCardsOf(user: AppUser): Promise<CardData[]> {
   const db = await getDB();
-  const row = await db
-    .prepare("SELECT slug, data FROM public_cards WHERE owner_id = ?")
+  const rows = await db
+    .prepare(
+      "SELECT slug, data, expires_at FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC",
+    )
     .bind(user.id)
-    .first<{ slug: string; data: string }>();
-  if (!row) return null;
-  const parsed: unknown = JSON.parse(row.data);
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
-  const images = await readImages(db, row.slug);
-  return parseStoredCard({
-    ...(parsed as Record<string, unknown>),
-    ...images,
-    slug: row.slug,
-  });
+    .all<{ slug: string; data: string; expires_at: string | null }>();
+  const cards: CardData[] = [];
+  for (const row of rows.results ?? []) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(row.data);
+    } catch {
+      continue;
+    }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) continue;
+    const images = await readImages(db, row.slug);
+    const card = parseStoredCard({
+      ...(parsed as Record<string, unknown>),
+      ...images,
+      slug: row.slug,
+    });
+    card.expiresAt = row.expires_at ?? null;
+    cards.push(card);
+  }
+  return cards;
 }
 
 export async function saveMyCard(request: Request): Promise<{ slug: string }> {
@@ -359,6 +420,15 @@ export async function trackCardEvent(request: Request): Promise<Response> {
   return jsonResponse({ ok: true });
 }
 
+export interface CardStatsDay {
+  /** Jakarta date, YYYY-MM-DD. */
+  date: string;
+  views: number;
+  qrScans: number;
+  /** Button taps that are not a QR scan. */
+  clicks: number;
+}
+
 export interface CardStats {
   viewsTotal: number;
   viewsToday: number;
@@ -367,18 +437,36 @@ export interface CardStats {
   qrScansWeek: number;
   /** Clicks per button in the last 7 days; custom buttons use "custom:<label>". */
   clicks: Record<string, number>;
+  /** Seven rows, oldest first, so the owner sees visits, QR scans and link taps per day. */
+  daily: CardStatsDay[];
 }
 
 /** Statistics of the caller's own card; PRO gets the basics, SUPER PRO everything. */
-export async function cardStatsOf(user: AppUser): Promise<CardStats> {
-  if (planOf(user) === "free") {
+export async function cardStatsOf(user: AppUser, slug?: string): Promise<CardStats> {
+  const db = await getDB();
+  const cardRow =
+    slug && SLUG_PATTERN.test(slug)
+      ? await db
+          .prepare(
+            "SELECT slug, tier, expires_at FROM public_cards WHERE slug = ? AND owner_id = ?",
+          )
+          .bind(slug, user.id)
+          .first<{ slug: string; tier: string; expires_at: string | null }>()
+      : await db
+          .prepare(
+            "SELECT slug, tier, expires_at FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC LIMIT 1",
+          )
+          .bind(user.id)
+          .first<{ slug: string; tier: string; expires_at: string | null }>();
+  if (
+    activeTier({
+      tier: (cardRow?.tier ?? "free") as Tier,
+      expiresAt: cardRow?.expires_at ?? null,
+    }) === "free"
+  ) {
     throw new HttpError("Statistik kartu tersedia untuk paket PRO dan SUPER PRO.", 403);
   }
-  const db = await getDB();
-  const card = await db
-    .prepare("SELECT slug FROM public_cards WHERE owner_id = ?")
-    .bind(user.id)
-    .first<{ slug: string }>();
+  const card = cardRow ? { slug: cardRow.slug } : null;
   const empty: CardStats = {
     viewsTotal: 0,
     viewsToday: 0,
@@ -386,6 +474,7 @@ export async function cardStatsOf(user: AppUser): Promise<CardStats> {
     qrScans: 0,
     qrScansWeek: 0,
     clicks: {},
+    daily: [],
   };
   if (!card) return empty;
 
@@ -396,7 +485,7 @@ export async function cardStatsOf(user: AppUser): Promise<CardStats> {
   ).toISOString();
   const weekStart = new Date(new Date(dayStart).getTime() - 6 * 86_400_000).toISOString();
 
-  const [views, clicks] = await Promise.all([
+  const [views, clicks, perDay] = await Promise.all([
     db
       .prepare(
         `SELECT COUNT(*) AS total,
@@ -416,6 +505,20 @@ export async function cardStatsOf(user: AppUser): Promise<CardStats> {
       )
       .bind(weekStart, card.slug)
       .all<{ button: string; total: number; week_total: number | null }>(),
+    // One row per Jakarta day: visits, QR scans and the other button taps.
+    db
+      .prepare(
+        `SELECT date(created_at, '+7 hours') AS day,
+           SUM(CASE WHEN kind = 'view' THEN 1 ELSE 0 END) AS views,
+           SUM(CASE WHEN kind = 'click' AND button = ? THEN 1 ELSE 0 END) AS qr_scans,
+           SUM(CASE WHEN kind = 'click' AND (button IS NULL OR button <> ?) THEN 1 ELSE 0 END)
+             AS link_clicks
+         FROM card_analytics
+         WHERE slug = ? AND created_at >= ?
+         GROUP BY day`,
+      )
+      .bind(QR_SCAN_KEY, QR_SCAN_KEY, card.slug, weekStart)
+      .all<{ day: string; views: number; qr_scans: number | null; link_clicks: number | null }>(),
   ]);
 
   const counts: Record<string, number> = {};
@@ -430,6 +533,20 @@ export async function cardStatsOf(user: AppUser): Promise<CardStats> {
     }
     counts[row.button] = Number(row.week_total ?? 0);
   }
+  const byDay = new Map((perDay.results ?? []).map((row) => [row.day, row] as const));
+  const todayIndex = Math.floor((Date.now() + jakartaOffset) / 86_400_000);
+  const daily: CardStatsDay[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const date = new Date((todayIndex - i) * 86_400_000).toISOString().slice(0, 10);
+    const row = byDay.get(date);
+    daily.push({
+      date,
+      views: Number(row?.views ?? 0),
+      qrScans: Number(row?.qr_scans ?? 0),
+      clicks: Number(row?.link_clicks ?? 0),
+    });
+  }
+
   return {
     viewsTotal: Number(views?.total ?? 0),
     viewsToday: Number(views?.day_total ?? 0),
@@ -437,5 +554,6 @@ export async function cardStatsOf(user: AppUser): Promise<CardStats> {
     qrScans,
     qrScansWeek,
     clicks: counts,
+    daily,
   };
 }

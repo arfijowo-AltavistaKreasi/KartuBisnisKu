@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Lock, Sparkles } from "lucide-react";
 import { postJson } from "@/lib/api";
+import { useAiEnabled } from "@/lib/membership";
 import { BUTTON_RADII, type CustomTheme, type Tier } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 
@@ -49,8 +50,14 @@ export function AiThemeBuilder({
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const unlocked = tier === "superpro";
+  const aiEnabled = useAiEnabled();
+  const aiOff = aiEnabled === false;
 
   const generate = async () => {
+    if (aiOff) {
+      setMessage("Fitur AI belum aktif di server. Minta admin menambah secret GEMINI_API_KEY.");
+      return;
+    }
     if (prompt.trim().length < 3) {
       setMessage("Tulis dulu gaya desain yang kamu inginkan.");
       return;
@@ -162,10 +169,15 @@ export function AiThemeBuilder({
               </button>
             ))}
           </div>
+          {aiOff && (
+            <p className="rounded-lg bg-zinc-100 p-2 text-xs text-zinc-600">
+              Fitur AI belum aktif di server. Minta admin menambah secret GEMINI_API_KEY di Worker.
+            </p>
+          )}
           <button
             type="button"
             onClick={() => void generate()}
-            disabled={loading}
+            disabled={loading || aiOff}
             className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-60"
           >
             <Sparkles className={cn("size-4", loading && "animate-pulse")} aria-hidden />

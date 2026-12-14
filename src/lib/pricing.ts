@@ -1,4 +1,4 @@
-import { FOUNDER_SLOTS, PLANS, type PaidTier, type Tier } from "./templates";
+import { FOUNDER_SLOTS, PLAN_DURATION, PLANS, type PaidTier, type Tier } from "./templates";
 
 /** WhatsApp number that receives payment confirmations. */
 export const PAYMENT_WA_NUMBER = "6283178978953";
@@ -27,6 +27,15 @@ export interface PlanOffer {
   note: string;
 }
 
+/** Discount multiplier for the Nth paid card of an account: 1.0, 0.9, 0.8, 0.75, 0.5. */
+export function cardDiscountMultiplier(position: number): number {
+  if (position <= 1) return 1;
+  if (position === 2) return 0.9;
+  if (position === 3) return 0.8;
+  if (position === 4) return 0.75;
+  return 0.5;
+}
+
 /** Price of a plan right now: Founder price while slots remain, normal price after. */
 export function planOffer(tier: PaidTier, founderUsed: number): PlanOffer {
   return offerFor(tier, founderSlotsLeft(founderUsed) > 0);
@@ -51,6 +60,56 @@ export function confirmMessage(offer: PlanOffer, userName: string, userEmail: st
 
 export function confirmWaUrl(offer: PlanOffer, userName: string, userEmail: string): string {
   return `https://wa.me/${PAYMENT_WA_NUMBER}?text=${encodeURIComponent(confirmMessage(offer, userName, userEmail))}`;
+}
+
+/** A paid-plan order already stored in D1, as the buyer sends it to WhatsApp. */
+export interface UpgradeOrderInfo {
+  idOrder: string;
+  nama: string;
+  email: string;
+  tier: PaidTier;
+  paket: string;
+  kodePromo: string;
+  nominal: number;
+  cardUrl: string;
+  createdAt: string;
+}
+
+/** "13 Desember 2026, 10.20 WIB" */
+export function formatDateTime(iso: string): string {
+  const parts = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(iso));
+  return `${parts} WIB`;
+}
+
+/** The confirmation message: order ID and date first, then who ordered and what they owe. */
+export function orderConfirmMessage(order: UpgradeOrderInfo): string {
+  const promo = order.kodePromo ? ` (${order.kodePromo})` : "";
+  return [
+    "Halo Admin KartuBisnisKu, saya sudah transfer dan mau konfirmasi pembayaran.",
+    "",
+    `ID Order: ${order.idOrder}`,
+    `Tanggal: ${formatDateTime(order.createdAt)}`,
+    `Nama: ${order.nama}`,
+    `Email: ${order.email}`,
+    `Link Kartu: ${order.cardUrl}`,
+    `Paket: ${order.paket}${promo}`,
+    `Nominal: ${formatRupiah(order.nominal)} / ${PLAN_DURATION}`,
+    "Status: PENDING",
+    "",
+    "Bukti transfer saya lampirkan di chat ini.",
+  ].join("\n");
+}
+
+export function orderWaUrl(order: UpgradeOrderInfo): string {
+  return `https://wa.me/${PAYMENT_WA_NUMBER}?text=${encodeURIComponent(orderConfirmMessage(order))}`;
 }
 
 export type MembershipStatus = "none" | "pending" | "active";

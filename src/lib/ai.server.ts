@@ -1,14 +1,47 @@
 import type { D1Database } from "./admin-d1";
 import { readSessionUser } from "./auth.server";
 import { getDB, HttpError, nowIso, workerBindings } from "./d1";
+import type { WorkerBindings } from "./d1";
 import { activeTier } from "./pricing";
 import { DESCRIPTION_MAX, readableOn } from "./cards";
 import { customThemeSchema } from "./card-schema";
 import { BUTTON_RADII, normalizeCustomTheme, type CustomTheme } from "./templates";
 
-/** Model used for the copywriting helper. */
+/** Model used first for the AI helpers. */
 const GEMINI_MODEL = "gemini-2.5-flash";
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+/** Keys differ in which models they may open, so a 404 moves to the next name instead of failing. */
+const GEMINI_MODELS = [
+  GEMINI_MODEL,
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
+  "gemini-1.5-flash",
+];
+const GEMINI_URL = (model: string) =>
+  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+/** Collects every Gemini key the Worker has, in priority order (newest first). */
+function collectAiKeys(bindings: WorkerBindings): string[] {
+  const providerPriority: Record<string, number> = {
+    groq: 0,
+    gemini: 1,
+    nvidia: 2,
+    openrouter: 3,
+  };
+  return [
+    bindings.Gemini_API_Key_New,
+    bindings.GEMINI_API_KEY,
+    bindings.KartuBisnisKu_2,
+    bindings.KartuBisnisKu_3,
+    bindings.KartuBisnisKu_4,
+  ]
+    .map((value) => (typeof value === "string" ? value.trim() : ""))
+    .filter(Boolean)
+    .sort((a, b) => {
+      const pa = providerPriority[detectProvider(a) ?? ""] ?? 9;
+      const pb = providerPriority[detectProvider(b) ?? ""] ?? 9;
+      return pa - pb;
+    });
+}
 
 export const AI_TONES = ["Santai", "Profesional", "Persuasif"] as const;
 export type AiTone = (typeof AI_TONES)[number];
@@ -32,6 +65,48 @@ interface GeminiResponse {
   candidates?: { content?: { parts?: { text?: string }[] } }[];
 }
 
+/** POSTs to Gemini, trying the next model name only when the current one is not found. */
+async function geminiRequest(
+  apiKey: string,
+  body: Record<string, unknown>,
+): Promise<GeminiResponse> {
+  let status = 0;
+  let detail = "";
+  for (const model of GEMINI_MODELS) {
+    const response = await fetch(`${GEMINI_URL(model)}?key=${encodeURIComponent(apiKey)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (response.ok) return (await response.json()) as GeminiResponse;
+    status = response.status;
+    detail = await response.text().catch(() => "");
+    if (status !== 404) break;
+  }
+  console.error("Gemini request failed", status, detail.slice(0, 300));
+  throw geminiFailure(status);
+}
+
+/** A specific error for each Gemini status, so a bad key is not hidden behind "sibuk". */
+function geminiFailure(status: number): HttpError {
+  if (status === 400 || status === 401 || status === 403) {
+    return new HttpError(
+      `Kunci AI ditolak (kode ${status}). Minta admin memeriksa secret GEMINI_API_KEY.`,
+      503,
+    );
+  }
+  if (status === 404) {
+    return new HttpError(
+      "Model AI belum tersedia untuk kunci ini. Minta admin memeriksa secret GEMINI_API_KEY di Worker.",
+      503,
+    );
+  }
+  if (status === 429) {
+    return new HttpError("Kuota AI hari ini habis. Coba lagi besok.", 429);
+  }
+  return new HttpError(`Fitur AI sedang sibuk (kode ${status}). Coba lagi sebentar lagi.`, 502);
+}
+
 function jakartaDay(): string {
   const offset = 7 * 60 * 60 * 1000;
   return new Date(Date.now() + offset).toISOString().slice(0, 10);
@@ -53,11 +128,14 @@ async function readUsed(db: D1Database, key: string, day: string): Promise<numbe
 }
 
 async function addUsed(db: D1Database, key: string, day: string): Promise<void> {
+  // UPDATE then INSERT instead of ON CONFLICT: an older table may have no unique key.
+  const updated = await db
+    .prepare("UPDATE ai_copy_usage SET count = count + 1, updated_at = ? WHERE key = ? AND day = ?")
+    .bind(nowIso(), key, day)
+    .run();
+  if (Number(updated.meta?.changes ?? 0) > 0) return;
   await db
-    .prepare(
-      `INSERT INTO ai_copy_usage (key, day, count, updated_at) VALUES (?, ?, 1, ?)
-       ON CONFLICT(key, day) DO UPDATE SET count = count + 1, updated_at = excluded.updated_at`,
-    )
+    .prepare("INSERT INTO ai_copy_usage (key, day, count, updated_at) VALUES (?, ?, 1, ?)")
     .bind(key, day, nowIso())
     .run();
 }
@@ -79,34 +157,145 @@ function parseCopy(raw: string): { bio: string; promo: string } {
   return { bio, promo };
 }
 
-async function askGemini(apiKey: string, prompt: string): Promise<{ bio: string; promo: string }> {
-  const response = await fetch(`${GEMINI_URL}?key=${encodeURIComponent(apiKey)}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.9,
-        maxOutputTokens: 500,
-        responseMimeType: "application/json",
+/** Detects which provider a key belongs to by its prefix. */
+function detectProvider(key: string): "gemini" | "groq" | "openrouter" | "nvidia" | null {
+  const trimmed = key.trim();
+  if (trimmed.startsWith("AIza")) return "gemini";
+  if (trimmed.startsWith("gsk_")) return "groq";
+  if (trimmed.startsWith("nvapi-")) return "nvidia";
+  if (trimmed.startsWith("sk-or-")) return "openrouter";
+  return null;
+}
+
+/** OpenAI-compatible endpoints for the supporting providers. */
+const OPENAI_COMPATIBLE: Record<
+  "groq" | "openrouter" | "nvidia",
+  { url: string; models: string[] }
+> = {
+  openrouter: {
+    url: "https://openrouter.ai/api/v1/chat/completions",
+    models: [
+      "openai/gpt-4o-mini",
+      "meta-llama/llama-3.3-70b-instruct",
+      "google/gemini-2.0-flash-001",
+    ],
+  },
+  groq: {
+    url: "https://api.groq.com/openai/v1/chat/completions",
+    models: ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"],
+  },
+  nvidia: {
+    url: "https://integrate.api.nvidia.com/v1/chat/completions",
+    models: [
+      "meta/llama-3.3-70b-instruct",
+      "meta/llama-3.1-70b-instruct",
+      "meta/llama-3.1-8b-instruct",
+    ],
+  },
+};
+
+/** Calls an OpenAI-compatible chat endpoint, trying the next model on 404. */
+async function openAiCompatibleText(
+  provider: "groq" | "openrouter" | "nvidia",
+  apiKey: string,
+  system: string,
+  prompt: string,
+  temperature: number,
+  maxTokens: number,
+): Promise<string> {
+  const config = OPENAI_COMPATIBLE[provider];
+  let status = 0;
+  let detail = "";
+  for (const model of config.models) {
+    const response = await fetch(config.url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+        ...(provider === "openrouter"
+          ? { "HTTP-Referer": "https://kartubisnisku.my.id", "X-Title": "KartuBisnisKu" }
+          : {}),
       },
-    }),
-  });
-
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("Gemini request failed", response.status, detail.slice(0, 300));
-    throw new HttpError("Fitur AI sedang sibuk. Coba lagi sebentar lagi.", 502);
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: prompt },
+        ],
+        temperature,
+        max_tokens: maxTokens,
+      }),
+    });
+    if (response.ok) {
+      const data = (await response.json()) as {
+        choices?: { message?: { content?: string } }[];
+      };
+      return data.choices?.[0]?.message?.content ?? "";
+    }
+    status = response.status;
+    detail = await response.text().catch(() => "");
+    if (status !== 404 && !/model/i.test(detail)) break;
   }
+  console.error("OpenAI-compatible request failed", provider, status, detail.slice(0, 300));
+  if (status === 401 || status === 403) {
+    throw new HttpError(`Kunci AI ditolak (kode ${status}). Minta admin memeriksa secret.`, 503);
+  }
+  if (status === 429) {
+    throw new HttpError("Kuota AI hari ini habis. Coba lagi besok.", 429);
+  }
+  throw new HttpError(`Fitur AI sedang sibuk (kode ${status}). Coba lagi sebentar lagi.`, 502);
+}
 
-  const payload = (await response.json()) as GeminiResponse;
-  const text =
-    payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+/** Generates raw text from the first working key/provider. */
+async function generateText(
+  apiKeys: string[],
+  system: string,
+  prompt: string,
+  temperature: number,
+  maxTokens: number,
+): Promise<string> {
+  let lastError: unknown;
+  for (const key of apiKeys) {
+    const provider = detectProvider(key);
+    if (!provider) {
+      lastError = new HttpError("Kunci AI tidak dikenali. Minta admin memeriksa secret.", 503);
+      continue;
+    }
+    try {
+      if (provider === "gemini") {
+        const payload = await geminiRequest(key, {
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature,
+            maxOutputTokens: maxTokens,
+            responseMimeType: "application/json",
+          },
+        });
+        return (
+          payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? ""
+        );
+      }
+      return await openAiCompatibleText(provider, key, system, prompt, temperature, maxTokens);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new HttpError("Fitur AI sedang sibuk. Coba lagi sebentar lagi.", 502);
+}
+
+/** Tries each available key until one returns usable copy. */
+async function askGemini(
+  apiKeys: string[],
+  prompt: string,
+): Promise<{ bio: string; promo: string }> {
+  const text = await generateText(apiKeys, SYSTEM_INSTRUCTION, prompt, 0.9, 500);
   try {
     return parseCopy(text);
   } catch (error) {
-    console.error("Gemini returned unusable copy", error, text.slice(0, 300));
+    console.error("AI returned unusable copy", error, text.slice(0, 300));
     throw new HttpError("AI belum bisa meracik teks. Coba lagi.", 502);
   }
 }
@@ -167,34 +356,13 @@ function parseTheme(raw: string): CustomTheme {
   };
 }
 
-async function askGeminiTheme(apiKey: string, prompt: string): Promise<CustomTheme> {
-  const response = await fetch(`${GEMINI_URL}?key=${encodeURIComponent(apiKey)}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: THEME_SYSTEM_INSTRUCTION }] },
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.85,
-        maxOutputTokens: 600,
-        responseMimeType: "application/json",
-      },
-    }),
-  });
-
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("Gemini theme request failed", response.status, detail.slice(0, 300));
-    throw new HttpError("Fitur AI sedang sibuk. Coba lagi sebentar lagi.", 502);
-  }
-
-  const payload = (await response.json()) as GeminiResponse;
-  const text =
-    payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+/** Tries each available key until one returns a usable theme. */
+async function askGeminiTheme(apiKeys: string[], prompt: string): Promise<CustomTheme> {
+  const text = await generateText(apiKeys, THEME_SYSTEM_INSTRUCTION, prompt, 0.85, 600);
   try {
     return parseTheme(text);
   } catch (error) {
-    console.error("Gemini returned an unusable theme", error, text.slice(0, 300));
+    console.error("AI returned an unusable theme", error, text.slice(0, 300));
     throw new HttpError("AI belum bisa membuat desain yang aman. Coba ubah gayanya.", 502);
   }
 }
@@ -219,8 +387,9 @@ export async function generateCustomTemplate(
     );
   }
 
-  const key = (await workerBindings()).GEMINI_API_KEY;
-  if (!key) {
+  const bindings = await workerBindings();
+  const keys = collectAiKeys(bindings);
+  if (keys.length === 0) {
     throw new HttpError(
       "Fitur AI sedang dalam konfigurasi. Coba lagi nanti atau pakai template bawaan.",
       503,
@@ -247,7 +416,7 @@ export async function generateCustomTemplate(
     "Buat satu tema kartu yang aman, kontras, dan sesuai gaya tersebut.",
   ].join("\n");
 
-  const customTheme = await askGeminiTheme(key, prompt);
+  const customTheme = await askGeminiTheme(keys, prompt);
   await addUsed(db, quotaKey, day);
   return { customTheme, remaining: Math.max(0, PAID_DAILY_LIMIT - used - 1) };
 }
@@ -257,8 +426,9 @@ export async function generateCopy(
   request: Request,
   body: Record<string, unknown>,
 ): Promise<AiCopyResult> {
-  const key = (await workerBindings()).GEMINI_API_KEY;
-  if (!key) {
+  const bindings = await workerBindings();
+  const keys = collectAiKeys(bindings);
+  if (keys.length === 0) {
     throw new HttpError(
       "Fitur AI sedang dalam konfigurasi. Coba lagi nanti atau isi deskripsi secara manual.",
       503,
@@ -297,7 +467,7 @@ export async function generateCopy(
     "Tulis bio dan promo untuk kartu nama digital bisnis ini.",
   ].join("\n");
 
-  const copy = await askGemini(key, prompt);
+  const copy = await askGemini(keys, prompt);
   await addUsed(db, quotaKey, day);
   return { ...copy, remaining: Math.max(0, limit - used - 1) };
 }

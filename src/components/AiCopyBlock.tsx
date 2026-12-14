@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import { postJson } from "@/lib/api";
+import { useAiEnabled } from "@/lib/membership";
 import type { Tier } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +33,8 @@ export function AiCopyBlock({ businessName, bidangUsaha, tier, onApply, classNam
   const [tone, setTone] = useState<Tone>("Santai");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const aiEnabled = useAiEnabled();
+  const aiOff = aiEnabled === false;
 
   const generate = async () => {
     if (!businessName.trim()) {
@@ -92,10 +95,17 @@ export function AiCopyBlock({ businessName, bidangUsaha, tier, onApply, classNam
         ))}
       </div>
 
+      {aiOff && (
+        <p className="mt-2 rounded-lg bg-muted p-2 text-xs text-muted-foreground">
+          Fitur AI belum aktif di server. Isi deskripsi secara manual, atau minta admin menambah
+          secret GEMINI_API_KEY.
+        </p>
+      )}
+
       <button
         type="button"
         onClick={() => void generate()}
-        disabled={loading}
+        disabled={loading || aiOff}
         className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
       >
         <Sparkles className={cn("size-4", loading && "animate-pulse")} aria-hidden />

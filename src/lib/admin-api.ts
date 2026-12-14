@@ -2,6 +2,8 @@ import type { AdminAction, AdminDatabase, AdminDatabasePage } from "./admin-d1";
 
 interface ApiResponse extends Partial<AdminDatabasePage> {
   error?: string;
+  /** Set on a 403 so the dashboard can open the admin login page itself. */
+  loginUrl?: string;
 }
 
 export type AdminScope = "dashboard" | "master";
@@ -75,6 +77,10 @@ async function readPage(response: Response): Promise<AdminDatabasePage> {
   }
 
   if (!response.ok || !payload?.data) {
+    if (response.status === 403 && payload?.loginUrl && typeof window !== "undefined") {
+      // An expired admin session must not leave the page stuck on an error.
+      window.location.assign(payload.loginUrl);
+    }
     throw new Error(payload?.error || `HTTP ${response.status}: D1 admin request failed.`);
   }
   return { data: payload.data, nextOffset: payload.nextOffset ?? null };

@@ -8,7 +8,8 @@ export const Route = createFileRoute("/api/cards/stats")({
     handlers: {
       GET: async ({ request }) => {
         try {
-          return jsonResponse(await cardStatsOf(await requireSessionUser(request)));
+          const slug = new URL(request.url).searchParams.get("slug") ?? undefined;
+          return jsonResponse(await cardStatsOf(await requireSessionUser(request), slug));
         } catch (error) {
           return errorResponse(error);
         }

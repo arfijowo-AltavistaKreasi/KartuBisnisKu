@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Briefcase,
+  ChevronRight,
   Clock,
   Globe,
   Instagram,
@@ -21,12 +22,10 @@ import {
   applyTierRules,
   cardActions,
   initials,
-  LINK_TYPES,
   qrValue,
   readableOn,
   readableTextOn,
   slugify,
-  whatsappHref,
   type CardData,
   type LinkType,
   type QrTarget,
@@ -55,10 +54,20 @@ const ICONS: Record<LinkType, typeof MapPin> = {
   custom: Link2,
 };
 
-const ORNAMENTS = {
-  botanical:
-    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='%23D4AF37' stroke-opacity='0.55' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath d='M150 10C110 40 70 80 20 150'/%3E%3Cpath d='M120 36c-22-8-38-2-46 14 20 6 36 0 46-14z'/%3E%3Cpath d='M124 34c8 20 2 36-14 46-6-20 0-36 14-46z'/%3E%3Cpath d='M88 68c-22-6-38 0-44 16 20 6 34-2 44-16z'/%3E%3Cpath d='M92 66c8 20 2 36-14 44-6-18 0-34 14-44z'/%3E%3Cpath d='M58 102c-18-4-30 2-36 14 16 4 28-2 36-14z'/%3E%3Cpath d='M62 100c6 16 2 30-10 38-6-16-2-28 10-38z'/%3E%3C/g%3E%3C/svg%3E\")",
-} as const;
+/** Brand colours for the link icons; some templates show them in colour. */
+const ICON_COLORS: Record<LinkType, string> = {
+  wa: "#25D366",
+  ig: "#E1306C",
+  tiktok: "#111111",
+  maps: "#2C7BE5",
+  website: "#2C7BE5",
+  contact: "#3C6FA8",
+  shopee: "#EE4D2D",
+  portfolio: "#3C6FA8",
+  linkedin: "#0A66C2",
+  email: "#C1352B",
+  custom: "#3C6FA8",
+};
 
 const QR_TEXT: Record<QrTarget, string> = {
   wa: "Scan untuk langsung chat WhatsApp.",
@@ -98,11 +107,14 @@ export function BusinessCard({
   const preview = mode === "preview";
   const compact = size === "compact";
   const font = aiTheme ? FONTS[aiTheme.fontFamily] : FONTS[card.font];
-  const bodyFont = font.headingOnly ? FONTS[DEFAULT_FONT].family : font.family;
+  const bodyFont = t.bodyFamily ?? (font.headingOnly ? FONTS[DEFAULT_FONT].family : font.family);
+  // Templates can bring their own name font and capitals without unlocking the user's font choice.
+  const headingFontFamily =
+    t.headingFamily ?? (t.headingFont ? FONTS[t.headingFont].family : font.family);
+  const headingTracking = t.headingCaps ? (compact ? "tracking-[0.1em]" : "tracking-[0.14em]") : "";
   const actions = cardActions(card).filter(
     (a) => a.type === "contact" || a.href || (preview && showEmpty),
   );
-  const waHref = whatsappHref(card);
 
   // The page address is only known in the browser.
   const [origin, setOrigin] = useState("");
@@ -111,26 +123,32 @@ export function BusinessCard({
   const pageUrl = `${origin}/k/${pageSlug}`;
 
   const btnBase = cn(
-    "flex w-full items-center justify-center gap-2.5 border font-semibold transition-transform active:scale-[0.98]",
+    "flex w-full items-center gap-2.5 border font-semibold transition-transform active:scale-[0.98] card-btn",
+    t.buttonChevron ? "justify-start" : "justify-center",
     compact ? "min-h-10 px-3 text-[13px]" : "min-h-14 px-5 text-base",
   );
   const custom = card.buttonColor;
   // Template radius stays, except that flat templates get a soft 2xl corner.
   const buttonRadius = t.radius === "9999px" ? "9999px" : compact ? "0.75rem" : "1rem";
-  const primaryStyle: CSSProperties = {
-    background: custom || t.primaryBg,
-    color: custom ? readableOn(custom) : readableTextOn(t.primaryBg, t.primaryText),
-    borderColor: "transparent",
-    borderRadius: buttonRadius,
-    boxShadow: t.primaryShadow,
-  };
-  const secondaryStyle: CSSProperties = {
-    background: t.buttonBg,
-    color: readableTextOn(t.buttonBg, t.buttonText),
-    borderColor: custom || t.buttonBorder,
-    borderRadius: buttonRadius,
-    boxShadow: t.buttonShadow,
-    backdropFilter: t.buttonBlur ? "blur(12px)" : undefined,
+  const buttonBorderWidth = t.buttonBorderWidth ? `${t.buttonBorderWidth}px` : undefined;
+  const palette = t.buttonPalette ?? [];
+  // The first button is the highlighted one; templates can give the rest their own colours.
+  const buttonStyle = (index: number): CSSProperties => {
+    const paletteBg = palette.length ? palette[(index - 1) % palette.length] : undefined;
+    const background = index === 0 ? custom || t.primaryBg : (paletteBg ?? t.buttonBg);
+    const text = index === 0 ? t.primaryText : paletteBg ? "#111111" : t.buttonText;
+    return {
+      background,
+      color:
+        index === 0 && custom
+          ? readableOn(custom)
+          : readableTextOn(background, index === 0 ? t.primaryText : text),
+      borderColor: index === 0 && !custom && !t.buttonBorderWidth ? "transparent" : t.buttonBorder,
+      borderWidth: buttonBorderWidth,
+      borderRadius: buttonRadius,
+      boxShadow: index === 0 ? t.primaryShadow : t.buttonShadow,
+      backdropFilter: t.buttonBlur ? "blur(12px)" : undefined,
+    };
   };
 
   const photoSize = t.largePhoto
@@ -151,44 +169,72 @@ export function BusinessCard({
 
   return (
     <div
-      className={cn("relative flex flex-col items-center overflow-hidden text-center", className)}
+      className={cn(
+        "relative flex flex-col items-center overflow-hidden text-center",
+        className,
+        t.className,
+      )}
       style={{ background: t.background, color: t.text, fontFamily: bodyFont }}
     >
       {/* Soft gradient ribbon; the round photo overlaps it for a bento-style header. */}
-      <div
-        aria-hidden
-        className={cn("w-full shrink-0", compact ? "h-16" : "h-24")}
-        style={{
-          background:
-            t.bannerBg ??
-            `linear-gradient(120deg, color-mix(in oklab, ${t.ring} 30%, #ffffff) 0%, color-mix(in oklab, ${t.accent ?? t.ring} 16%, #ffffff) 55%, color-mix(in oklab, ${t.ring} 26%, #ffffff) 100%)`,
-        }}
-      />
-      {t.ornament && (
-        <>
-          <div
-            aria-hidden
-            className="pointer-events-none absolute right-0 top-0 size-40 bg-no-repeat"
-            style={{ backgroundImage: ORNAMENTS[t.ornament] }}
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute bottom-0 left-0 size-40 rotate-180 bg-no-repeat"
-            style={{ backgroundImage: ORNAMENTS[t.ornament] }}
-          />
-        </>
+      {!t.hideBanner && (
+        <div
+          aria-hidden
+          className={cn("w-full shrink-0", compact ? "h-16" : "h-24")}
+          style={{
+            background:
+              t.bannerBg ??
+              `linear-gradient(120deg, color-mix(in oklab, ${t.ring} 30%, #ffffff) 0%, color-mix(in oklab, ${t.accent ?? t.ring} 16%, #ffffff) 55%, color-mix(in oklab, ${t.ring} 26%, #ffffff) 100%)`,
+          }}
+        />
       )}
+      {t.ornament && <div aria-hidden className={cn("card-ornament", `ornament-${t.ornament}`)} />}
       <div
         className={cn(
-          "relative flex w-full flex-col items-center",
-          compact ? "-mt-8 px-5 pb-7" : "-mt-14 px-6 pb-10",
+          "relative flex flex-col items-center",
+          t.cardFrame
+            ? "m-3 w-[calc(100%-1.5rem)] rounded-[2rem] border border-white/60 shadow-[0_18px_40px_rgba(30,80,120,0.18)] backdrop-blur-xl"
+            : "w-full",
+          t.hideBanner
+            ? compact
+              ? "px-5 pb-7 pt-7"
+              : "px-6 pb-10 pt-10"
+            : compact
+              ? "-mt-8 px-5 pb-7"
+              : "-mt-14 px-6 pb-10",
         )}
+        style={t.cardFrame ? { background: "rgba(255,255,255,0.18)" } : undefined}
       >
+        {t.topLabel && (
+          <p
+            className={cn(
+              "card-top-label font-semibold uppercase tracking-[0.28em]",
+              compact ? "mb-3 text-[10px]" : "mb-5 text-xs",
+            )}
+            style={{ color: t.muted }}
+          >
+            {t.topLabel}
+          </p>
+        )}
         <div
-          className={cn("shrink-0 overflow-hidden rounded-full", photoSize)}
+          className={cn(
+            "shrink-0 overflow-hidden",
+            t.photoShape === "squircle"
+              ? "rounded-[28%]"
+              : t.photoShape === "scallop"
+                ? "photo-scallop"
+                : t.photoShape === "pixel"
+                  ? "photo-pixel"
+                  : "rounded-full",
+            photoSize,
+          )}
           style={{
             borderColor: t.ring,
-            boxShadow: `0 0 0 4px color-mix(in oklab, ${t.ring} 22%, transparent)`,
+            boxShadow:
+              t.photoGlow ??
+              (t.doubleRing
+                ? `0 0 0 5px ${t.background}, 0 0 0 8px ${t.ring}`
+                : `0 0 0 4px color-mix(in oklab, ${t.ring} 22%, transparent)`),
           }}
         >
           {card.photo ? (
@@ -223,10 +269,30 @@ export function BusinessCard({
                 ? "text-3xl"
                 : "text-5xl"
               : compact
-                ? "text-xl tracking-tight"
-                : "text-3xl tracking-tight",
+                ? t.headingCaps
+                  ? "text-lg"
+                  : "text-xl tracking-tight"
+                : t.headingCaps
+                  ? "text-2xl"
+                  : "text-3xl tracking-tight",
+            headingTracking,
+            t.headingCaps && "w-full break-words uppercase",
           )}
-          style={{ fontWeight: font.headingOnly ? 400 : t.headingWeight, fontFamily: font.family }}
+          style={
+            {
+              fontWeight: font.headingOnly ? 400 : t.headingWeight,
+              fontFamily: headingFontFamily,
+              color: t.headingGradient ? "transparent" : t.headingColor,
+              backgroundImage: t.headingGradient,
+              backgroundClip: t.headingGradient ? "text" : undefined,
+              WebkitBackgroundClip: t.headingGradient ? "text" : undefined,
+              WebkitTextStroke: t.headingStroke
+                ? `${t.headingStroke.width}px ${t.headingStroke.color}`
+                : undefined,
+              paintOrder: t.headingStroke ? "stroke fill" : undefined,
+              textShadow: t.headingShadow,
+            } as CSSProperties
+          }
         >
           {card.fullName || (preview ? "Nama Profil" : "")}
         </h2>
@@ -238,11 +304,30 @@ export function BusinessCard({
             {card.businessName}
           </p>
         )}
-        {(card.role || preview) && (
-          <p className={cn("mt-0.5", compact ? "text-xs" : "text-sm")} style={{ color: t.muted }}>
-            {card.role || "Jabatan"}
-          </p>
-        )}
+        {(card.role || preview) &&
+          (t.rolePill ? (
+            <p
+              className={cn(
+                "mt-2 inline-flex items-center border-2 font-bold uppercase tracking-wide",
+                compact ? "px-2.5 py-0.5 text-[11px]" : "px-4 py-1 text-sm",
+              )}
+              style={{
+                borderColor: t.headingStroke?.color ?? t.text,
+                background: t.rolePillBg ?? t.primaryBg,
+                color: t.headingStroke?.color ?? t.text,
+                borderRadius: t.radius,
+              }}
+            >
+              {card.role || "Jabatan"}
+            </p>
+          ) : (
+            <p
+              className={cn("mt-0.5", compact ? "text-xs" : "text-sm")}
+              style={{ color: t.roleColor ?? t.muted }}
+            >
+              {card.role || "Jabatan"}
+            </p>
+          ))}
         {card.description && (
           <p
             className={cn("mt-3 max-w-xs text-pretty", compact ? "text-xs" : "text-sm")}
@@ -288,11 +373,21 @@ export function BusinessCard({
         <div className={cn("flex w-full flex-col", compact ? "mt-5 gap-2" : "mt-7 gap-3")}>
           {actions.map((a, i) => {
             const Icon = ICONS[a.type];
-            const style = i === 0 ? primaryStyle : secondaryStyle;
+            const style = buttonStyle(i);
             const content = (
               <>
-                <Icon className={compact ? "size-4 shrink-0" : "size-5 shrink-0"} aria-hidden />
+                <Icon
+                  className={compact ? "size-4 shrink-0" : "size-5 shrink-0"}
+                  style={t.buttonIconColor ? { color: ICON_COLORS[a.type] } : undefined}
+                  aria-hidden
+                />
                 <span>{a.label}</span>
+                {t.buttonChevron && (
+                  <ChevronRight
+                    className={cn("ml-auto shrink-0", compact ? "size-4" : "size-5")}
+                    aria-hidden
+                  />
+                )}
               </>
             );
             if (a.type === "contact") {
@@ -346,24 +441,41 @@ export function BusinessCard({
             >
               {galleryTitle}
             </h3>
-            <div className={cn("mt-2 grid grid-cols-2", compact ? "gap-2" : "gap-3")}>
+            <div
+              className={cn(
+                "mt-2",
+                t.wideGallery
+                  ? "flex w-full flex-col gap-2"
+                  : cn("grid grid-cols-2", compact ? "gap-2" : "gap-3"),
+              )}
+            >
               {card.gallery.map((src, i) => (
                 <img
                   key={i}
                   src={src}
                   alt={`${galleryTitle} ${i + 1}`}
-                  width={480}
-                  height={480}
+                  width={t.wideGallery ? 1200 : 480}
+                  height={t.wideGallery ? 400 : 480}
                   loading="lazy"
-                  className="aspect-square w-full border object-cover"
+                  className={cn(
+                    "w-full border object-cover",
+                    t.wideGallery ? "aspect-[3/1]" : "aspect-square",
+                  )}
                   style={{ borderColor: t.buttonBorder, borderRadius: `min(${t.radius}, 1rem)` }}
                 />
               ))}
               {showGalleryHint &&
-                [0, 1].map((i) => (
+                Array.from({
+                  length: t.wideGallery
+                    ? Math.min(rules.maxGalleryPhotos, 3)
+                    : rules.maxGalleryPhotos,
+                }).map((_, i) => (
                   <div
                     key={i}
-                    className="flex aspect-square w-full items-center justify-center border border-dashed text-[11px] opacity-60"
+                    className={cn(
+                      "flex w-full items-center justify-center border border-dashed text-[11px] opacity-60",
+                      t.wideGallery ? "aspect-[3/1]" : "aspect-square",
+                    )}
                     style={{ borderColor: t.buttonBorder, borderRadius: `min(${t.radius}, 1rem)` }}
                   >
                     Foto {i + 1}
@@ -381,6 +493,9 @@ export function BusinessCard({
               compact={compact}
               interactive={!preview}
               fileName={`qr-${pageSlug}.png`}
+              {...(t.qrPanel ? { panel: t.qrPanel } : {})}
+              {...(t.qrLayout ? { layout: t.qrLayout } : {})}
+              {...(t.qrTitle ? { title: t.qrTitle } : {})}
             />
           </div>
         )}
@@ -431,32 +546,6 @@ export function BusinessCard({
           </div>
         )}
       </div>
-
-      {card.floatingWa &&
-        (preview ? showEmpty || waHref : waHref) &&
-        (preview || !waHref ? (
-          <span
-            aria-hidden
-            className={cn(
-              "absolute flex items-center justify-center rounded-full bg-green-700 text-white shadow-lg",
-              compact ? "bottom-3 right-3 size-11" : "bottom-5 right-5 size-14",
-              !waHref && "opacity-50",
-            )}
-          >
-            <MessageCircle className={compact ? "size-5" : "size-7"} />
-          </span>
-        ) : (
-          <a
-            href={waHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Chat WhatsApp"
-            onClick={() => onAction?.("wa", LINK_TYPES.wa.label)}
-            className="fixed bottom-5 right-[max(1.25rem,calc(50%-13rem))] z-20 flex size-14 items-center justify-center rounded-full bg-green-700 text-white shadow-lg transition-colors hover:bg-green-800 active:scale-95"
-          >
-            <MessageCircle className="size-7" aria-hidden />
-          </a>
-        ))}
     </div>
   );
 }

@@ -59,9 +59,14 @@ import { cn } from "@/lib/utils";
 
 const TITLE = "Buat Kartu Gratis - KartuBisnisKu";
 const DESCRIPTION =
-  "Pilih template, isi data bisnismu, dan terbitkan kartu nama digitalmu dalam 2 menit.";
+  "Pilih template, isi data bisnismu, dan terbitkan kartu nama digitalmu dalam kurang dari 10 menit.";
 
 export const Route = createFileRoute("/buat")({
+  // "Pilih PRO" on the home page lands here with ?tier=pro.
+  validateSearch: (search: Record<string, unknown>) => {
+    const tier = typeof search["tier"] === "string" ? search["tier"].toLowerCase() : "";
+    return TIER_ORDER.includes(tier as Tier) ? { tier: tier as Tier } : {};
+  },
   head: () => ({
     meta: [
       { title: TITLE },
@@ -131,6 +136,46 @@ function resizePhoto(file: File, size = 360, quality = 0.82): Promise<string> {
   });
 }
 
+/** Crops a gallery photo to 3:1 and shrinks it, so a wide photo stays small. */
+function resizeWidePhoto(file: File, width = 960, quality = 0.72): Promise<string> {
+  const height = Math.round(width / 3);
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      const target = 3;
+      let sw = img.naturalWidth;
+      let sh = Math.round(sw / target);
+      if (sh > img.naturalHeight) {
+        sh = img.naturalHeight;
+        sw = Math.round(sh * target);
+      }
+      ctx?.drawImage(
+        img,
+        (img.naturalWidth - sw) / 2,
+        (img.naturalHeight - sh) / 2,
+        sw,
+        sh,
+        0,
+        0,
+        width,
+        height,
+      );
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Foto tidak bisa dibaca"));
+    };
+    img.src = url;
+  });
+}
+
 function saveContactFile(card: CardData) {
   const blob = new Blob([buildVCard(card)], { type: "text/vcard;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -164,7 +209,10 @@ function TemplateTile({
       )}
     >
       <span
-        className="relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 px-3"
+        className={cn(
+          "relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 px-3 overflow-hidden",
+          t.className,
+        )}
         style={{ background: t.background }}
       >
         <span
@@ -222,7 +270,10 @@ function LockedNote({ children }: { children: string }) {
 
 function BuatPage() {
   const navigate = useNavigate();
-  const [card, setCard] = useState<CardData>(EMPTY_CARD);
+  const search = Route.useSearch();
+  const [card, setCard] = useState<CardData>(() =>
+    applyTierRules({ ...EMPTY_CARD, tier: search.tier ?? "free" }),
+  );
   const [upgradeTier, setUpgradeTier] = useState<PaidTier | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [cropImage, setCropImage] = useState<string | null>(null);
@@ -238,11 +289,17 @@ function BuatPage() {
       const raw = window.sessionStorage.getItem(DRAFT_KEY);
       if (!raw) return;
       window.sessionStorage.removeItem(DRAFT_KEY);
-      setCard(applyTierRules({ ...EMPTY_CARD, ...(JSON.parse(raw) as Partial<CardData>) }));
+      setCard(
+        applyTierRules({
+          ...EMPTY_CARD,
+          ...(JSON.parse(raw) as Partial<CardData>),
+          ...(search.tier ? { tier: search.tier } : {}),
+        }),
+      );
     } catch {
       // No usable draft: start from an empty card.
     }
-  }, []);
+  }, [search.tier]);
   const saveDraft = () => {
     try {
       window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(card));
@@ -256,17 +313,16 @@ function BuatPage() {
   const update = (patch: Partial<CardData>) => setCard((c) => ({ ...c, ...patch }));
 
   // Switching tier trims the card to what the new tier allows.
-  const pickTier = (tier: Tier) =>
-    setCard((c) =>
-      applyTierRules({ ...c, tier, floatingWa: TIER_RULES[tier].floatingWa || c.floatingWa }),
-    );
+  const pickTier = (tier: Tier) => setCard((c) => applyTierRules({ ...c, tier }));
 
   const usedTypes = card.links.map((l) => l.type);
   const customCount = card.links.filter((l) => l.type === "custom").length;
+  const fixedCount = card.links.filter((l) => l.type !== "custom").length;
   const freeTypes = LINK_TYPE_ORDER.filter(
     (type) => type !== "custom" && !usedTypes.includes(type),
   );
-  const canAddLink = card.links.length < rules.maxLinks && freeTypes.length > 0;
+  const canAddLink =
+    fixedCount < rules.maxFixedLinks && card.links.length < rules.maxLinks && freeTypes.length > 0;
   const canAddCustom = card.links.length < rules.maxLinks && customCount < rules.maxCustomLinks;
 
   const setLink = (
@@ -307,7 +363,9 @@ function BuatPage() {
     if (files.length > room) toast.info(`Maksimal ${rules.maxGalleryPhotos} foto.`);
     try {
       const photos = await Promise.all(
-        files.slice(0, Math.max(room, 0)).map((f) => resizePhoto(f, 480, 0.78)),
+        files
+          .slice(0, Math.max(room, 0))
+          .map((f) => (template.wideGallery ? resizeWidePhoto(f) : resizePhoto(f, 480, 0.78))),
       );
       setCard((c) => ({
         ...c,
@@ -322,7 +380,10 @@ function BuatPage() {
   const doPublish = async () => {
     setPublishing(true);
     try {
-      const saved = await postJson<{ slug: string }>("/api/cards/publish", { card });
+      const saved = await postJson<{ slug: string }>("/api/cards/publish", {
+        card,
+        createNew: true,
+      });
       toast.success("Kartu kamu sudah terbit!");
       void navigate({ to: "/k/$slug", params: { slug: saved.slug } });
     } catch (error) {
@@ -454,8 +515,9 @@ function BuatPage() {
               Pilih Template
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              AltavistaKreasi akan menambah pilihan template baru untuk semua Tier (FREE, PRO &amp;
-              SUPER PRO) secara berkala.
+              {templatesFor(card.tier).length} template tersedia untuk paket {rules.label}.
+              AltavistaKreasi menambah desain baru secara berkala untuk semua Tier (FREE, PRO &amp;
+              SUPER PRO).
             </p>
             <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3">
               {templatesFor(card.tier).map((t) => (
@@ -677,8 +739,10 @@ function BuatPage() {
             </button>
             <p className="mt-2 text-xs text-muted-foreground">
               Tombol custom memakai nama dan link tujuanmu sendiri. Paket FREE tidak bisa memakai
-              tombol custom; PRO sampai {TIER_RULES.pro.maxCustomLinks} tombol, SUPER PRO sampai{" "}
-              {TIER_RULES.superpro.maxCustomLinks} tombol.
+              tombol custom. Paket PRO maksimal {TIER_RULES.pro.maxLinks} tombol, maksimal{" "}
+              {TIER_RULES.pro.maxCustomLinks} di antaranya tombol custom. Paket SUPER PRO sampai{" "}
+              {TIER_RULES.superpro.maxFixedLinks} tombol tetap +{" "}
+              {TIER_RULES.superpro.maxCustomLinks} tombol custom.
             </p>
             {card.links.length >= rules.maxLinks && (
               <LockedNote>
@@ -729,7 +793,7 @@ function BuatPage() {
             </div>
             {rules.fonts.length === 1 && (
               <LockedNote>
-                Font paket FREE terkunci di Poppins. Paket PRO punya 3 pilihan font.
+                {`Font paket FREE terkunci di Poppins. Paket PRO punya ${TIER_RULES.pro.fonts.length} pilihan font, SUPER PRO ${TIER_RULES.superpro.fonts.length} pilihan font.`}
               </LockedNote>
             )}
 
@@ -758,30 +822,35 @@ function BuatPage() {
               </div>
             ) : (
               <LockedNote>
-                Warna tombol paket FREE mengikuti template. Paket PRO bisa ganti warna.
+                Warna tombol paket FREE mengikuti template. Paket PRO dan SUPER PRO bisa ganti
+                warna.
               </LockedNote>
             )}
           </section>
 
-          {card.tier === "superpro" && (
-            <section aria-labelledby="fitur-superpro" className={SECTION}>
-              <h2 id="fitur-superpro" className={HEADING}>
-                Fitur SUPER PRO
-              </h2>
-
-              <div className="mt-4 flex items-baseline justify-between gap-3">
-                <p className="text-sm font-medium text-foreground">
+          {rules.maxGalleryPhotos > 0 && (
+            <section aria-labelledby="galeri" className={SECTION}>
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 id="galeri" className={HEADING}>
                   {template.galleryTitle ?? "Galeri Foto"}
-                </p>
+                </h2>
                 <span className="text-sm tabular-nums text-muted-foreground">
                   {card.gallery.length}/{rules.maxGalleryPhotos}
                 </span>
               </div>
-              <div className="mt-2 grid grid-cols-4 gap-2">
+              <div
+                className={cn(
+                  "mt-3 grid gap-2",
+                  template.wideGallery ? "grid-cols-1" : "grid-cols-3",
+                )}
+              >
                 {card.gallery.map((src, i) => (
                   <div
                     key={i}
-                    className="relative aspect-square overflow-hidden rounded-lg border border-border"
+                    className={cn(
+                      "relative overflow-hidden rounded-lg border border-border",
+                      template.wideGallery ? "aspect-[3/1]" : "aspect-square",
+                    )}
                   >
                     <img
                       src={src}
@@ -803,7 +872,10 @@ function BuatPage() {
                 {card.gallery.length < rules.maxGalleryPhotos && (
                   <label
                     htmlFor="gallery"
-                    className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-input text-xs font-semibold text-muted-foreground hover:border-primary/50"
+                    className={cn(
+                      "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-input text-xs font-semibold text-muted-foreground hover:border-primary/50",
+                      template.wideGallery ? "aspect-[3/1]" : "aspect-square",
+                    )}
                   >
                     <ImagePlus className="size-5" aria-hidden />
                     Tambah
@@ -813,14 +885,24 @@ function BuatPage() {
               <input
                 id="gallery"
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp"
                 multiple
                 onChange={onGallery}
                 className="sr-only"
               />
               <p className="mt-2 text-xs text-muted-foreground">
-                Maksimal 4 foto: portfolio, menu, atau produk.
+                {template.wideGallery
+                  ? `Maksimal ${rules.maxGalleryPhotos} foto landscape 3:1 (contoh 1200 x 400 px). Format PNG, JPG, JPEG, atau WebP.`
+                  : `Maksimal ${rules.maxGalleryPhotos} foto persegi 1:1: portfolio, menu, atau produk. Format PNG, JPG, JPEG, atau WebP.`}
               </p>
+            </section>
+          )}
+
+          {card.tier === "superpro" && (
+            <section aria-labelledby="fitur-superpro" className={SECTION}>
+              <h2 id="fitur-superpro" className={HEADING}>
+                Fitur SUPER PRO
+              </h2>
 
               {template.promoBanner && (
                 <div className="mt-5 grid gap-1.5">
@@ -860,21 +942,6 @@ function BuatPage() {
                   di-download di halaman kartu.
                 </p>
               </div>
-
-              <label className="mt-5 grid min-h-14 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-xl border border-border px-4 py-3">
-                <input
-                  type="checkbox"
-                  checked={card.floatingWa}
-                  onChange={(e) => update({ floatingWa: e.target.checked })}
-                  className="size-5 accent-primary"
-                />
-                <span className="min-w-0 text-sm">
-                  <span className="block font-semibold text-foreground">Tombol WA Melayang</span>
-                  <span className="block text-muted-foreground">
-                    Tampil di pojok kanan bawah kartu, memakai nomor dari tombol Chat WhatsApp.
-                  </span>
-                </span>
-              </label>
             </section>
           )}
 
@@ -930,7 +997,88 @@ function BuatPage() {
             <h2 id="faq-editor" className={HEADING}>
               Pertanyaan Umum
             </h2>
-            <Accordion type="single" collapsible className="mt-3">
+            <Accordion type="single" collapsible className="mt-4">
+              <AccordionItem value="perbandingan-paket">
+                <AccordionTrigger className="text-left text-base font-semibold text-foreground">
+                  Apa perbedaan paket FREE, PRO, dan SUPER PRO di KartuBisnisKu?
+                </AccordionTrigger>
+                <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
+                  <p className="mb-3">
+                    Berikut perbandingan fitur tiap paket agar kamu bisa memilih yang paling sesuai
+                    dengan kebutuhan bisnismu.
+                  </p>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[480px] border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-zinc-200">
+                          <th className="px-2 py-2 font-semibold text-zinc-900">Fitur</th>
+                          <th className="px-2 py-2 font-semibold text-zinc-900">FREE</th>
+                          <th className="px-2 py-2 font-semibold text-zinc-900">PRO</th>
+                          <th className="px-2 py-2 font-semibold text-zinc-900">SUPER PRO</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-100">
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">Harga</td>
+                          <td className="px-2 py-2">100% Gratis Selamanya</td>
+                          <td className="px-2 py-2">Rp 14.900 / tahun (PROMO58)</td>
+                          <td className="px-2 py-2">Rp 24.900 / tahun (PROMO58)</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">
+                            Template Background
+                          </td>
+                          <td className="px-2 py-2">3 Template</td>
+                          <td className="px-2 py-2">9 Template</td>
+                          <td className="px-2 py-2">19 Template</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">
+                            Tombol Link Reguler
+                          </td>
+                          <td className="px-2 py-2">3 Tombol</td>
+                          <td className="px-2 py-2">3 Tombol</td>
+                          <td className="px-2 py-2">8 Tombol</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">
+                            Tombol Link Custom
+                          </td>
+                          <td className="px-2 py-2">—</td>
+                          <td className="px-2 py-2">2 Tombol</td>
+                          <td className="px-2 py-2">2 Tombol</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">Pilihan Font</td>
+                          <td className="px-2 py-2">1 Font</td>
+                          <td className="px-2 py-2">3 Font Pilihan</td>
+                          <td className="px-2 py-2">5 Font Pilihan</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">Galeri Foto</td>
+                          <td className="px-2 py-2">1 Foto</td>
+                          <td className="px-2 py-2">3 Foto</td>
+                          <td className="px-2 py-2">6 Foto</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">QR Code Custom</td>
+                          <td className="px-2 py-2">—</td>
+                          <td className="px-2 py-2">—</td>
+                          <td className="px-2 py-2">Tersedia</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">
+                            Watermark KartuBisnisKu
+                          </td>
+                          <td className="px-2 py-2">Ada Watermark</td>
+                          <td className="px-2 py-2">Tanpa Watermark</td>
+                          <td className="px-2 py-2">Tanpa Watermark</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
               <AccordionItem value="profesi-cocok" className="last:border-b-0">
                 <AccordionTrigger className="text-left text-base font-semibold text-foreground">
                   Profesi dan jenis bisnis apa yang paling pas memakai KartuBisnisKu?
@@ -976,7 +1124,7 @@ function BuatPage() {
                 onClick={() => setPreviewOpen(true)}
                 className={cn(PILL_SECONDARY, "flex-1")}
               >
-                👁️ Preview
+                <Eye className="size-4" aria-hidden /> Preview
               </button>
               <button
                 type="submit"

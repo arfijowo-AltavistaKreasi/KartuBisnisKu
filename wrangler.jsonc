@@ -1,8 +1,13 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "kartubisnisku",
+  "main": ".output/server/index.mjs",
   "compatibility_date": "2026-12-10",
   "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".output/public",
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -15,12 +20,12 @@
     "d1_databases": [
       {
         "binding": "DB",
-        "database_id": "810bfe82-9db2-4a8e-ae73-cb91329957dc"
+        "database_id": "810bfe82-9db2-4a8e-ae73-cb91329957dc",
       },
       {
         "binding": "DB-kartubisnisku",
-        "database_id": "810bfe82-9db2-4a8e-ae73-cb91329957dc"
-      }
-    ]
-  }
+        "database_id": "810bfe82-9db2-4a8e-ae73-cb91329957dc",
+      },
+    ],
+  },
 }

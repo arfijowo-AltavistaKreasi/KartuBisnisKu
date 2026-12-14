@@ -1,5 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Contact, Mail, MapPin, MessageCircle, ShoppingBag, Store } from "lucide-react";
+import {
+  ArrowRight,
+  Contact,
+  Images,
+  Mail,
+  MapPin,
+  MessageCircle,
+  QrCode,
+  ShoppingBag,
+  Store,
+} from "lucide-react";
 import { BusinessCard } from "@/components/BusinessCard";
 import { SiteHeader } from "@/components/SiteHeader";
 import {
@@ -8,7 +18,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { PlanPrice, Promo58Badge, PromoCountdown, PromoTerms } from "@/components/Promo";
+import { Promo58Badge, PromoCountdown, PromoTerms } from "@/components/Promo";
+import { formatRupiah } from "@/lib/pricing";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import { BRAND_EMAIL, BRAND_SLOGAN, BRAND_WA_LABEL, BRAND_WA_NUMBER } from "@/lib/brand";
 import { DEMO_CARDS } from "@/lib/cards";
@@ -59,6 +70,18 @@ const BENEFITS = [
     note: "Nomor masuk ke HP pelanggan.",
     tone: "bg-violet-50 text-violet-700",
   },
+  {
+    icon: Images,
+    label: "Galeri Foto",
+    note: "Pamerkan sampai 6 foto produk.",
+    tone: "bg-rose-50 text-rose-700",
+  },
+  {
+    icon: QrCode,
+    label: "QR Code",
+    note: "Scan kartu, profilmu langsung terbuka.",
+    tone: "bg-zinc-100 text-zinc-700",
+  },
 ];
 
 const FAQ: { q: string; a: string }[] = [
@@ -68,7 +91,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Apakah paket FREE benar-benar gratis selamanya?",
-    a: "Ya, paket FREE gratis selamanya tanpa biaya bulanan atau tahunan. Namun, kartu paket FREE tidak dapat diedit setelah diterbitkan (terkunci) dan hanya mendukung 2 template dasar.",
+    a: "Ya, paket FREE gratis selamanya tanpa biaya bulanan atau tahunan. Namun, kartu paket FREE tidak dapat diedit setelah diterbitkan (terkunci) dan hanya mendukung 3 template dasar.",
   },
   {
     q: "Apa itu PROMO58 dan sampai kapan berlakunya?",
@@ -79,8 +102,8 @@ const FAQ: { q: string; a: string }[] = [
     a: "Semua paket berbayar (PRO & SUPER PRO) dibayar per tahun (1 kali bayar untuk masa aktif 365 hari penuh), bukan biaya langganan bulanan.",
   },
   {
-    q: "Apa bedanya QR Code biasa dengan QR Evergreen di paket berbayar?",
-    a: "QR Evergreen mengarah ke link permanen kartumu (kartubisnisku.my.id/k/namabisnis). Artinya, jika suatu saat kamu mengganti nomor WA, foto, atau desain kartu di halaman Kelola Akun, QR Code yang sudah terlanjur dicetak di kemasan atau spanduk tidak perlu diganti.",
+    q: "Apa bedanya QR Code biasa dengan QR Evergreen?",
+    a: "QR Evergreen hanya ada di paket SUPER PRO. QR ini mengarah ke link permanen kartumu (kartubisnisku.my.id/k/namabisnis). Artinya, jika suatu saat kamu mengganti nomor WA, foto, atau desain kartu di halaman Kelola Akun, QR Code yang sudah terlanjur dicetak di kemasan atau spanduk tidak perlu diganti. Paket PRO mendapat tombol link, 9 template, galeri 3 foto, dan warna tombol, tanpa QR.",
   },
   {
     q: "Apakah pilihan template kartu akan bertambah di masa depan?",
@@ -107,17 +130,23 @@ function Index() {
         <section className="mx-auto max-w-3xl px-5 pb-12 pt-12 text-center sm:pt-16">
           <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-black/[0.06] bg-white px-4 py-1.5 text-xs font-semibold text-zinc-600 shadow-xs">
             <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
-            Kartu Nama Digital untuk UMKM Indonesia
+            Kartu Nama Digital untuk UMKM, Bisnis, dan Jasa Freelance Indonesia.
           </p>
           <h1 className="mt-6 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-zinc-900 sm:text-5xl">
             Link in Bio-nya <span className="text-emerald-700">Bisnis Indonesia</span>
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-zinc-500 sm:text-lg">
-            Ganti kartu nama kertas dengan KartuBisnisKu. Pelanggan bisa langsung Chat WA, Lihat
-            Katalog, Lihat Lokasi, dan Simpan Kontakmu dalam 1 klik.
+            Ganti kartu nama kertas dengan KartuBisnisKu.
+            <br />
+            Pelanggan bisa langsung Chat WA, Lihat Katalog, Lihat Lokasi, dan Simpan Kontakmu dalam
+            1 klik.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link to="/buat" className={cn(CTA_DARK, "w-full max-w-xs px-6 text-base sm:w-auto")}>
+            <Link
+              to="/buat"
+              search={{ tier: "free" }}
+              className={cn(CTA_DARK, "w-full max-w-xs px-6 text-base sm:w-auto")}
+            >
               Buat Kartu Gratis
               <ArrowRight className="size-4" aria-hidden />
             </Link>
@@ -125,12 +154,43 @@ function Index() {
               href="#contoh"
               className={cn(CTA_SECONDARY, "w-full max-w-xs px-6 text-base sm:w-auto")}
             >
-              Preview Kartu
+              Lihat Contoh Kartu
             </a>
           </div>
           <p className="mt-3 text-sm text-zinc-500">
-            Gratis, jadi dalam 2 menit. Tanpa install aplikasi.
+            GRATIS, kurang dari 10 menit langsung jadi, tanpa ribet!
+            <br />
+            Tidak perlu install aplikasi.
           </p>
+        </section>
+
+        <section className="mx-auto max-w-3xl px-5 pb-8" aria-label="Promo PROMO58">
+          <div className="grid gap-3">
+            <PromoCountdown className="rounded-3xl" />
+            <div className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "8px",
+                }}
+              >
+                <Promo58Badge />
+                <Link
+                  to="/buat"
+                  className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#0F172A] px-4 py-1.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#1e293b] active:scale-[0.98]"
+                >
+                  Klaim Promo
+                  <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              </div>
+              <span className="mt-1 block">
+                PRO Rp 14.900/tahun &middot; SUPER PRO Rp 24.900/tahun.
+              </span>
+            </div>
+            <PromoTerms />
+          </div>
         </section>
 
         <section className="mx-auto max-w-3xl px-5 pb-16" aria-label="Fitur utama">
@@ -186,7 +246,7 @@ function Index() {
             </h2>
             <p className="mx-auto mt-2 max-w-2xl text-sm text-zinc-500 sm:text-base">
               Mulai gratis selamanya, lalu naik ke PRO atau SUPER PRO saat bisnismu butuh lebih
-              banyak tombol, template, dan QR Evergreen.
+              sampai 10 tombol dan 19 template. QR Evergreen hanya di SUPER PRO.
             </p>
           </div>
 
@@ -194,21 +254,19 @@ function Index() {
             <article className={cn(SURFACE, "flex flex-col gap-4 p-5")}>
               <div>
                 <h3 className="text-base font-extrabold uppercase tracking-wide text-zinc-900">
-                  FREE
+                  • FREE •
                 </h3>
-                <p className="mt-1 text-2xl font-extrabold text-emerald-700">GRATIS SELAMANYA</p>
-                <p className="mt-1 text-xs font-semibold text-zinc-500">
-                  Tanpa biaya bulanan atau tahunan
-                </p>
+                <p className="mt-1 text-2xl font-extrabold text-[#800020]">100% GRATIS SELAMANYA</p>
               </div>
               <p className="text-sm leading-relaxed text-zinc-500">{FREE_PERKS}</p>
-              <Link to="/buat" className={cn(CTA_SECONDARY, "mt-auto")}>
+              <Link to="/buat" search={{ tier: "free" }} className={cn(CTA_SECONDARY, "mt-auto")}>
                 Buat Kartu Gratis
               </Link>
             </article>
 
             {(["pro", "superpro"] as const).map((tier) => {
               const featured = tier === "superpro";
+              const badgeLabel = tier === "pro" ? "Paling Hemat" : "Paling Komplit";
               return (
                 <article
                   key={tier}
@@ -221,23 +279,41 @@ function Index() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-base font-extrabold uppercase tracking-wide text-zinc-900">
-                        {PLANS[tier].label}
+                        • {PLANS[tier].label} •
                       </h3>
-                      {featured && (
-                        <span className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
-                          PALING LARIS
-                        </span>
-                      )}
+                      <span className="rounded-full bg-[#800020] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+                        {badgeLabel}
+                      </span>
                     </div>
                     <div className="mt-2">
-                      <PlanPrice tier={tier} />
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-sm font-medium text-muted-foreground">Reguler</span>
+                        <s className="text-sm font-medium text-muted-foreground">
+                          {formatRupiah(PLANS[tier].normalPrice)}
+                        </s>
+                        <span className="inline-flex shrink-0 items-center rounded-md bg-[#800020] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
+                          PROMO58
+                        </span>
+                      </div>
+                      <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                        <span className="text-2xl font-extrabold tabular-nums leading-none text-[#800020]">
+                          {formatRupiah(PLANS[tier].founderPrice)}
+                        </span>
+                        <span className="text-sm font-semibold text-muted-foreground">
+                          / {PLAN_DURATION}
+                        </span>
+                      </p>
                     </div>
-                    <p className="mt-1 text-xs font-semibold text-amber-700">
-                      Harga khusus 58 pengguna pertama
+                    <p className="mt-1 text-xs font-semibold text-[#1E3A8A]">
+                      Promo Khusus 58 Pengguna Pertama
                     </p>
                   </div>
                   <p className="text-sm leading-relaxed text-zinc-500">{PLANS[tier].perks}</p>
-                  <Link to="/buat" className={cn(featured ? CTA_DARK : CTA_SECONDARY, "mt-auto")}>
+                  <Link
+                    to="/buat"
+                    search={{ tier }}
+                    className={cn(featured ? CTA_DARK : CTA_SECONDARY, "mt-auto")}
+                  >
                     Pilih {PLANS[tier].label}
                   </Link>
                 </article>
@@ -245,18 +321,15 @@ function Index() {
             })}
           </div>
 
-          <div className="mx-auto mt-6 grid max-w-3xl gap-3">
-            <PromoCountdown className="rounded-3xl" />
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
-              <Promo58Badge />
-              <span>PRO Rp 14.900/tahun &middot; SUPER PRO Rp 24.900/tahun.</span>
-            </div>
-            <PromoTerms />
-            <p className={cn(SURFACE, "p-4 text-sm leading-relaxed text-zinc-500")}>
-              Ke depan, AltavistaKreasi akan menambah pilihan Template KartuBisnisKu untuk semua
-              Tier (FREE, PRO, &amp; SUPER PRO), jadi kartumu bisa tampil makin segar.
-            </p>
-          </div>
+          <p
+            className={cn(
+              SURFACE,
+              "mx-auto mt-6 max-w-3xl p-4 text-sm leading-relaxed text-zinc-500",
+            )}
+          >
+            Sekarang ada 19 template untuk semua Tier (FREE, PRO, &amp; SUPER PRO). AltavistaKreasi
+            menambah desain baru secara berkala, jadi kartumu bisa tampil makin segar.
+          </p>
         </section>
 
         <section className="mx-auto max-w-3xl px-5 pb-16" aria-labelledby="faq">

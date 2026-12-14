@@ -9,8 +9,9 @@ import {
   sha256Hex,
   verifyPassword,
 } from "./d1";
+import { SITE_URL } from "./brand";
 import type { Membership } from "./pricing";
-import type { PaidTier, Tier } from "./templates";
+import { FOUNDER_SLOTS, PROMO58_NAME, type PaidTier, type Tier } from "./templates";
 
 export const SESSION_COOKIE = "kb_session";
 const SESSION_DAYS = 30;
@@ -155,7 +156,7 @@ export function membershipOf(user: AppUser | null): Membership | null {
 export async function founderSlotsUsed(db?: D1Database): Promise<number> {
   const database = db ?? (await getDB());
   const row = await database
-    .prepare("SELECT COUNT(*) AS used FROM app_users WHERE is_founder = 1")
+    .prepare("SELECT COUNT(*) AS used FROM card_upgrades WHERE status = 'approved' AND founder = 1")
     .first<{ used: number }>();
   let used = Number(row?.used ?? 0);
   try {
@@ -193,12 +194,18 @@ function validateEmail(email: string): void {
   }
 }
 
+/** The block list is optional: a missing table must not break sign-in. */
 async function assertNotBlocked(db: D1Database, email: string): Promise<void> {
-  const blocked = await db
-    .prepare("SELECT email FROM admin_blocked_emails WHERE email = ?")
-    .bind(email)
-    .first<{ email: string }>();
-  if (blocked) throw new HttpError("Email ini diblokir. Hubungi admin.", 403);
+  try {
+    const blocked = await db
+      .prepare("SELECT email FROM admin_blocked_emails WHERE email = ?")
+      .bind(email)
+      .first<{ email: string }>();
+    if (blocked) throw new HttpError("Email ini diblokir. Hubungi admin.", 403);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    console.warn("Blocked-email check skipped", error);
+  }
 }
 
 async function findByEmail(db: D1Database, email: string) {
@@ -298,25 +305,189 @@ export async function logoutUser(request: Request): Promise<Response> {
   );
 }
 
-/** Records "Menunggu Verifikasi" and an admin order row for the same request. */
-export async function requestUpgradeForUser(
+/** A paid-plan order as the buyer sees it: the ID goes into the WhatsApp message. */
+export interface UpgradeOrder {
+  idOrder: string;
+  nama: string;
+  email: string;
+  tier: PaidTier;
+  paket: string;
+  kodePromo: string;
+  nominal: number;
+  cardUrl: string;
+  createdAt: string;
+}
+
+/** KB-20261213-A1B2 */
+function newOrderId(now: Date): string {
+  const day = now.toISOString().slice(0, 10).replace(/-/g, "");
+  return `KB-${day}-${randomHex(2).toUpperCase()}`;
+}
+
+/** Records "Menunggu Verifikasi", the order (orders + admin_orders) and returns its ID. */
+export async function requestBundleForUser(
   request: Request,
   body: Record<string, unknown>,
-): Promise<{ user: AppUser; found: boolean; orderId: string; idOrder: string }> {
+): Promise<{ order: UpgradeOrder }> {
   const user = await requireSessionUser(request);
   const tier = readString(body, "tier");
   if (tier !== "pro" && tier !== "superpro") throw new HttpError("Paket tidak dikenal.", 400);
+  const count = Number(body["count"]);
+  if (![3, 10].includes(count)) throw new HttpError("Jumlah kartu bundling tidak valid.", 400);
+  const name = readString(body, "name") || user.name || user.email;
+  const phone = readString(body, "phone");
+  const email = (readString(body, "email") || user.email).toLowerCase();
+  validateEmail(email);
+  if (!phone) throw new HttpError("Nomor WhatsApp wajib diisi.", 400);
 
   const db = await getDB();
   const founderUsed = await founderSlotsUsed(db);
-  const founder = founderUsed < 58;
-  const { offerFor } = await import("./pricing");
+  const founder = founderUsed < FOUNDER_SLOTS;
+  const { offerFor, cardDiscountMultiplier } = await import("./pricing");
+  const offer = offerFor(tier as PaidTier, founder);
+  const base = offer.amount;
+  let total = 0;
+  for (let i = 1; i <= count; i++) {
+    total += Math.round(base * cardDiscountMultiplier(i));
+  }
+
+  const now = nowIso();
+  const idOrder = newOrderId(new Date(now));
+  const packageName = `Paket ${count} Kartu ${tier === "superpro" ? "SUPER PRO" : "PRO"}`;
+
+  const statements = [
+    db
+      .prepare(
+        `INSERT INTO admin_orders (id, user_email, package, amount, status, email_status, created_at)
+         VALUES (?, ?, ?, ?, 'pending', 'belum_kirim', ?)`,
+      )
+      .bind(crypto.randomUUID(), email, packageName, total, now),
+    db
+      .prepare(
+        `INSERT INTO orders
+          (id, id_order, user_id, nama, email, paket, kode_promo, nominal, status, card_url, card_slug, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, NULL, ?)`,
+      )
+      .bind(
+        crypto.randomUUID(),
+        idOrder,
+        user.id,
+        name,
+        email,
+        packageName,
+        founder ? PROMO58_NAME : "",
+        total,
+        `${SITE_URL}/akun`,
+        now,
+      ),
+  ];
+  await db.batch(statements);
+
+  return {
+    order: {
+      idOrder,
+      nama: name,
+      email,
+      tier: tier as PaidTier,
+      paket: packageName,
+      kodePromo: founder ? PROMO58_NAME : "",
+      nominal: total,
+      cardUrl: `${SITE_URL}/akun`,
+      createdAt: now,
+    },
+  };
+}
+
+export async function requestUpgradeForUser(
+  request: Request,
+  body: Record<string, unknown>,
+): Promise<{ user: AppUser; order: UpgradeOrder }> {
+  const user = await requireSessionUser(request);
+  const tier = readString(body, "tier");
+  if (tier !== "pro" && tier !== "superpro") throw new HttpError("Paket tidak dikenal.", 400);
+  const cardSlug = readString(body, "cardSlug");
+
+  const db = await getDB();
+  const founderUsed = await founderSlotsUsed(db);
+  const founder = founderUsed < FOUNDER_SLOTS;
+  const { offerFor, cardDiscountMultiplier } = await import("./pricing");
   const offer = offerFor(tier, founder);
   const now = nowIso();
 
-  const orderId = crypto.randomUUID();
-  const idOrder = `ORD-${orderId.slice(0, 8).toUpperCase()}`;
-  await db.batch([
+  // A second click sends the buyer back to the same pending order, not a new one.
+  const pending = await db
+    .prepare(
+      `SELECT id_order, nama, email, paket, kode_promo, nominal, card_url, created_at
+       FROM orders WHERE email = ? AND paket = ? AND status = 'PENDING'
+       ORDER BY created_at DESC LIMIT 1`,
+    )
+    .bind(user.email, offer.name)
+    .first<{
+      id_order: string;
+      nama: string;
+      email: string;
+      paket: string;
+      kode_promo: string;
+      nominal: number;
+      card_url: string | null;
+      created_at: string;
+    }>();
+
+  let card: { slug: string; tier: string; expires_at: string | null } | null = null;
+  if (cardSlug) {
+    card = await db
+      .prepare("SELECT slug, tier, expires_at FROM public_cards WHERE slug = ? AND owner_id = ?")
+      .bind(cardSlug, user.id)
+      .first<{ slug: string; tier: string; expires_at: string | null }>();
+    if (!card) throw new HttpError("Kartu tidak ditemukan.", 404);
+  } else {
+    card = await db
+      .prepare(
+        "SELECT slug, tier, expires_at FROM public_cards WHERE owner_id = ? ORDER BY created_at ASC LIMIT 1",
+      )
+      .bind(user.id)
+      .first<{ slug: string; tier: string; expires_at: string | null }>();
+  }
+
+  const paidCountRow = await db
+    .prepare(
+      "SELECT COUNT(*) AS n FROM public_cards WHERE owner_id = ? AND tier IN ('pro', 'superpro') AND (expires_at IS NULL OR expires_at > ?)",
+    )
+    .bind(user.id, now)
+    .first<{ n: number }>();
+  const paidCount = Number(paidCountRow?.n ?? 0);
+  const cardExpires = card?.expires_at ?? null;
+  const upgradingPaid =
+    (card?.tier === "pro" || card?.tier === "superpro") &&
+    (cardExpires === null || new Date(cardExpires).getTime() > new Date(now).getTime());
+  const position = upgradingPaid ? 1 : paidCount + 1;
+  const amount = Math.round(offer.amount * cardDiscountMultiplier(position));
+
+  const order: UpgradeOrder = pending
+    ? {
+        idOrder: pending.id_order,
+        nama: pending.nama,
+        email: pending.email,
+        tier,
+        paket: pending.paket,
+        kodePromo: pending.kode_promo,
+        nominal: Number(pending.nominal),
+        cardUrl: pending.card_url ?? `${SITE_URL}/akun`,
+        createdAt: pending.created_at,
+      }
+    : {
+        idOrder: newOrderId(new Date(now)),
+        nama: user.name || user.email,
+        email: user.email,
+        tier,
+        paket: offer.name,
+        kodePromo: founder ? PROMO58_NAME : "",
+        nominal: amount,
+        cardUrl: card ? `${SITE_URL}/k/${card.slug}` : `${SITE_URL}/akun`,
+        createdAt: now,
+      };
+
+  const statements = [
     db
       .prepare(
         "UPDATE app_users SET status = 'pending', requested_tier = ?, requested_founder = ?, updated_at = ? WHERE id = ?",
@@ -325,39 +496,53 @@ export async function requestUpgradeForUser(
     db.prepare("DELETE FROM card_upgrades WHERE user_id = ? AND status = 'pending'").bind(user.id),
     db
       .prepare(
-        `INSERT INTO card_upgrades (id, user_id, email, tier, founder, amount, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+        `INSERT INTO card_upgrades (id, user_id, email, card_slug, tier, founder, amount, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
       )
       .bind(
         crypto.randomUUID(),
         user.id,
         user.email,
+        card?.slug ?? null,
         tier,
         founder ? 1 : 0,
-        offer.amount,
+        amount,
         now,
         now,
       ),
     db
       .prepare(
-        `INSERT INTO orders
-          (id, id_order, user_id, card_id, slug, nama, email, paket, kode_promo, nominal, status, email_status, created_at)
-         VALUES (?, ?, ?, (SELECT slug FROM public_cards WHERE owner_id = ?),
-                 (SELECT slug FROM public_cards WHERE owner_id = ?), ?, ?, ?, 'PROMO58', ?, 'pending', 'belum_kirim', ?)`,
+        `INSERT INTO admin_orders (id, user_email, package, amount, status, email_status, created_at)
+         VALUES (?, ?, ?, ?, 'pending', 'belum_kirim', ?)`,
       )
-      .bind(
-        orderId,
-        idOrder,
-        user.id,
-        user.id,
-        user.id,
-        user.name,
-        user.email,
-        offer.name,
-        offer.amount,
-        now,
-      ),
-  ]);
+      .bind(crypto.randomUUID(), user.email, offer.name, amount, now),
+  ];
 
-  return { user, found: true, orderId, idOrder };
+  if (!pending) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO orders
+            (id, id_order, user_id, nama, email, paket, kode_promo, nominal, status, card_url, card_slug, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          order.idOrder,
+          user.id,
+          order.nama,
+          order.email,
+          order.paket,
+          order.kodePromo,
+          order.nominal,
+          order.cardUrl,
+          card?.slug ?? null,
+          now,
+        ),
+    );
+  }
+
+  await db.batch(statements);
+
+  return { user, order };
 }

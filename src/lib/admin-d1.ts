@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createPasswordRecord, verifyPassword } from "./d1";
 
 export interface D1Result<T = unknown> {
   results: T[];
@@ -77,15 +78,13 @@ export interface AdminOrder {
   id: string;
   id_order: string | null;
   user_id: string | null;
-  card_id: string | null;
-  slug: string | null;
   nama: string;
   email: string;
   paket: string;
   kode_promo: string;
   nominal: number;
   status: AdminOrderStatus;
-  email_status: string;
+  card_url: string | null;
   created_at: string;
 }
 
@@ -397,12 +396,6 @@ const OPTIONAL_TABLE_STATEMENTS = [
      id TEXT PRIMARY KEY NOT NULL, user_email TEXT NOT NULL, package TEXT NOT NULL,
      amount INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending',
      email_status TEXT NOT NULL DEFAULT 'belum_kirim', created_at TEXT NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS orders (
-     id TEXT PRIMARY KEY NOT NULL, id_order TEXT, user_id TEXT, card_id TEXT, slug TEXT,
-     nama TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', paket TEXT NOT NULL,
-     kode_promo TEXT NOT NULL DEFAULT '', nominal INTEGER NOT NULL DEFAULT 0,
-     status TEXT NOT NULL DEFAULT 'pending', email_status TEXT NOT NULL DEFAULT 'belum_kirim',
-     created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS admin_cards (
      id TEXT PRIMARY KEY NOT NULL, user_email TEXT NOT NULL, card_link TEXT NOT NULL DEFAULT '',
      card_data TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT 'active',
@@ -414,6 +407,11 @@ const OPTIONAL_TABLE_STATEMENTS = [
      expires_at TEXT, warnings INTEGER NOT NULL DEFAULT 0, card_status TEXT NOT NULL DEFAULT 'active',
      is_founder INTEGER NOT NULL DEFAULT 0, last_updated_by TEXT,
      created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS orders (
+     id TEXT PRIMARY KEY NOT NULL, id_order TEXT NOT NULL, user_id TEXT,
+     nama TEXT NOT NULL DEFAULT '', email TEXT NOT NULL, paket TEXT NOT NULL,
+     kode_promo TEXT NOT NULL DEFAULT '', nominal INTEGER NOT NULL DEFAULT 0,
+     status TEXT NOT NULL DEFAULT 'PENDING', card_url TEXT, created_at TEXT NOT NULL)`,
 ];
 
 let optionalTablesReady = false;
@@ -432,14 +430,13 @@ export async function ensureAdminTables(database: D1Database): Promise<void> {
   const orderColumns = [
     "id_order TEXT",
     "user_id TEXT",
-    "card_id TEXT",
-    "slug TEXT",
     "nama TEXT NOT NULL DEFAULT ''",
     "email TEXT NOT NULL DEFAULT ''",
-    "paket TEXT",
+    "paket TEXT NOT NULL DEFAULT ''",
     "kode_promo TEXT NOT NULL DEFAULT ''",
     "nominal INTEGER NOT NULL DEFAULT 0",
-    "email_status TEXT NOT NULL DEFAULT 'belum_kirim'",
+    "status TEXT NOT NULL DEFAULT 'PENDING'",
+    "card_url TEXT",
   ];
   for (const column of orderColumns) {
     try {
@@ -449,6 +446,110 @@ export async function ensureAdminTables(database: D1Database): Promise<void> {
     }
   }
   optionalTablesReady = true;
+}
+
+const ADMIN_ACCOUNTS = [
+  { email: "altavista.kreasi@gmail.com", name: "ADMIN 1" },
+  { email: "arfijowo@gmail.com", name: "ADMIN 2" },
+  { email: "arfijowo.2@gmail.com", name: "ADMIN 3" },
+];
+const ADMIN_SEED_PASSWORD = "admin1234567890";
+
+/** Makes sure the three named admin accounts exist in app_users and can log in. */
+export async function ensureAdminAccounts(database: D1Database): Promise<void> {
+  const now = nowIso();
+  for (const account of ADMIN_ACCOUNTS) {
+    const existing = await database
+      .prepare("SELECT id, name FROM app_users WHERE email = ?")
+      .bind(account.email)
+      .first<{ id: string; name: string }>();
+    if (!existing) {
+      const { hash, salt } = await createPasswordRecord(ADMIN_SEED_PASSWORD);
+      await database
+        .prepare(
+          `INSERT INTO app_users
+            (id, email, name, business, password_hash, password_salt, tier, status,
+             is_admin, is_founder, warnings, card_status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'free', 'active', 1, 0, 0, 'active', ?, ?)`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          account.email,
+          account.name,
+          "KartuBisnisKu",
+          hash,
+          salt,
+          now,
+          now,
+        )
+        .run();
+    } else {
+      await database
+        .prepare(
+          `UPDATE app_users SET is_admin = 1,
+             name = CASE WHEN name = '' THEN ? ELSE name END,
+             updated_at = ? WHERE email = ?`,
+        )
+        .bind(account.name, now, account.email)
+        .run();
+    }
+  }
+}
+
+export async function getAdminProfile(
+  database: D1Database,
+  email: string,
+): Promise<{ email: string; name: string }> {
+  const row = await database
+    .prepare("SELECT name FROM app_users WHERE email = ?")
+    .bind(email)
+    .first<{ name: string }>();
+  return { email, name: row?.name?.trim() || email.split("@")[0] || "Admin" };
+}
+
+export async function changeAdminPassword(
+  database: D1Database,
+  email: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  const row = await database
+    .prepare("SELECT password_hash, password_salt FROM app_users WHERE email = ?")
+    .bind(email)
+    .first<{ password_hash: string; password_salt: string }>();
+  if (!row) {
+    throw new AdminApiError(
+      "Akun admin ini tidak tersimpan di app_users. Ubah lewat secret ADMIN_USERS.",
+      404,
+    );
+  }
+  if (!(await verifyPassword(currentPassword, row.password_hash, row.password_salt))) {
+    throw new AdminApiError("Password lama salah.", 401);
+  }
+  const { hash, salt } = await createPasswordRecord(newPassword);
+  const now = nowIso();
+  const result = await database
+    .prepare(
+      "UPDATE app_users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE email = ?",
+    )
+    .bind(hash, salt, now, email)
+    .run();
+  if (!result.success) {
+    throw new Error("D1 password update failed.");
+  }
+  // Audit logging must never block a successful password change.
+  try {
+    await addLog(
+      database,
+      email,
+      "ADMIN PASSWORD CHANGE",
+      "admin",
+      email,
+      "Password admin diperbarui",
+    );
+  } catch (error) {
+    console.warn("Admin password audit log failed:", error);
+  }
 }
 
 export async function addLog(
@@ -551,13 +652,43 @@ export async function handleAdminApiRequest(
       return jsonResponse({ success: true });
     }
 
+    if (request.method === "GET" && url.pathname === `${apiBase}/me`) {
+      return jsonResponse(await getAdminProfile(database, actorEmail));
+    }
+
+    if (request.method === "POST" && url.pathname === `${apiBase}/password`) {
+      let payload: unknown;
+      try {
+        payload = await request.json();
+      } catch {
+        throw new AdminApiError("Request body must be valid JSON.", 400);
+      }
+      const parsed = z
+        .object({
+          currentPassword: z.string().min(1).max(200),
+          newPassword: z.string().min(8).max(128),
+        })
+        .safeParse(payload);
+      if (!parsed.success) {
+        throw new AdminApiError("Password baru minimal 8 karakter.", 400);
+      }
+      await changeAdminPassword(
+        database,
+        actorEmail,
+        parsed.data.currentPassword,
+        parsed.data.newPassword,
+      );
+      return jsonResponse({ success: true });
+    }
+
     return jsonResponse({ error: "Admin endpoint not found." }, 404);
   } catch (error) {
     if (error instanceof AdminApiError) {
       return jsonResponse({ error: error.message }, error.status);
     }
     console.error("D1 admin request failed", error);
-    return jsonResponse({ error: "D1 admin request failed." }, 500);
+    const detail = error instanceof Error ? error.message : String(error);
+    return jsonResponse({ error: "D1 admin request failed.", detail: detail.slice(0, 500) }, 500);
   }
 }
 
@@ -611,8 +742,8 @@ async function getAdminData(database: D1Database, offset: number): Promise<Admin
     safeAll<AdminUser>(database, usersSql, [limit, offset]),
     safeAll<AdminOrder>(
       database,
-      `SELECT id, id_order, user_id, card_id, slug, nama, email, paket, kode_promo,
-              nominal, status, email_status, created_at
+      `SELECT id, id_order, user_id, nama, email, paket, kode_promo, nominal,
+              status, card_url, created_at
          FROM orders ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
       [limit, offset],
     ),
@@ -743,17 +874,17 @@ async function getAdminData(database: D1Database, offset: number): Promise<Admin
 }
 
 async function countFounderSlots(database: D1Database): Promise<number> {
-  const [appRow, adminRow] = await Promise.all([
+  const [upgradeRow, adminRow] = await Promise.all([
     safeFirst<{ used: number }>(
       database,
-      "SELECT COUNT(*) AS used FROM app_users WHERE is_founder = 1",
+      "SELECT COUNT(*) AS used FROM card_upgrades WHERE status = 'approved' AND founder = 1",
     ),
     safeFirst<{ used: number }>(
       database,
       "SELECT COUNT(*) AS used FROM admin_users WHERE is_founder = 1",
     ),
   ]);
-  return Number(appRow?.used ?? 0) + Number(adminRow?.used ?? 0);
+  return Number(upgradeRow?.used ?? 0) + Number(adminRow?.used ?? 0);
 }
 
 async function applyAdminAction(
@@ -1048,15 +1179,15 @@ async function createOrder(
   actorEmail: string,
 ): Promise<void> {
   const id = crypto.randomUUID();
-  const idOrder = `ORD-${id.slice(0, 8).toUpperCase()}`;
+  const idOrder = `KB-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${id.slice(0, 4).toUpperCase()}`;
   await saveLoggedAction(
     database,
     [
       database
         .prepare(
           `INSERT INTO orders
-            (id, id_order, email, paket, nominal, status, email_status, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, 'belum_kirim', ?)`,
+            (id, id_order, user_id, nama, email, paket, kode_promo, nominal, status, card_url, created_at)
+           VALUES (?, ?, NULL, '', ?, ?, '', ?, ?, NULL, ?)`,
         )
         .bind(
           id,
@@ -1083,7 +1214,7 @@ async function updateOrder(
 ): Promise<void> {
   const statement =
     action === "email-sent"
-      ? database.prepare("UPDATE orders SET email_status = 'terkirim' WHERE id = ?").bind(id)
+      ? database.prepare("UPDATE orders SET created_at = created_at WHERE id = ?").bind(id)
       : database.prepare("UPDATE orders SET status = ? WHERE id = ?").bind(action, id);
   const statements = [statement];
 
@@ -1363,6 +1494,7 @@ async function activatePlan(
   email: string,
   tier: "pro" | "superpro",
   now: string,
+  cardSlug?: string | null,
 ): Promise<D1PreparedStatement[]> {
   const expiresAt = new Date(now);
   expiresAt.setFullYear(expiresAt.getFullYear() + 1);
@@ -1372,10 +1504,11 @@ async function activatePlan(
   const statements = [
     database
       .prepare(
-        `UPDATE app_users SET tier = ?, status = 'active', requested_tier = NULL,
-           requested_founder = 0, expires_at = ?, updated_at = ? WHERE email = ?`,
+        `UPDATE app_users SET tier = CASE WHEN ? = 'superpro' OR tier = 'superpro' THEN 'superpro' ELSE ? END,
+             status = 'active', requested_tier = NULL,
+             requested_founder = 0, expires_at = ?, updated_at = ? WHERE email = ?`,
       )
-      .bind(tier, expiresAt.toISOString(), now, email),
+      .bind(tier, tier, expiresAt.toISOString(), now, email),
     database
       .prepare(
         `UPDATE card_upgrades SET status = 'approved', updated_at = ?
@@ -1384,12 +1517,18 @@ async function activatePlan(
       .bind(now, email),
     database
       .prepare(
-        `UPDATE public_cards SET tier = ?, updated_at = ?
-         WHERE owner_id IN (SELECT id FROM app_users WHERE email = ?)`,
+        cardSlug
+          ? `UPDATE public_cards SET tier = ?, expires_at = ?, updated_at = ? WHERE slug = ?`
+          : `UPDATE public_cards SET tier = ?, expires_at = ?, updated_at = ?
+             WHERE owner_id IN (SELECT id FROM app_users WHERE email = ?)`,
       )
-      .bind(tier, now, email),
+      .bind(tier, expiresAt.toISOString(), now, ...(cardSlug ? [cardSlug] : [email])),
     database
       .prepare("UPDATE orders SET status = 'paid' WHERE email = ? AND status = 'pending'")
+      .bind(email),
+    // The order the buyer sent to WhatsApp becomes PAID in the same write.
+    database
+      .prepare("UPDATE orders SET status = 'PAID' WHERE email = ? AND status = 'PENDING'")
       .bind(email),
   ];
 
@@ -1434,16 +1573,16 @@ async function setUserAdmin(
 
 /** Setujui / Aktifkan a card_upgrades request: tier, expiry, founder slot, public card. */
 async function approveUpgrade(database: D1Database, id: string, actorEmail: string): Promise<void> {
-  const upgrade = await safeFirst<{ email: string; tier: string }>(
+  const upgrade = await safeFirst<{ email: string; tier: string; card_slug: string | null }>(
     database,
-    "SELECT email, tier FROM card_upgrades WHERE id = ?",
+    "SELECT email, tier, card_slug FROM card_upgrades WHERE id = ?",
     [id],
   );
   if (!upgrade) throw new AdminApiError("Pengajuan upgrade tidak ditemukan.", 404);
 
   const tier = upgrade.tier === "superpro" ? "superpro" : "pro";
   const now = nowIso();
-  const statements = await activatePlan(database, upgrade.email, tier, now);
+  const statements = await activatePlan(database, upgrade.email, tier, now, upgrade.card_slug);
   statements.push(
     database
       .prepare("UPDATE card_upgrades SET status = 'approved', updated_at = ? WHERE id = ?")

@@ -61,7 +61,7 @@ export function reminderEmail(input: {
     `Kartu Anda akan habis dalam ${input.days} hari - KartuBisnisKu`,
     [`Halo ${input.name},`, `Kartu Anda akan habis dalam ${input.days} hari (${input.expires}).`],
     {
-      intro: "Perpanjang sekarang agar link & QR Anda tetap aktif:",
+      intro: "Perpanjang sekarang agar link kartu Anda tetap aktif:",
       label: "Perpanjang Sekarang",
       url: input.renewUrl,
     },

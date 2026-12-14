@@ -4,7 +4,8 @@ import {
   verifyCloudflareAccess,
   type AdminAccessEnvironment,
 } from "./admin-access";
-import { handleAdminApiRequest, type AdminD1Environment } from "./admin-d1";
+import { ensureAdminAccounts, handleAdminApiRequest, type AdminD1Environment } from "./admin-d1";
+import { ensureSchema } from "./schema.server";
 
 const ADMIN_PAGES = new Set(["/admin", "/dashboard", "/master"]);
 const ADMIN_API_PATH = /^\/(?:dashboard|master)\/api\/.+$/;
@@ -15,6 +16,10 @@ export async function handleAdminWorkerRequest(
 ): Promise<Response | null> {
   const url = new URL(request.url);
   const environment = await resolveAdminEnvironment(workerEnvironment);
+  if (environment.DB) {
+    await ensureSchema(environment.DB);
+    await ensureAdminAccounts(environment.DB);
+  }
   const isAdminApi = ADMIN_API_PATH.test(url.pathname);
   const pathname = url.pathname.replace(/\/+$/, "") || "/";
   const isAdminEntry = pathname === "/admin" || pathname.startsWith("/admin/");
@@ -41,8 +46,10 @@ export async function handleAdminWorkerRequest(
     }
 
     if (isAdminApi) {
+      // The dashboard needs a clear next step, not only an error: send the login page back.
+      const loginUrl = `/admin/login?redirect=${encodeURIComponent(url.pathname + url.search)}`;
       return Response.json(
-        { error: "Akses Ditolak - Login Admin Diperlukan." },
+        { error: "Akses Ditolak - Login Admin Diperlukan.", loginUrl },
         { status: 403, headers: { "Cache-Control": "no-store" } },
       );
     }

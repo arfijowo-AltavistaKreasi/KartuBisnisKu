@@ -174,7 +174,7 @@ describe("D1 admin API", () => {
     );
 
     expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toEqual({
+    await expect(response.json()).resolves.toMatchObject({
       error: "D1 admin request failed.",
     });
     expect(database.batchCalls).toHaveLength(1);

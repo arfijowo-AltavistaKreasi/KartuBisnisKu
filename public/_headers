@@ -1,0 +1,5 @@
+/dashboard-manifest.json
+  Content-Type: application/manifest+json
+
+/sw-dashboard.js
+  Content-Type: application/javascript

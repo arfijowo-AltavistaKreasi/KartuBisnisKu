@@ -1,22 +1,18 @@
--- Payment orders created when a user confirms a paid plan on /buat.
+-- One row per paid-plan order (PRO / SUPER PRO), created before the buyer is sent
+-- to WhatsApp. The admin dashboard marks it PAID when the plan is activated.
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY NOT NULL,
-  id_order TEXT,
+  id_order TEXT NOT NULL,
   user_id TEXT,
-  card_id TEXT,
-  slug TEXT,
   nama TEXT NOT NULL DEFAULT '',
-  email TEXT NOT NULL DEFAULT '',
+  email TEXT NOT NULL,
   paket TEXT NOT NULL,
   kode_promo TEXT NOT NULL DEFAULT '',
-  nominal INTEGER NOT NULL DEFAULT 0 CHECK (nominal >= 0),
-  status TEXT NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending', 'paid', 'refunded', 'free')),
-  email_status TEXT NOT NULL DEFAULT 'belum_kirim',
+  nominal INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'PENDING',
+  card_url TEXT,
   created_at TEXT NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS orders_created_at_idx ON orders(created_at);
-CREATE INDEX IF NOT EXISTS orders_email_idx ON orders(email);
-CREATE INDEX IF NOT EXISTS orders_status_idx ON orders(status);
-CREATE INDEX IF NOT EXISTS orders_id_order_idx ON orders(id_order);
+CREATE UNIQUE INDEX IF NOT EXISTS orders_id_order_idx ON orders(id_order);
+CREATE INDEX IF NOT EXISTS orders_email_idx ON orders(email, status);

@@ -7,8 +7,8 @@ export const Route = createFileRoute("/api/user/upgrade")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          await requestUpgradeForUser(request, await readJsonBody(request));
-          return jsonResponse(await accountState(request));
+          const { order } = await requestUpgradeForUser(request, await readJsonBody(request));
+          return jsonResponse({ ...(await accountState(request)), order });
         } catch (error) {
           return errorResponse(error);
         }

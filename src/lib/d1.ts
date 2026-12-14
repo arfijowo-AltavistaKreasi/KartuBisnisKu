@@ -1,4 +1,5 @@
 import type { D1Database } from "./admin-d1";
+import { ensureSchema } from "./schema.server";
 
 /** Bindings and secrets this Worker reads at runtime. */
 export interface WorkerBindings {
@@ -9,6 +10,12 @@ export interface WorkerBindings {
   JWT_SECRET?: string;
   /** Server-side key for the Gemini API; never sent to the browser. */
   GEMINI_API_KEY?: string;
+  /** Newer Gemini key used as the main AI key. */
+  Gemini_API_Key_New?: string;
+  /** Supporting Gemini keys, tried when the main key fails. */
+  KartuBisnisKu_2?: string;
+  KartuBisnisKu_3?: string;
+  KartuBisnisKu_4?: string;
 }
 
 let capturedEnv: WorkerBindings = {};
@@ -48,6 +55,8 @@ export async function getDB(): Promise<D1Database> {
   if (!bindings.DB) {
     throw new HttpError("Database Cloudflare D1 belum terhubung (binding DB).", 503);
   }
+  // A fresh D1 database gets its tables here, so auth never fails on a missing table.
+  await ensureSchema(bindings.DB);
   return bindings.DB;
 }
 
@@ -68,10 +77,35 @@ export function jsonResponse(body: unknown, status = 200, headers: HeadersInit =
   });
 }
 
+/** A D1/driver failure as a readable hint instead of one generic sentence. */
+function systemErrorDetail(error: unknown): { message: string; status: number } {
+  const detail = error instanceof Error ? error.message : String(error);
+  const missingTable = /no such table:\s*([\w.]+)/i.exec(detail);
+  if (missingTable) {
+    return {
+      message: `Database belum siap: tabel ${missingTable[1]} belum ada. Coba lagi sebentar lagi.`,
+      status: 503,
+    };
+  }
+  const missingColumn = /no such column:\s*([\w.]+)/i.exec(detail);
+  if (missingColumn) {
+    return {
+      message: `Database belum siap: kolom ${missingColumn[1]} belum ada. Hubungi admin.`,
+      status: 503,
+    };
+  }
+  return {
+    message: `Permintaan belum bisa diproses: ${detail.slice(0, 180) || "gangguan sistem"}. Coba lagi.`,
+    status: 500,
+  };
+}
+
 export function errorResponse(error: unknown): Response {
   if (error instanceof HttpError) return jsonResponse({ error: error.message }, error.status);
   console.error("D1 request failed", error);
-  return jsonResponse({ error: "Permintaan belum bisa diproses. Coba lagi." }, 500);
+  const { message, status } = systemErrorDetail(error);
+  const detail = error instanceof Error ? error.message : String(error);
+  return jsonResponse({ error: message, detail: detail.slice(0, 500) }, status);
 }
 
 export async function readJsonBody(request: Request): Promise<Record<string, unknown>> {
@@ -115,9 +149,16 @@ export async function sha256Hex(value: string): Promise<string> {
   return bytesToHex(new Uint8Array(digest));
 }
 
-const PASSWORD_ITERATIONS = 120_000;
+/** Cloudflare Workers WebCrypto refuses more than 100,000 PBKDF2 iterations. */
+const PASSWORD_ITERATIONS = 100_000;
+/** Hashes made before this limit was found; verifyPassword still accepts them. */
+const LEGACY_ITERATIONS = [120_000];
 
-export async function hashPassword(password: string, saltHex: string): Promise<string> {
+export async function hashPassword(
+  password: string,
+  saltHex: string,
+  iterations: number = PASSWORD_ITERATIONS,
+): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(password),
@@ -129,7 +170,7 @@ export async function hashPassword(password: string, saltHex: string): Promise<s
     {
       name: "PBKDF2",
       salt: hexToBytes(saltHex) as unknown as BufferSource,
-      iterations: PASSWORD_ITERATIONS,
+      iterations,
       hash: "SHA-256",
     },
     key,
@@ -145,16 +186,23 @@ export async function createPasswordRecord(
   return { hash: await hashPassword(password, salt), salt };
 }
 
-export async function verifyPassword(
-  password: string,
-  hash: string,
-  salt: string,
-): Promise<boolean> {
-  const candidate = await hashPassword(password, salt);
+function sameHash(candidate: string, hash: string): boolean {
   if (candidate.length !== hash.length) return false;
   let difference = 0;
   for (let i = 0; i < candidate.length; i++) {
     difference |= candidate.charCodeAt(i) ^ hash.charCodeAt(i);
   }
   return difference === 0;
+}
+
+export async function verifyPassword(
+  password: string,
+  hash: string,
+  salt: string,
+): Promise<boolean> {
+  if (sameHash(await hashPassword(password, salt), hash)) return true;
+  for (const iterations of LEGACY_ITERATIONS) {
+    if (sameHash(await hashPassword(password, salt, iterations), hash)) return true;
+  }
+  return false;
 }

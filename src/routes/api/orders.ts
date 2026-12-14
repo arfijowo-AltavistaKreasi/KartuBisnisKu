@@ -13,8 +13,9 @@ export const Route = createFileRoute("/api/orders")({
           const result = await requestUpgradeForUser(request, await readJsonBody(request));
           return jsonResponse({
             success: true,
-            id: result.orderId,
-            id_order: result.idOrder,
+            id: result.order.idOrder,
+            id_order: result.order.idOrder,
+            order: result.order,
           });
         } catch (error) {
           return errorResponse(error);

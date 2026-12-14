@@ -43,6 +43,8 @@ export const DESCRIPTION_MAX = 150;
 export interface CardData {
   slug: string;
   tier: Tier;
+  /** When this card's paid plan ends; null for FREE or unknown. */
+  expiresAt: string | null;
   templateId: string;
   font: FontId;
   /** Hex colour chosen by the user, or empty to follow the template. */
@@ -67,6 +69,7 @@ export interface CardData {
 export const EMPTY_CARD: CardData = {
   slug: "",
   tier: "free",
+  expiresAt: null,
   templateId: DEFAULT_TEMPLATE.id,
   font: DEFAULT_FONT,
   buttonColor: "",
@@ -83,7 +86,7 @@ export const EMPTY_CARD: CardData = {
   ],
   gallery: [],
   qrTarget: "page",
-  floatingWa: true,
+  floatingWa: false,
   promo: "",
   customTheme: EMPTY_CUSTOM_THEME,
 };
@@ -93,7 +96,7 @@ export const DEMO_CARDS: CardData[] = [
     ...EMPTY_CARD,
     slug: "warung-soto",
     tier: "free",
-    templateId: "coklat-krem",
+    templateId: "minimalist-matte",
     fullName: "Pak Slamet Riyadi",
     businessName: "Warung Soto Pak Slamet",
     role: "Pemilik",
@@ -110,7 +113,7 @@ export const DEMO_CARDS: CardData[] = [
     ...EMPTY_CARD,
     slug: "barbershop",
     tier: "superpro",
-    templateId: "dark-neon-glass",
+    templateId: "cyber-neon-blue",
     font: "oswald",
     fullName: "Rizky Pratama",
     businessName: "Gentle Cut Barbershop",
@@ -127,12 +130,13 @@ export const DEMO_CARDS: CardData[] = [
       { type: "contact", value: "" },
     ],
     qrTarget: "page",
+    gallery: ["/images/demo-barber-shop.jpg", "/images/demo-barber-cut.jpg"],
   },
   {
     ...EMPTY_CARD,
     slug: "laundry",
     tier: "pro",
-    templateId: "sage-beige",
+    templateId: "aurora-gradient",
     font: "montserrat",
     fullName: "Ibu Dewi Lestari",
     businessName: "Bersih Kilat Laundry",
@@ -279,6 +283,7 @@ export function applyTierRules(card: CardData): CardData {
   const template = getTemplate(card.templateId);
   const seen = new Set<LinkType>();
   let customCount = 0;
+  let fixedCount = 0;
   const links = card.links
     .filter((l) => {
       // A card may show one button per type, but several custom buttons.
@@ -288,7 +293,9 @@ export function applyTierRules(card: CardData): CardData {
         return true;
       }
       if (seen.has(l.type)) return false;
+      if (fixedCount >= rules.maxFixedLinks) return false;
       seen.add(l.type);
+      fixedCount += 1;
       return true;
     })
     .slice(0, rules.maxLinks);

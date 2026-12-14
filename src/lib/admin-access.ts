@@ -187,11 +187,6 @@ async function authenticateAdmin(
     };
   }
 
-  const users = parseAdminUsers(environment.ADMIN_USERS);
-  if (Object.prototype.hasOwnProperty.call(users, email) && users[email] === password) {
-    return { ok: true, email };
-  }
-
   const database = environment.DB;
   if (database) {
     try {
@@ -215,6 +210,11 @@ async function authenticateAdmin(
     } catch (error) {
       console.error("Admin login D1 check failed", error);
     }
+  }
+
+  const users = parseAdminUsers(environment.ADMIN_USERS);
+  if (Object.prototype.hasOwnProperty.call(users, email) && users[email] === password) {
+    return { ok: true, email };
   }
 
   if (Object.keys(users).length > 0) {
@@ -326,6 +326,11 @@ function renderLoginHtml({
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="manifest" href="/dashboard-manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Admin KBK">
   <title>Login Admin - KartuBisnisKu</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; background: #f3f4f6; margin: 0; padding: 16px; }
@@ -369,6 +374,13 @@ function renderLoginHtml({
       <p>Sesi berlaku 24 jam. Setelah masuk, tombol <strong>Logout Admin</strong> ada di kanan atas dashboard.</p>
     </div>
   </div>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw-dashboard.js').catch(function () {});
+      });
+    }
+  </script>
 </body>
 </html>`;
 }
