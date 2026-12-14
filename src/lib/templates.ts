@@ -226,8 +226,6 @@ export interface CardTemplate {
   qrLayout?: "row" | "stack";
   /** Title of the QR block; "Scan QR Saya" when absent. */
   qrTitle?: string;
-  /** Small note at the very bottom of the card. */
-  footerNote?: string;
   /** Colours of the QR block; white with a dark button when absent. */
   qrPanel?: { bg: string; text: string; buttonBg: string; buttonText: string };
   radius: string;

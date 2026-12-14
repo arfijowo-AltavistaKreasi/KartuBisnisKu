@@ -502,18 +502,6 @@ export function BusinessCard({
 
         {footer}
 
-        {t.footerNote && (
-          <p
-            className={cn(
-              "font-medium uppercase tracking-[0.2em]",
-              compact ? "mt-4 text-[9px]" : "mt-6 text-[10px]",
-            )}
-            style={{ color: t.muted }}
-          >
-            {t.footerNote}
-          </p>
-        )}
-
         {rules.brandFooter && (
           <div
             className={cn("flex flex-col items-center gap-2", compact ? "mt-6" : "mt-8")}
