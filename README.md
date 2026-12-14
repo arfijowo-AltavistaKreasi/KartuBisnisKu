@@ -33,7 +33,7 @@ Cloudflare CLI before deploying. Setup instructions for the D1-backed admin rout
 [`CLOUDFLARE_ACCESS_SETUP.md`](./CLOUDFLARE_ACCESS_SETUP.md).
 
 The user-facing application stores everything in the same Cloudflare D1 database: accounts and
-sessions (`app_users`, `user_sessions`), cards (`public_cards`, `card_images`), visit and click
+sessions (`users`, `user_sessions`), cards (`public_cards`, `card_images`), visit and click
 counters (`card_analytics`) and upgrade requests (`card_upgrades`). Sign-in is email and password
 with an HttpOnly `kb_session` cookie; no Supabase or Lovable runtime is used.
 

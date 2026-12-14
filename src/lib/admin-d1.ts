@@ -47,7 +47,7 @@ export interface AdminUser {
   cardStatus: AdminCardStatus;
   isFounder: boolean;
   isAdmin: boolean;
-  /** true when the row comes from app_users (a real login account). */
+  /** true when the row comes from users (a real login account). */
   isRegistered: boolean;
   slug: string;
   lastUpdatedBy: string | null;
@@ -455,19 +455,19 @@ const ADMIN_ACCOUNTS = [
 ];
 const ADMIN_SEED_PASSWORD = "admin1234567890";
 
-/** Makes sure the three named admin accounts exist in app_users and can log in. */
+/** Makes sure the three named admin accounts exist in users and can log in. */
 export async function ensureAdminAccounts(database: D1Database): Promise<void> {
   const now = nowIso();
   for (const account of ADMIN_ACCOUNTS) {
     const existing = await database
-      .prepare("SELECT id, name FROM app_users WHERE email = ?")
+      .prepare("SELECT id, name FROM users WHERE email = ?")
       .bind(account.email)
       .first<{ id: string; name: string }>();
     if (!existing) {
       const { hash, salt } = await createPasswordRecord(ADMIN_SEED_PASSWORD);
       await database
         .prepare(
-          `INSERT INTO app_users
+          `INSERT INTO users
             (id, email, name, business, password_hash, password_salt, tier, status,
              is_admin, is_founder, warnings, card_status, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, 'free', 'active', 1, 0, 0, 'active', ?, ?)`,
@@ -486,7 +486,7 @@ export async function ensureAdminAccounts(database: D1Database): Promise<void> {
     } else {
       await database
         .prepare(
-          `UPDATE app_users SET is_admin = 1,
+          `UPDATE users SET is_admin = 1,
              name = CASE WHEN name = '' THEN ? ELSE name END,
              updated_at = ? WHERE email = ?`,
         )
@@ -501,7 +501,7 @@ export async function getAdminProfile(
   email: string,
 ): Promise<{ email: string; name: string }> {
   const row = await database
-    .prepare("SELECT name FROM app_users WHERE email = ?")
+    .prepare("SELECT name FROM users WHERE email = ?")
     .bind(email)
     .first<{ name: string }>();
   return { email, name: row?.name?.trim() || email.split("@")[0] || "Admin" };
@@ -514,12 +514,12 @@ export async function changeAdminPassword(
   newPassword: string,
 ): Promise<void> {
   const row = await database
-    .prepare("SELECT password_hash, password_salt FROM app_users WHERE email = ?")
+    .prepare("SELECT password_hash, password_salt FROM users WHERE email = ?")
     .bind(email)
     .first<{ password_hash: string; password_salt: string }>();
   if (!row) {
     throw new AdminApiError(
-      "Akun admin ini tidak tersimpan di app_users. Ubah lewat secret ADMIN_USERS.",
+      "Akun admin ini tidak tersimpan di users. Ubah lewat secret ADMIN_USERS.",
       404,
     );
   }
@@ -530,7 +530,7 @@ export async function changeAdminPassword(
   const now = nowIso();
   const result = await database
     .prepare(
-      "UPDATE app_users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE email = ?",
+      "UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE email = ?",
     )
     .bind(hash, salt, now, email)
     .run();
@@ -701,13 +701,13 @@ async function getAdminData(database: D1Database, offset: number): Promise<Admin
       SELECT a.id, a.name, a.email, a.business,
         CASE WHEN a.card_link <> '' THEN a.card_link
           ELSE COALESCE((SELECT '/k/' || pc.slug FROM public_cards pc
-            JOIN app_users au ON au.id = pc.owner_id WHERE au.email = a.email), '') END AS cardLink,
+            JOIN users au ON au.id = pc.owner_id WHERE au.email = a.email), '') END AS cardLink,
         a.tier, a.joined_month AS joinedMonth, a.joined_year AS joinedYear,
         a.expires_at AS expiresAt, a.warnings, a.card_status AS cardStatus,
         a.is_founder AS isFounder,
-        COALESCE((SELECT au.is_admin FROM app_users au WHERE au.email = a.email), 0) AS isAdmin,
+        COALESCE((SELECT au.is_admin FROM users au WHERE au.email = a.email), 0) AS isAdmin,
         COALESCE((SELECT pc.slug FROM public_cards pc
-          JOIN app_users au ON au.id = pc.owner_id WHERE au.email = a.email), '') AS slug,
+          JOIN users au ON au.id = pc.owner_id WHERE au.email = a.email), '') AS slug,
         0 AS isRegistered, a.last_updated_by AS lastUpdatedBy, a.created_at AS createdAt
       FROM admin_users a
       UNION ALL
@@ -719,7 +719,7 @@ async function getAdminData(database: D1Database, offset: number): Promise<Admin
         u.expires_at AS expiresAt, u.warnings, u.card_status AS cardStatus,
         u.is_founder AS isFounder, u.is_admin AS isAdmin, COALESCE(c.slug, '') AS slug,
         1 AS isRegistered, NULL AS lastUpdatedBy, u.created_at AS createdAt
-      FROM app_users u LEFT JOIN public_cards c ON c.owner_id = u.id
+      FROM users u LEFT JOIN public_cards c ON c.owner_id = u.id
       WHERE u.email NOT IN (SELECT email FROM admin_users)
     ) ORDER BY createdAt DESC, id DESC LIMIT ? OFFSET ?`;
 
@@ -738,7 +738,7 @@ async function getAdminData(database: D1Database, offset: number): Promise<Admin
     logRows,
     founderSlotsUsed,
   ] = await Promise.all([
-    // Registered users live in app_users; rows the admin added by hand stay in admin_users.
+    // Registered users live in users; rows the admin added by hand stay in admin_users.
     safeAll<AdminUser>(database, usersSql, [limit, offset]),
     safeAll<AdminOrder>(
       database,
@@ -774,7 +774,7 @@ async function getAdminData(database: D1Database, offset: number): Promise<Admin
       database,
       `SELECT c.slug AS slug, u.email AS email, c.tier AS tier, c.status AS status,
           c.updated_at AS updatedAt
-         FROM public_cards c LEFT JOIN app_users u ON u.id = c.owner_id
+         FROM public_cards c LEFT JOIN users u ON u.id = c.owner_id
          ORDER BY c.updated_at DESC LIMIT ? OFFSET ?`,
       [limit, offset],
     ),
@@ -1076,7 +1076,7 @@ async function updateUser(
     );
   }
 
-  // A registered user also carries the same state in app_users.
+  // A registered user also carries the same state in users.
   if (action === "extend") {
     const expiresAt = new Date(
       user.expiresAt && new Date(user.expiresAt) > new Date() ? user.expiresAt : now,
@@ -1084,7 +1084,7 @@ async function updateUser(
     expiresAt.setFullYear(expiresAt.getFullYear() + 1);
     statements.push(
       database
-        .prepare("UPDATE app_users SET expires_at = ?, updated_at = ? WHERE email = ?")
+        .prepare("UPDATE users SET expires_at = ?, updated_at = ? WHERE email = ?")
         .bind(expiresAt.toISOString(), now, user.email),
     );
   } else if (
@@ -1104,7 +1104,7 @@ async function updateUser(
     statements.push(
       database
         .prepare(
-          `UPDATE app_users SET card_status = ?,
+          `UPDATE users SET card_status = ?,
              warnings = CASE WHEN ? = 'warning' THEN warnings + 1 WHEN ? = 'active' THEN 0 ELSE warnings END,
              updated_at = ?
            WHERE email = ?`,
@@ -1123,7 +1123,7 @@ async function updateUser(
   );
 }
 
-/** Activation: the plan of a registered user is written to app_users, where the app reads it. */
+/** Activation: the plan of a registered user is written to users, where the app reads it. */
 async function updateUserTier(
   database: D1Database,
   id: string,
@@ -1148,7 +1148,7 @@ async function updateUserTier(
         .bind(tier, isFounder, planExpires, actorEmail, now, id),
       database
         .prepare(
-          `UPDATE app_users SET tier = ?, is_founder = ?, status = 'active',
+          `UPDATE users SET tier = ?, is_founder = ?, status = 'active',
              requested_tier = NULL, requested_founder = 0, expires_at = ?, updated_at = ?
            WHERE email = ?`,
         )
@@ -1156,13 +1156,13 @@ async function updateUserTier(
       database
         .prepare(
           `UPDATE card_upgrades SET status = 'approved', updated_at = ?
-           WHERE user_id IN (SELECT id FROM app_users WHERE email = ?) AND status = 'pending'`,
+           WHERE user_id IN (SELECT id FROM users WHERE email = ?) AND status = 'pending'`,
         )
         .bind(now, user.email),
       database
         .prepare(
           `UPDATE public_cards SET tier = ?, updated_at = ?
-           WHERE owner_id IN (SELECT id FROM app_users WHERE email = ?)`,
+           WHERE owner_id IN (SELECT id FROM users WHERE email = ?)`,
         )
         .bind(planTier, now, user.email),
     ],
@@ -1473,7 +1473,7 @@ async function requireUser(database: D1Database, id: string): Promise<AdminUser>
         u.is_founder AS isFounder, u.is_admin AS isAdmin, 1 AS isRegistered,
         COALESCE(c.slug, '') AS slug,
         NULL AS lastUpdatedBy, u.created_at AS createdAt
-       FROM app_users u LEFT JOIN public_cards c ON c.owner_id = u.id
+       FROM users u LEFT JOIN public_cards c ON c.owner_id = u.id
        WHERE u.id = ?`,
     )
     .bind(id)
@@ -1488,7 +1488,7 @@ async function requireUser(database: D1Database, id: string): Promise<AdminUser>
   };
 }
 
-/** Writes a paid plan to app_users, cards and pending requests. One year from now. */
+/** Writes a paid plan to users, cards and pending requests. One year from now. */
 async function activatePlan(
   database: D1Database,
   email: string,
@@ -1504,7 +1504,7 @@ async function activatePlan(
   const statements = [
     database
       .prepare(
-        `UPDATE app_users SET tier = CASE WHEN ? = 'superpro' OR tier = 'superpro' THEN 'superpro' ELSE ? END,
+        `UPDATE users SET tier = CASE WHEN ? = 'superpro' OR tier = 'superpro' THEN 'superpro' ELSE ? END,
              status = 'active', requested_tier = NULL,
              requested_founder = 0, expires_at = ?, updated_at = ? WHERE email = ?`,
       )
@@ -1512,7 +1512,7 @@ async function activatePlan(
     database
       .prepare(
         `UPDATE card_upgrades SET status = 'approved', updated_at = ?
-         WHERE user_id IN (SELECT id FROM app_users WHERE email = ?) AND status = 'pending'`,
+         WHERE user_id IN (SELECT id FROM users WHERE email = ?) AND status = 'pending'`,
       )
       .bind(now, email),
     database
@@ -1520,7 +1520,7 @@ async function activatePlan(
         cardSlug
           ? `UPDATE public_cards SET tier = ?, expires_at = ?, updated_at = ? WHERE slug = ?`
           : `UPDATE public_cards SET tier = ?, expires_at = ?, updated_at = ?
-             WHERE owner_id IN (SELECT id FROM app_users WHERE email = ?)`,
+             WHERE owner_id IN (SELECT id FROM users WHERE email = ?)`,
       )
       .bind(tier, expiresAt.toISOString(), now, ...(cardSlug ? [cardSlug] : [email])),
     database
@@ -1536,7 +1536,7 @@ async function activatePlan(
     statements.push(
       database
         .prepare(
-          "UPDATE app_users SET is_founder = 1, updated_at = ? WHERE email = ? AND is_founder = 0",
+          "UPDATE users SET is_founder = 1, updated_at = ? WHERE email = ? AND is_founder = 0",
         )
         .bind(now, email),
     );
@@ -1545,7 +1545,7 @@ async function activatePlan(
   return statements;
 }
 
-/** Gives or removes dashboard access for a registered app_users account. */
+/** Gives or removes dashboard access for a registered users account. */
 async function setUserAdmin(
   database: D1Database,
   id: string,
@@ -1558,7 +1558,7 @@ async function setUserAdmin(
     database,
     [
       database
-        .prepare("UPDATE app_users SET is_admin = ?, updated_at = ? WHERE id = ? OR email = ?")
+        .prepare("UPDATE users SET is_admin = ?, updated_at = ? WHERE id = ? OR email = ?")
         .bind(isAdmin ? 1 : 0, now, id, user.email),
     ],
     actorEmail,
@@ -1567,7 +1567,7 @@ async function setUserAdmin(
     id,
   );
   if (!results[0]?.meta?.changes) {
-    throw new AdminApiError("Akun ini belum terdaftar di app_users.", 404);
+    throw new AdminApiError("Akun ini belum terdaftar di users.", 404);
   }
 }
 
@@ -1617,7 +1617,7 @@ async function rejectUpgrade(database: D1Database, id: string, actorEmail: strin
         .bind(now, id),
       database
         .prepare(
-          `UPDATE app_users SET status = 'active', requested_tier = NULL,
+          `UPDATE users SET status = 'active', requested_tier = NULL,
              requested_founder = 0, updated_at = ? WHERE email = ?`,
         )
         .bind(now, upgrade.email),
@@ -1633,7 +1633,7 @@ async function rejectUpgrade(database: D1Database, id: string, actorEmail: strin
   );
 }
 
-/** Bekukan / Blokir / Aktifkan a live card and the matching app_users card_status. */
+/** Bekukan / Blokir / Aktifkan a live card and the matching users card_status. */
 async function setCardStatus(
   database: D1Database,
   slug: string,
@@ -1656,7 +1656,7 @@ async function setCardStatus(
   if (card.owner_id) {
     statements.push(
       database
-        .prepare("UPDATE app_users SET card_status = ?, updated_at = ? WHERE id = ?")
+        .prepare("UPDATE users SET card_status = ?, updated_at = ? WHERE id = ?")
         .bind(status, now, card.owner_id),
     );
   }

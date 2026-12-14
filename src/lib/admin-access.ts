@@ -18,7 +18,7 @@ export interface AdminIdentity {
 const COOKIE_NAME = "admin_session";
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 jam
 
-/** Reads the signed admin cookie and accepts secrets-admin or app_users.is_admin accounts. */
+/** Reads the signed admin cookie and accepts secrets-admin or users.is_admin accounts. */
 export async function verifyCloudflareAccess(
   request: Request,
   environment: AdminAccessEnvironment,
@@ -49,7 +49,7 @@ export async function verifyCloudflareAccess(
       return { email: normalizedEmail };
     }
 
-    // A registered app_users account with is_admin = 1 may also hold the dashboard.
+    // A registered users account with is_admin = 1 may also hold the dashboard.
     if (await isRegisteredAdmin(environment.DB, normalizedEmail)) {
       return { email: normalizedEmail };
     }
@@ -60,7 +60,7 @@ export async function verifyCloudflareAccess(
   }
 }
 
-/** True when the email belongs to an app_users row with is_admin = 1. */
+/** True when the email belongs to an users row with is_admin = 1. */
 export async function isRegisteredAdmin(
   database: D1Database | undefined,
   email: string,
@@ -68,7 +68,7 @@ export async function isRegisteredAdmin(
   if (!database) return false;
   try {
     const row = await database
-      .prepare("SELECT is_admin FROM app_users WHERE email = ?")
+      .prepare("SELECT is_admin FROM users WHERE email = ?")
       .bind(email)
       .first<{ is_admin: number }>();
     return Number(row?.is_admin ?? 0) === 1;
@@ -170,7 +170,7 @@ interface LoginSuccess {
   email: string;
 }
 
-/** Password check against ADMIN_USERS first, then app_users rows with is_admin = 1. */
+/** Password check against ADMIN_USERS first, then users rows with is_admin = 1. */
 async function authenticateAdmin(
   email: string,
   password: string,
@@ -191,7 +191,7 @@ async function authenticateAdmin(
   if (database) {
     try {
       const row = await database
-        .prepare("SELECT password_hash, password_salt, is_admin FROM app_users WHERE email = ?")
+        .prepare("SELECT password_hash, password_salt, is_admin FROM users WHERE email = ?")
         .bind(email)
         .first<{ password_hash: string; password_salt: string; is_admin: number }>();
       if (row) {
@@ -221,14 +221,14 @@ async function authenticateAdmin(
     return {
       ok: false,
       message: `Email ${email} tidak terdaftar sebagai admin.`,
-      hint: "Pakai email yang ada di secret ADMIN_USERS atau akun app_users dengan is_admin = 1.",
+      hint: "Pakai email yang ada di secret ADMIN_USERS atau akun users dengan is_admin = 1.",
     };
   }
 
   return {
     ok: false,
     message: "Belum ada akun admin yang bisa dipakai.",
-    hint: 'Set secret ADMIN_USERS (format JSON: {"email@domain.com":"password"}) atau aktifkan is_admin = 1 pada app_users.',
+    hint: 'Set secret ADMIN_USERS (format JSON: {"email@domain.com":"password"}) atau aktifkan is_admin = 1 pada users.',
   };
 }
 

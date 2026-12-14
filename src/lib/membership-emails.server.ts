@@ -90,7 +90,7 @@ export async function sendDueReminders(
   const until = new Date(now.getTime() + REMINDER_DAYS * 86_400_000);
   const rows = await db
     .prepare(
-      `SELECT id, name, email, expires_at FROM app_users
+      `SELECT id, name, email, expires_at FROM users
        WHERE tier <> 'free' AND expires_at IS NOT NULL
          AND expires_at > ? AND expires_at <= ?
        ORDER BY expires_at ASC LIMIT 25`,

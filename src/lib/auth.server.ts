@@ -114,7 +114,7 @@ export async function readSessionUser(request: Request): Promise<AppUser | null>
     .prepare(
       `SELECT u.id, u.email, u.name, u.business, u.tier, u.status, u.requested_tier,
         u.requested_founder, u.is_founder, u.expires_at, u.is_admin, u.card_status
-       FROM user_sessions s JOIN app_users u ON u.id = s.user_id
+       FROM user_sessions s JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ?`,
     )
     .bind(tokenHash, nowIso())
@@ -210,7 +210,7 @@ async function assertNotBlocked(db: D1Database, email: string): Promise<void> {
 
 async function findByEmail(db: D1Database, email: string) {
   return db
-    .prepare(`SELECT ${USER_COLUMNS}, password_hash, password_salt FROM app_users WHERE email = ?`)
+    .prepare(`SELECT ${USER_COLUMNS}, password_hash, password_salt FROM users WHERE email = ?`)
     .bind(email)
     .first<AppUserRow & { password_hash: string; password_salt: string }>();
 }
@@ -238,7 +238,7 @@ export async function registerUser(body: Record<string, unknown>): Promise<Respo
 
   await db
     .prepare(
-      `INSERT INTO app_users
+      `INSERT INTO users
         (id, email, name, business, password_hash, password_salt, tier, status,
          requested_tier, requested_founder, is_founder, expires_at, is_admin,
          warnings, card_status, created_at, updated_at)
@@ -490,7 +490,7 @@ export async function requestUpgradeForUser(
   const statements = [
     db
       .prepare(
-        "UPDATE app_users SET status = 'pending', requested_tier = ?, requested_founder = ?, updated_at = ? WHERE id = ?",
+        "UPDATE users SET status = 'pending', requested_tier = ?, requested_founder = ?, updated_at = ? WHERE id = ?",
       )
       .bind(tier, founder ? 1 : 0, now, user.id),
     db.prepare("DELETE FROM card_upgrades WHERE user_id = ? AND status = 'pending'").bind(user.id),

@@ -7,10 +7,11 @@ import type { D1Database } from "./admin-d1";
  * The matching files live in cloudflare/migrations.
  */
 const SCHEMA_STATEMENTS: string[] = [
-  `CREATE TABLE IF NOT EXISTS app_users (
+  `CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY NOT NULL,
     email TEXT NOT NULL,
     name TEXT NOT NULL DEFAULT '',
+    full_name TEXT NOT NULL DEFAULT '',
     business TEXT NOT NULL DEFAULT '',
     password_hash TEXT NOT NULL,
     password_salt TEXT NOT NULL,
@@ -25,7 +26,7 @@ const SCHEMA_STATEMENTS: string[] = [
     card_status TEXT NOT NULL DEFAULT 'active',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL)`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS app_users_email_idx ON app_users(email)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS users_email_idx ON users(email)`,
 
   `CREATE TABLE IF NOT EXISTS user_sessions (
     token_hash TEXT PRIMARY KEY NOT NULL,
@@ -133,6 +134,38 @@ const SCHEMA_STATEMENTS: string[] = [
     reason TEXT NOT NULL,
     created_by TEXT NOT NULL,
     created_at TEXT NOT NULL)`,
+
+  // Shared core for the UMKM SaaS ecosystem (KartuBisnisKu, DokumenKu, AsistenKu, Central).
+  `CREATE TABLE IF NOT EXISTS business_profiles (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL,
+    business_name TEXT NOT NULL DEFAULT '',
+    tagline TEXT NOT NULL DEFAULT '',
+    phone_wa TEXT NOT NULL DEFAULT '',
+    address TEXT NOT NULL DEFAULT '',
+    logo_url TEXT NOT NULL DEFAULT '',
+    signature_png_url TEXT NOT NULL DEFAULT '',
+    bank_info_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS business_profiles_user_idx ON business_profiles(user_id)`,
+
+  `CREATE TABLE IF NOT EXISTS user_subscriptions (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL,
+    app_code TEXT NOT NULL CHECK (app_code IN ('ALL_BUNDLE', 'KARTUBISNISKU', 'DOKUMENKU', 'ASISTENKU')),
+    tier TEXT NOT NULL DEFAULT 'FREE' CHECK (tier IN ('FREE', 'PRO', 'SUPER_PRO')),
+    promo_code TEXT NOT NULL DEFAULT '',
+    expires_at TEXT,
+    created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS user_subscriptions_user_app_idx ON user_subscriptions(user_id, app_code)`,
+
+  `CREATE TABLE IF NOT EXISTS ai_usage_logs (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL,
+    app_code TEXT NOT NULL,
+    feature_name TEXT NOT NULL,
+    created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS ai_usage_logs_user_idx ON ai_usage_logs(user_id, created_at)`,
 ];
 
 /**
@@ -140,8 +173,9 @@ const SCHEMA_STATEMENTS: string[] = [
  * as it is, so every missing column is added here before the app reads it.
  */
 const COLUMN_REPAIRS: Record<string, Record<string, string>> = {
-  app_users: {
+  users: {
     name: "TEXT NOT NULL DEFAULT ''",
+    full_name: "TEXT NOT NULL DEFAULT ''",
     business: "TEXT NOT NULL DEFAULT ''",
     password_hash: "TEXT NOT NULL DEFAULT ''",
     password_salt: "TEXT NOT NULL DEFAULT ''",
@@ -213,8 +247,9 @@ const COLUMN_REPAIRS: Record<string, Record<string, string>> = {
 
 /** Values of an old column that belong in the newer column name. */
 const LEGACY_COPY: Record<string, Record<string, string[]>> = {
-  app_users: {
+  users: {
     name: ["nama", "full_name"],
+    full_name: ["name"],
     business: ["nama_bisnis", "business_name"],
     password_salt: ["salt"],
   },

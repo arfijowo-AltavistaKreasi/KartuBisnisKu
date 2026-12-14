@@ -389,7 +389,7 @@ function DashboardPage() {
           <p className="text-sm text-muted-foreground">{loadError}</p>
           <p className="text-sm text-muted-foreground">
             Masuk dengan email dan password admin. Dashboard menerima dua sumber akun: secret
-            ADMIN_USERS, atau akun app_users yang memiliki is_admin = 1.
+            ADMIN_USERS, atau akun users yang memiliki is_admin = 1.
           </p>
           <div className="flex flex-wrap gap-2">
             <a
@@ -725,7 +725,7 @@ function DashboardPage() {
         )}
 
         {activeTab === "users" && (
-          <Panel title="Pengguna terdaftar (app_users)">
+          <Panel title="Pengguna terdaftar (users)">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field
                 label="Cari nama/email/kartu"
@@ -962,8 +962,8 @@ function DashboardPage() {
               <StatCard label="Total klik tombol" value={totalClicks} />
             </div>
             <p className="text-xs text-muted-foreground">
-              Slot Founder dihitung dari app_users dan admin_users dengan is_founder = 1. Kunjungan
-              dan klik dihitung per baris card_analytics.
+              Slot Founder dihitung dari users dan admin_users dengan is_founder = 1. Kunjungan dan
+              klik dihitung per baris card_analytics.
             </p>
             {database.analytics.length === 0 ? (
               <EmptyMessage text="Belum ada kunjungan yang tercatat." />

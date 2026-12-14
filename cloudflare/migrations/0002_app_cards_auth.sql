@@ -2,10 +2,11 @@
 -- card images, visit/click analytics and upgrade requests.
 -- The admin dashboard reads these rows together with the 0001_admin tables.
 
-CREATE TABLE IF NOT EXISTS app_users (
+CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY NOT NULL,
   email TEXT NOT NULL,
   name TEXT NOT NULL DEFAULT '',
+  full_name TEXT NOT NULL DEFAULT '',
   business TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL,
   password_salt TEXT NOT NULL,
@@ -23,7 +24,7 @@ CREATE TABLE IF NOT EXISTS app_users (
   updated_at TEXT NOT NULL
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS app_users_email_idx ON app_users(email);
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_idx ON users(email);
 
 CREATE TABLE IF NOT EXISTS user_sessions (
   token_hash TEXT PRIMARY KEY NOT NULL,

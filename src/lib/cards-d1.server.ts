@@ -295,7 +295,7 @@ export async function loadPublicCard(slug: string): Promise<CardData | null> {
         (SELECT a.status FROM admin_cards a
           WHERE a.card_link = '/k/' || c.slug ORDER BY a.created_at DESC LIMIT 1) AS admin_card_status,
         (SELECT b.email FROM admin_blocked_emails b WHERE b.email = u.email) AS blocked_email
-       FROM public_cards c LEFT JOIN app_users u ON u.id = c.owner_id
+       FROM public_cards c LEFT JOIN users u ON u.id = c.owner_id
        WHERE c.slug = ?`,
     )
     .bind(slug)

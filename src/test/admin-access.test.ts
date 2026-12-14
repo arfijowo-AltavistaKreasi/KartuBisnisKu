@@ -30,7 +30,7 @@ describe("verifyCloudflareAccess", () => {
     ).resolves.toEqual({ email: "admin@example.com" });
   });
 
-  it("accepts a registered account whose app_users row has is_admin = 1", async () => {
+  it("accepts a registered account whose users row has is_admin = 1", async () => {
     const database = {
       prepare: () => ({
         bind: () => ({ first: async () => ({ is_admin: 1 }) }),
