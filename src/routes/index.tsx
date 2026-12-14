@@ -18,7 +18,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { PlanPrice, Promo58Badge, PromoCountdown, PromoTerms } from "@/components/Promo";
+import { Promo58Badge, PromoCountdown, PromoTerms } from "@/components/Promo";
+import { formatRupiah } from "@/lib/pricing";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import { BRAND_EMAIL, BRAND_SLOGAN, BRAND_WA_LABEL, BRAND_WA_NUMBER } from "@/lib/brand";
 import { DEMO_CARDS } from "@/lib/cards";
@@ -135,8 +136,10 @@ function Index() {
             Link in Bio-nya <span className="text-emerald-700">Bisnis Indonesia</span>
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-zinc-500 sm:text-lg">
-            Ganti kartu nama kertas dengan KartuBisnisKu. Pelanggan bisa langsung Chat WA, Lihat
-            Katalog, Lihat Lokasi, dan Simpan Kontakmu dalam 1 klik.
+            Ganti kartu nama kertas dengan KartuBisnisKu.
+            <br />
+            Pelanggan bisa langsung Chat WA, Lihat Katalog, Lihat Lokasi, dan Simpan Kontakmu dalam 1
+            klik.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
@@ -155,7 +158,9 @@ function Index() {
             </a>
           </div>
           <p className="mt-3 text-sm text-zinc-500">
-            GRATIS, kurang dari 10 menit langsung jadi, tanpa ribet! Tidak perlu install aplikasi.
+            GRATIS, kurang dari 10 menit langsung jadi, tanpa ribet!
+            <br />
+            Tidak perlu install aplikasi.
           </p>
         </section>
 
@@ -249,11 +254,10 @@ function Index() {
             <article className={cn(SURFACE, "flex flex-col gap-4 p-5")}>
               <div>
                 <h3 className="text-base font-extrabold uppercase tracking-wide text-zinc-900">
-                  FREE
+                  • FREE •
                 </h3>
-                <p className="mt-1 text-2xl font-extrabold text-emerald-700">GRATIS SELAMANYA</p>
-                <p className="mt-1 text-xs font-semibold text-zinc-500">
-                  Tanpa biaya bulanan atau tahunan
+                <p className="mt-1 text-2xl font-extrabold text-[#800020]">
+                  100% GRATIS SELAMANYA
                 </p>
               </div>
               <p className="text-sm leading-relaxed text-zinc-500">{FREE_PERKS}</p>
@@ -264,6 +268,7 @@ function Index() {
 
             {(["pro", "superpro"] as const).map((tier) => {
               const featured = tier === "superpro";
+              const badgeLabel = tier === "pro" ? "Paling Hemat" : "Paling Komplit";
               return (
                 <article
                   key={tier}
@@ -276,19 +281,33 @@ function Index() {
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-base font-extrabold uppercase tracking-wide text-zinc-900">
-                        {PLANS[tier].label}
+                        • {PLANS[tier].label} •
                       </h3>
-                      {featured && (
-                        <span className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
-                          PALING LARIS
-                        </span>
-                      )}
+                      <span className="rounded-full bg-[#800020] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+                        {badgeLabel}
+                      </span>
                     </div>
                     <div className="mt-2">
-                      <PlanPrice tier={tier} />
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-sm font-medium text-muted-foreground">Reguler</span>
+                        <s className="text-sm font-medium text-muted-foreground">
+                          {formatRupiah(PLANS[tier].normalPrice)}
+                        </s>
+                        <span className="inline-flex shrink-0 items-center rounded-md bg-[#800020] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
+                          PROMO58
+                        </span>
+                      </div>
+                      <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                        <span className="text-2xl font-extrabold tabular-nums leading-none text-[#800020]">
+                          {formatRupiah(PLANS[tier].founderPrice)}
+                        </span>
+                        <span className="text-sm font-semibold text-muted-foreground">
+                          / {PLAN_DURATION}
+                        </span>
+                      </p>
                     </div>
-                    <p className="mt-1 text-xs font-semibold text-amber-700">
-                      Harga khusus 58 pengguna pertama
+                    <p className="mt-1 text-xs font-semibold text-[#1E3A8A]">
+                      Promo Khusus 58 Pengguna Pertama
                     </p>
                   </div>
                   <p className="text-sm leading-relaxed text-zinc-500">{PLANS[tier].perks}</p>

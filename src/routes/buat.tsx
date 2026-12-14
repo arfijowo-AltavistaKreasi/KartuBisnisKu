@@ -998,7 +998,80 @@ function BuatPage() {
             <h2 id="faq-editor" className={HEADING}>
               Pertanyaan Umum
             </h2>
-            <Accordion type="single" collapsible className="mt-3">
+            <Accordion type="single" collapsible className="mt-4">
+              <AccordionItem value="perbandingan-paket">
+                <AccordionTrigger className="text-left text-base font-semibold text-foreground">
+                  Apa perbedaan paket FREE, PRO, dan SUPER PRO di KartuBisnisKu?
+                </AccordionTrigger>
+                <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
+                  <p className="mb-3">
+                    Berikut perbandingan fitur tiap paket agar kamu bisa memilih yang paling sesuai
+                    dengan kebutuhan bisnismu.
+                  </p>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[480px] border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-zinc-200">
+                          <th className="px-2 py-2 font-semibold text-zinc-900">Fitur</th>
+                          <th className="px-2 py-2 font-semibold text-zinc-900">FREE</th>
+                          <th className="px-2 py-2 font-semibold text-zinc-900">PRO</th>
+                          <th className="px-2 py-2 font-semibold text-zinc-900">SUPER PRO</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-100">
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">Harga</td>
+                          <td className="px-2 py-2">100% Gratis Selamanya</td>
+                          <td className="px-2 py-2">Rp 14.900 / tahun (PROMO58)</td>
+                          <td className="px-2 py-2">Rp 24.900 / tahun (PROMO58)</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">Template Background</td>
+                          <td className="px-2 py-2">3 Template</td>
+                          <td className="px-2 py-2">9 Template</td>
+                          <td className="px-2 py-2">19 Template</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">Tombol Link Reguler</td>
+                          <td className="px-2 py-2">3 Tombol</td>
+                          <td className="px-2 py-2">3 Tombol</td>
+                          <td className="px-2 py-2">8 Tombol</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">Tombol Link Custom</td>
+                          <td className="px-2 py-2">—</td>
+                          <td className="px-2 py-2">2 Tombol</td>
+                          <td className="px-2 py-2">2 Tombol</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">Pilihan Font</td>
+                          <td className="px-2 py-2">1 Font</td>
+                          <td className="px-2 py-2">3 Font Pilihan</td>
+                          <td className="px-2 py-2">5 Font Pilihan</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">Galeri Foto</td>
+                          <td className="px-2 py-2">1 Foto</td>
+                          <td className="px-2 py-2">3 Foto</td>
+                          <td className="px-2 py-2">6 Foto</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">QR Code Custom</td>
+                          <td className="px-2 py-2">—</td>
+                          <td className="px-2 py-2">—</td>
+                          <td className="px-2 py-2">Tersedia</td>
+                        </tr>
+                        <tr>
+                          <td className="px-2 py-2 font-medium text-zinc-900">Watermark KartuBisnisKu</td>
+                          <td className="px-2 py-2">Ada Watermark</td>
+                          <td className="px-2 py-2">Tanpa Watermark</td>
+                          <td className="px-2 py-2">Tanpa Watermark</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
               <AccordionItem value="profesi-cocok" className="last:border-b-0">
                 <AccordionTrigger className="text-left text-base font-semibold text-foreground">
                   Profesi dan jenis bisnis apa yang paling pas memakai KartuBisnisKu?

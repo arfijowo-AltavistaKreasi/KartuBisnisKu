@@ -30,13 +30,16 @@ export function PlanPrice({ tier }: { tier: PaidTier }) {
   return (
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-sm font-medium text-muted-foreground">Reguler</span>
         <s className="text-sm font-medium text-muted-foreground">
           {formatRupiah(plan.normalPrice)}
         </s>
-        <Promo58Badge />
+        <span className="inline-flex shrink-0 items-center rounded-md bg-[#800020] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
+          {PROMO58_NAME}
+        </span>
       </div>
       <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-        <span className="text-2xl font-extrabold tabular-nums leading-none text-primary">
+        <span className="text-2xl font-extrabold tabular-nums leading-none text-[#800020]">
           {formatRupiah(plan.founderPrice)}
         </span>
         <span className="text-sm font-semibold text-muted-foreground">/ {PLAN_DURATION}</span>
@@ -142,11 +145,15 @@ export function PromoTerms({ className }: { className?: string }) {
         className,
       )}
     >
-      <span className="font-semibold text-zinc-900">
+      <span className="block font-semibold text-zinc-900">
         *Syarat &amp; Ketentuan {PROMO58_NAME} berlaku.
-      </span>{" "}
-      {PROMO58_NAME} berakhir 28 Februari 2027 pukul 23.59 WIB atau saat kuota 58 terpenuhi. Harga
-      tahunan, bukan bulanan: bayar 1x untuk masa aktif 1 tahun.
+      </span>
+      <span className="block">
+        {PROMO58_NAME} berakhir 28 Februari 2027 pukul 23.59 WIB atau saat kuota 58 terpenuhi.
+      </span>
+      <span className="block">
+        Harga tahunan, bukan bulanan: bayar 1x untuk masa aktif 1 tahun.
+      </span>
     </p>
   );
 }
