@@ -65,6 +65,8 @@ export interface TierRules {
   brandFooter: boolean;
   qr: boolean;
   maxGalleryPhotos: number;
+  /** Aspect ratio of each gallery photo (width / height); 1 for square. */
+  galleryAspectRatio: number;
   floatingWa: boolean;
   /** Most custom buttons (own label + URL) a card of this tier may add. */
   maxCustomLinks: number;
@@ -81,6 +83,7 @@ export const TIER_RULES: Record<Tier, TierRules> = {
     brandFooter: true,
     qr: false,
     maxGalleryPhotos: 1,
+    galleryAspectRatio: 16 / 9,
     floatingWa: false,
     maxCustomLinks: 0,
   },
@@ -94,6 +97,7 @@ export const TIER_RULES: Record<Tier, TierRules> = {
     brandFooter: false,
     qr: false,
     maxGalleryPhotos: 3,
+    galleryAspectRatio: 16 / 9,
     floatingWa: false,
     maxCustomLinks: 2,
   },
@@ -107,6 +111,7 @@ export const TIER_RULES: Record<Tier, TierRules> = {
     brandFooter: false,
     qr: true,
     maxGalleryPhotos: 6,
+    galleryAspectRatio: 1,
     floatingWa: false,
     maxCustomLinks: 2,
   },

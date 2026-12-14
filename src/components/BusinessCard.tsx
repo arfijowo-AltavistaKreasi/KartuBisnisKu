@@ -104,6 +104,7 @@ export function BusinessCard({
   const aiTheme = card.templateId === CUSTOM_AI_TEMPLATE_ID ? card.customTheme : null;
   const t = aiTheme ? templateFromTheme(aiTheme) : getTemplate(card.templateId);
   const rules = TIER_RULES[card.tier];
+  const wideGallery = rules.galleryAspectRatio > 1;
   const preview = mode === "preview";
   const compact = size === "compact";
   const font = aiTheme ? FONTS[aiTheme.fontFamily] : FONTS[card.font];
@@ -444,7 +445,7 @@ export function BusinessCard({
             <div
               className={cn(
                 "mt-2",
-                t.wideGallery
+                wideGallery
                   ? "flex w-full flex-col gap-2"
                   : cn("grid grid-cols-2", compact ? "gap-2" : "gap-3"),
               )}
@@ -454,19 +455,19 @@ export function BusinessCard({
                   key={i}
                   src={src}
                   alt={`${galleryTitle} ${i + 1}`}
-                  width={t.wideGallery ? 1200 : 480}
-                  height={t.wideGallery ? 400 : 480}
+                  width={wideGallery ? 1200 : 480}
+                  height={wideGallery ? 675 : 480}
                   loading="lazy"
                   className={cn(
                     "w-full border object-cover",
-                    t.wideGallery ? "aspect-[3/1]" : "aspect-square",
+                    wideGallery ? "aspect-[16/9]" : "aspect-square",
                   )}
                   style={{ borderColor: t.buttonBorder, borderRadius: `min(${t.radius}, 1rem)` }}
                 />
               ))}
               {showGalleryHint &&
                 Array.from({
-                  length: t.wideGallery
+                  length: wideGallery
                     ? Math.min(rules.maxGalleryPhotos, 3)
                     : rules.maxGalleryPhotos,
                 }).map((_, i) => (
@@ -474,7 +475,7 @@ export function BusinessCard({
                     key={i}
                     className={cn(
                       "flex w-full items-center justify-center border border-dashed text-[11px] opacity-60",
-                      t.wideGallery ? "aspect-[3/1]" : "aspect-square",
+                      wideGallery ? "aspect-[16/9]" : "aspect-square",
                     )}
                     style={{ borderColor: t.buttonBorder, borderRadius: `min(${t.radius}, 1rem)` }}
                   >

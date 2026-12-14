@@ -331,6 +331,7 @@ function BuatPage() {
   };
 
   const rules = TIER_RULES[card.tier];
+  const wideGallery = rules.galleryAspectRatio > 1;
   const template = getTemplate(card.templateId);
   const update = (patch: Partial<CardData>) => setCard((c) => ({ ...c, ...patch }));
 
@@ -798,7 +799,7 @@ function BuatPage() {
                           <div
                             className={cn(
                               "mt-3 grid gap-2",
-                              template.wideGallery ? "grid-cols-1" : "grid-cols-3",
+                              wideGallery ? "grid-cols-1" : "grid-cols-3",
                             )}
                           >
                             {card.gallery.map((src, i) => (
@@ -806,7 +807,7 @@ function BuatPage() {
                                 key={i}
                                 className={cn(
                                   "relative overflow-hidden rounded-lg border border-border",
-                                  template.wideGallery ? "aspect-[3/1]" : "aspect-square",
+                                  wideGallery ? "aspect-[16/9]" : "aspect-square",
                                 )}
                               >
                                 <img
@@ -834,7 +835,7 @@ function BuatPage() {
                                 htmlFor="gallery"
                                 className={cn(
                                   "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-input text-xs font-semibold text-muted-foreground hover:border-primary/50",
-                                  template.wideGallery ? "aspect-[3/1]" : "aspect-square",
+                                  wideGallery ? "aspect-[16/9]" : "aspect-square",
                                 )}
                               >
                                 <ImagePlus className="size-5" aria-hidden />
@@ -843,8 +844,9 @@ function BuatPage() {
                             )}
                           </div>
                           <p className="mt-2 text-xs text-muted-foreground">
-                            Gunakan foto mendatar (rasio 3:1 atau 16:9, maks. 5MB) agar tampilan
-                            rapi dan tidak terpotong.
+                            {wideGallery
+                              ? "Gunakan foto mendatar (rasio 16:9, misal 1280x720 atau 1920x1080, maks. 5MB) agar tampilan rapi dan tidak terpotong."
+                              : "Gunakan foto persegi (rasio 1:1, misal 800x800 atau 1080x1080, maks. 5MB) agar tampilan rapi dan tidak terpotong."}
                           </p>
                           <input
                             id="gallery"
@@ -1242,7 +1244,7 @@ function BuatPage() {
 
       <PhotoCropDialog
         image={galleryCropImage}
-        aspectRatio={template.wideGallery ? 3 : 1}
+        aspectRatio={rules.galleryAspectRatio}
         onClose={() => {
           setGalleryCropImage(null);
           setGalleryCropQueue([]);
