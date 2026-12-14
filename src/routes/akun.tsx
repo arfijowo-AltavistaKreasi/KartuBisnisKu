@@ -385,7 +385,7 @@ function AkunPage() {
                 </div>
                 <p className="text-sm text-muted-foreground">
                   Paket FREE memakai template dasar dan tidak bisa diganti setelah terbit. Paket PRO
-                  membuka 6 template, SUPER PRO 10 template, dan desainnya bisa diganti kapan saja.
+                  membuka 9 template, SUPER PRO 19 template, dan desainnya bisa diganti kapan saja.
                 </p>
                 <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">
                   {templatesFor("superpro").map((template) => (

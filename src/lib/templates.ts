@@ -137,18 +137,20 @@ export const PLANS: Record<PaidTier, PlanInfo> = {
     label: "PRO",
     founderPrice: 14_900,
     normalPrice: 29_000,
-    perks: "6 template, 5 tombol link, 3 pilihan font, warna tombol bebas, tanpa watermark.",
+    perks:
+      "9 template, 5 tombol link (maksimal 2 tombol custom), 3 pilihan font, warna tombol bebas, galeri 3 foto, tanpa watermark.",
   },
   superpro: {
     id: "superpro",
     label: "SUPER PRO",
     founderPrice: 24_900,
     normalPrice: 49_000,
-    perks: "10 template, 8 tombol link + 2 tombol custom, QR Code, galeri 6 foto, 5 pilihan font.",
+    perks: "19 template, 8 tombol link + 2 tombol custom, QR Code, galeri 6 foto, 5 pilihan font.",
   },
 };
 
-export const FREE_PERKS = "2 template, 3 tombol link, font Poppins, ada footer KartuBisnisKu.";
+export const FREE_PERKS =
+  "3 template, 3 tombol link, 1 foto galeri, font Poppins, ada footer KartuBisnisKu.";
 
 export interface CardTemplate {
   id: string;

@@ -130,6 +130,7 @@ export const DEMO_CARDS: CardData[] = [
       { type: "contact", value: "" },
     ],
     qrTarget: "page",
+    gallery: ["/images/demo-barber-shop.jpg", "/images/demo-barber-cut.jpg"],
   },
   {
     ...EMPTY_CARD,

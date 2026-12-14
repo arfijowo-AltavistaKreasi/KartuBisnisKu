@@ -1,5 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Contact, Mail, MapPin, MessageCircle, ShoppingBag, Store } from "lucide-react";
+import {
+  ArrowRight,
+  Contact,
+  Images,
+  Mail,
+  MapPin,
+  MessageCircle,
+  QrCode,
+  ShoppingBag,
+  Store,
+} from "lucide-react";
 import { BusinessCard } from "@/components/BusinessCard";
 import { SiteHeader } from "@/components/SiteHeader";
 import {
@@ -59,6 +69,18 @@ const BENEFITS = [
     note: "Nomor masuk ke HP pelanggan.",
     tone: "bg-violet-50 text-violet-700",
   },
+  {
+    icon: Images,
+    label: "Galeri Foto",
+    note: "Pamerkan sampai 6 foto produk.",
+    tone: "bg-rose-50 text-rose-700",
+  },
+  {
+    icon: QrCode,
+    label: "QR Code",
+    note: "Scan kartu, profilmu langsung terbuka.",
+    tone: "bg-zinc-100 text-zinc-700",
+  },
 ];
 
 const FAQ: { q: string; a: string }[] = [
@@ -68,7 +90,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Apakah paket FREE benar-benar gratis selamanya?",
-    a: "Ya, paket FREE gratis selamanya tanpa biaya bulanan atau tahunan. Namun, kartu paket FREE tidak dapat diedit setelah diterbitkan (terkunci) dan hanya mendukung 2 template dasar.",
+    a: "Ya, paket FREE gratis selamanya tanpa biaya bulanan atau tahunan. Namun, kartu paket FREE tidak dapat diedit setelah diterbitkan (terkunci) dan hanya mendukung 3 template dasar.",
   },
   {
     q: "Apa itu PROMO58 dan sampai kapan berlakunya?",
@@ -80,7 +102,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Apa bedanya QR Code biasa dengan QR Evergreen?",
-    a: "QR Evergreen hanya ada di paket SUPER PRO. QR ini mengarah ke link permanen kartumu (kartubisnisku.my.id/k/namabisnis). Artinya, jika suatu saat kamu mengganti nomor WA, foto, atau desain kartu di halaman Kelola Akun, QR Code yang sudah terlanjur dicetak di kemasan atau spanduk tidak perlu diganti. Paket PRO mendapat tombol link, template, dan warna tombol, tanpa QR.",
+    a: "QR Evergreen hanya ada di paket SUPER PRO. QR ini mengarah ke link permanen kartumu (kartubisnisku.my.id/k/namabisnis). Artinya, jika suatu saat kamu mengganti nomor WA, foto, atau desain kartu di halaman Kelola Akun, QR Code yang sudah terlanjur dicetak di kemasan atau spanduk tidak perlu diganti. Paket PRO mendapat tombol link, 9 template, galeri 3 foto, dan warna tombol, tanpa QR.",
   },
   {
     q: "Apakah pilihan template kartu akan bertambah di masa depan?",
@@ -129,11 +151,11 @@ function Index() {
               href="#contoh"
               className={cn(CTA_SECONDARY, "w-full max-w-xs px-6 text-base sm:w-auto")}
             >
-              Preview Kartu
+              Lihat Contoh Kartu
             </a>
           </div>
           <p className="mt-3 text-sm text-zinc-500">
-            GRATIS, kurang dari 10 menit langsung jadi, tanpa ribet ! Tidak perlu install aplikasi.
+            GRATIS, kurang dari 10 menit langsung jadi, tanpa ribet! Tidak perlu install aplikasi.
           </p>
         </section>
 
@@ -154,7 +176,8 @@ function Index() {
                   to="/buat"
                   className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#0F172A] px-4 py-1.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#1e293b] active:scale-[0.98]"
                 >
-                  Klaim Promo →
+                  Klaim Promo
+                  <ArrowRight className="size-3.5" aria-hidden />
                 </Link>
               </div>
               <span className="mt-1 block">
@@ -218,7 +241,7 @@ function Index() {
             </h2>
             <p className="mx-auto mt-2 max-w-2xl text-sm text-zinc-500 sm:text-base">
               Mulai gratis selamanya, lalu naik ke PRO atau SUPER PRO saat bisnismu butuh lebih
-              banyak tombol dan template. QR Evergreen hanya di SUPER PRO.
+              sampai 10 tombol dan 19 template. QR Evergreen hanya di SUPER PRO.
             </p>
           </div>
 
@@ -287,8 +310,8 @@ function Index() {
               "mx-auto mt-6 max-w-3xl p-4 text-sm leading-relaxed text-zinc-500",
             )}
           >
-            Ke depan, AltavistaKreasi akan menambah pilihan Template KartuBisnisKu untuk semua Tier
-            (FREE, PRO, &amp; SUPER PRO), jadi kartumu bisa tampil makin segar.
+            Sekarang ada 19 template untuk semua Tier (FREE, PRO, &amp; SUPER PRO). AltavistaKreasi
+            menambah desain baru secara berkala, jadi kartumu bisa tampil makin segar.
           </p>
         </section>
 

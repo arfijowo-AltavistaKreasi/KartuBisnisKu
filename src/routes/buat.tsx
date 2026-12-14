@@ -59,7 +59,7 @@ import { cn } from "@/lib/utils";
 
 const TITLE = "Buat Kartu Gratis - KartuBisnisKu";
 const DESCRIPTION =
-  "Pilih template, isi data bisnismu, dan terbitkan kartu nama digitalmu dalam 2 menit.";
+  "Pilih template, isi data bisnismu, dan terbitkan kartu nama digitalmu dalam kurang dari 10 menit.";
 
 export const Route = createFileRoute("/buat")({
   // "Pilih PRO" on the home page lands here with ?tier=pro.
@@ -515,8 +515,9 @@ function BuatPage() {
               Pilih Template
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              AltavistaKreasi akan menambah pilihan template baru untuk semua Tier (FREE, PRO &amp;
-              SUPER PRO) secara berkala.
+              {templatesFor(card.tier).length} template tersedia untuk paket {rules.label}.
+              AltavistaKreasi menambah desain baru secara berkala untuk semua Tier (FREE, PRO &amp;
+              SUPER PRO).
             </p>
             <div className="mt-4 grid grid-cols-3 gap-2.5 sm:gap-3">
               {templatesFor(card.tier).map((t) => (
@@ -738,7 +739,9 @@ function BuatPage() {
             </button>
             <p className="mt-2 text-xs text-muted-foreground">
               Tombol custom memakai nama dan link tujuanmu sendiri. Paket FREE tidak bisa memakai
-              tombol custom; PRO sampai {TIER_RULES.pro.maxCustomLinks} tombol, SUPER PRO sampai{" "}
+              tombol custom. Paket PRO maksimal {TIER_RULES.pro.maxLinks} tombol, maksimal{" "}
+              {TIER_RULES.pro.maxCustomLinks} di antaranya tombol custom. Paket SUPER PRO sampai{" "}
+              {TIER_RULES.superpro.maxFixedLinks} tombol tetap +{" "}
               {TIER_RULES.superpro.maxCustomLinks} tombol custom.
             </p>
             {card.links.length >= rules.maxLinks && (
@@ -790,7 +793,8 @@ function BuatPage() {
             </div>
             {rules.fonts.length === 1 && (
               <LockedNote>
-                Font paket FREE terkunci di Poppins. Paket PRO punya 3 pilihan font.
+                Font paket FREE terkunci di Poppins. Paket PRO punya {TIER_RULES.pro.fonts.length}{" "}
+                pilihan font, SUPER PRO {TIER_RULES.superpro.fonts.length} pilihan font.
               </LockedNote>
             )}
 
@@ -819,7 +823,8 @@ function BuatPage() {
               </div>
             ) : (
               <LockedNote>
-                Warna tombol paket FREE mengikuti template. Paket PRO bisa ganti warna.
+                Warna tombol paket FREE mengikuti template. Paket PRO dan SUPER PRO bisa ganti
+                warna.
               </LockedNote>
             )}
           </section>
@@ -1039,7 +1044,7 @@ function BuatPage() {
                 onClick={() => setPreviewOpen(true)}
                 className={cn(PILL_SECONDARY, "flex-1")}
               >
-                👁️ Preview
+                <Eye className="size-4" aria-hidden /> Preview
               </button>
               <button
                 type="submit"
