@@ -432,7 +432,6 @@ export const TEMPLATES: CardTemplate[] = [
     roleColor: "rgba(46,36,80,0.85)",
     headingGradient: "linear-gradient(90deg, #7C5CFF 0%, #20C9C0 34%, #E8B93B 66%, #F06BA8 100%)",
     topLabel: "LINK-IN-BIO",
-    footerNote: "Tap any link above • Updated 2024",
     primaryBg: "rgba(255,255,255,0.55)",
     primaryText: "#2E2450",
     buttonBg: "rgba(255,255,255,0.42)",
@@ -489,7 +488,6 @@ export const TEMPLATES: CardTemplate[] = [
       buttonBg: "#A9DAF5",
       buttonText: "#111111",
     },
-    footerNote: "LINK-IN-BIO • 2024",
   },
   {
     id: "grainy-noise-texture",
@@ -511,7 +509,6 @@ export const TEMPLATES: CardTemplate[] = [
     headingColor: "#FFFFFF",
     roleColor: "#93A9C6",
     topLabel: "• kartubisnisku.id •",
-    footerNote: "TEMPLATE KARTU DIGITAL • EDIT SESUAI PROFILMU",
     primaryBg: "rgba(255,255,255,0.06)",
     primaryText: "#E8EFF8",
     buttonBg: "rgba(255,255,255,0.04)",
@@ -559,7 +556,6 @@ export const TEMPLATES: CardTemplate[] = [
     wideGallery: true,
     headingWeight: 500,
     radius: "0.75rem",
-    footerNote: "link-in-bio • template digital card",
     qrPanel: {
       bg: "#FFFFFF",
       text: "#2E2E2E",
@@ -608,7 +604,6 @@ export const TEMPLATES: CardTemplate[] = [
       buttonBg: "#F7A8C4",
       buttonText: "#4A1F2E",
     },
-    footerNote: "linkinbio • kartu digital",
   },
   {
     id: "cyber-neon-blue",
@@ -650,7 +645,6 @@ export const TEMPLATES: CardTemplate[] = [
       buttonBg: "#0EA5E9",
       buttonText: "#04121F",
     },
-    footerNote: "CONNECT • LINK • CONTACT",
   },
   {
     id: "marble-liquid",
@@ -691,7 +685,6 @@ export const TEMPLATES: CardTemplate[] = [
       buttonBg: "linear-gradient(135deg, #2A7F8C, #C97B3C)",
       buttonText: "#FFFFFF",
     },
-    footerNote: "linkinbio • tap to connect",
   },
   {
     id: "pixel-art",
@@ -731,7 +724,6 @@ export const TEMPLATES: CardTemplate[] = [
       buttonBg: "#128C86",
       buttonText: "#FFFFFF",
     },
-    footerNote: "linkinbio.pixel • 2024",
   },
   {
     id: "gold-marble",
@@ -768,7 +760,6 @@ export const TEMPLATES: CardTemplate[] = [
       buttonBg: "linear-gradient(135deg, #F3D98B, #B8860B)",
       buttonText: "#2A1F08",
     },
-    footerNote: "© LINK IN BIO • TEMPLATE DIGITAL CARD",
   },
   {
     id: "botanical-leaf",
@@ -806,7 +797,6 @@ export const TEMPLATES: CardTemplate[] = [
       buttonBg: "#DCE7CE",
       buttonText: "#2F3A2A",
     },
-    footerNote: "Natural • Botanical • Elegant",
   },
   {
     id: "cyberpunk-neon",
@@ -849,7 +839,6 @@ export const TEMPLATES: CardTemplate[] = [
       buttonBg: "linear-gradient(135deg, #A855F7, #EC4899)",
       buttonText: "#FFFFFF",
     },
-    footerNote: "LINK-IN-BIO • ALWAYS CONNECTED • 24/7",
   },
   {
     id: "clay-3d-pastel",
@@ -932,7 +921,6 @@ export const TEMPLATES: CardTemplate[] = [
       buttonBg: "linear-gradient(180deg, #FFFFFF, #C9CBD6)",
       buttonText: "#2B2B33",
     },
-    footerNote: "LINK-IN-BIO • TEMPLATE Y2K CHROME",
   },
   {
     id: "blur-gradient",
@@ -973,7 +961,6 @@ export const TEMPLATES: CardTemplate[] = [
       buttonBg: "linear-gradient(135deg, #F472B6, #A855F7)",
       buttonText: "#FFFFFF",
     },
-    footerNote: "linkinbio • template",
   },
 ];
 
