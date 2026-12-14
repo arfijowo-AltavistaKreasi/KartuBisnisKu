@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -102,8 +103,8 @@ const FAQ: { q: string; a: string }[] = [
     a: "Semua paket berbayar (PRO & SUPER PRO) dibayar per tahun (1 kali bayar untuk masa aktif 365 hari penuh), bukan biaya langganan bulanan.",
   },
   {
-    q: "Apa bedanya QR Code biasa dengan QR Evergreen?",
-    a: "QR Evergreen hanya ada di paket SUPER PRO. QR ini mengarah ke link permanen kartumu (kartubisnisku.my.id/k/namabisnis). Artinya, jika suatu saat kamu mengganti nomor WA, foto, atau desain kartu di halaman Kelola Akun, QR Code yang sudah terlanjur dicetak di kemasan atau spanduk tidak perlu diganti. Paket PRO mendapat tombol link, 9 template, galeri 3 foto, dan warna tombol, tanpa QR.",
+    q: "Apa bedanya QR Code biasa dengan QR Code Khusus yang Bisa Diubah Isinya Kapan Saja?",
+    a: "QR Code Khusus yang Bisa Diubah Isinya Kapan Saja hanya ada di paket SUPER PRO. QR ini mengarah ke link permanen kartumu (kartubisnisku.my.id/k/namabisnis). Artinya, jika suatu saat kamu mengganti nomor WA, foto, atau desain kartu di halaman Kelola Akun, QR Code yang sudah terlanjur dicetak di kemasan atau spanduk tidak perlu diganti. Paket PRO mendapat tombol link, 9 template, galeri 3 foto, dan warna tombol, tanpa QR.",
   },
   {
     q: "Apakah pilihan template kartu akan bertambah di masa depan?",
@@ -123,6 +124,7 @@ const SURFACE =
   "rounded-3xl border border-black/[0.06] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)]";
 
 function Index() {
+  const [showPromoTerms, setShowPromoTerms] = useState(false);
   return (
     <div className="min-h-screen bg-[#F7F7F5] text-zinc-900">
       <SiteHeader />
@@ -133,7 +135,7 @@ function Index() {
             Kartu Nama Digital untuk UMKM, Bisnis, dan Jasa Freelance Indonesia.
           </p>
           <h1 className="mt-6 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-zinc-900 sm:text-5xl">
-            Link in Bio-nya <span className="text-emerald-700">Bisnis Indonesia</span>
+            Kartu Nama Digital untuk <span className="text-emerald-700">Bisnis Indonesia</span>
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-zinc-500 sm:text-lg">
             Ganti kartu nama kertas dengan KartuBisnisKu.
@@ -168,15 +170,11 @@ function Index() {
           <div className="grid gap-3">
             <PromoCountdown className="rounded-3xl" />
             <div className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: "8px",
-                }}
-              >
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Promo58Badge />
+                <span className="text-sm font-bold text-amber-900">
+                  PRO Rp 14.900/tahun &middot; SUPER PRO Rp 24.900/tahun
+                </span>
                 <Link
                   to="/buat"
                   className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#0F172A] px-4 py-1.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#1e293b] active:scale-[0.98]"
@@ -185,11 +183,15 @@ function Index() {
                   <ArrowRight className="size-3.5" aria-hidden />
                 </Link>
               </div>
-              <span className="mt-1 block">
-                PRO Rp 14.900/tahun &middot; SUPER PRO Rp 24.900/tahun.
-              </span>
+              <button
+                type="button"
+                onClick={() => setShowPromoTerms((v) => !v)}
+                className="mt-2 text-xs font-semibold text-amber-900 underline underline-offset-2"
+              >
+                Lihat Syarat Promo
+              </button>
+              {showPromoTerms && <PromoTerms className="mt-2" />}
             </div>
-            <PromoTerms />
           </div>
         </section>
 
@@ -210,6 +212,34 @@ function Index() {
               </div>
             ))}
           </div>
+        </section>
+
+        <section className="mx-auto max-w-3xl px-5 pb-12" aria-labelledby="langkah-h">
+          <div className="text-center">
+            <h2
+              id="langkah-h"
+              className="text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl"
+            >
+              Cara Buat Kartu dalam 3 Menit
+            </h2>
+            <p className="mt-2 text-sm text-zinc-500 sm:text-base">
+              Isi Nama &amp; Nomor WA → 2. Pilih Desain → 3. Bagikan Link ke Pelanggan
+            </p>
+          </div>
+          <ol className="mt-6 grid gap-3 sm:grid-cols-3">
+            <li className="rounded-2xl border border-black/[0.06] bg-white p-4 text-center shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
+              <span className="text-2xl font-extrabold text-emerald-700">1</span>
+              <p className="mt-1 text-sm font-semibold text-zinc-900">Isi Nama &amp; Nomor WA</p>
+            </li>
+            <li className="rounded-2xl border border-black/[0.06] bg-white p-4 text-center shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
+              <span className="text-2xl font-extrabold text-emerald-700">2</span>
+              <p className="mt-1 text-sm font-semibold text-zinc-900">Pilih Desain</p>
+            </li>
+            <li className="rounded-2xl border border-black/[0.06] bg-white p-4 text-center shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
+              <span className="text-2xl font-extrabold text-emerald-700">3</span>
+              <p className="mt-1 text-sm font-semibold text-zinc-900">Bagikan Link ke Pelanggan</p>
+            </li>
+          </ol>
         </section>
 
         <section id="contoh" className="mx-auto max-w-6xl px-5 pb-16" aria-labelledby="contoh-h">
@@ -246,7 +276,8 @@ function Index() {
             </h2>
             <p className="mx-auto mt-2 max-w-2xl text-sm text-zinc-500 sm:text-base">
               Mulai gratis selamanya, lalu naik ke PRO atau SUPER PRO saat bisnismu butuh lebih
-              sampai 10 tombol dan 19 template. QR Evergreen hanya di SUPER PRO.
+              sampai 10 tombol dan 19 template. QR Code Khusus yang Bisa Diubah Isinya Kapan Saja
+              hanya di SUPER PRO.
             </p>
           </div>
 

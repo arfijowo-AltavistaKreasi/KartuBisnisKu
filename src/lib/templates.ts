@@ -138,7 +138,7 @@ export const PLANS: Record<PaidTier, PlanInfo> = {
     founderPrice: 14_900,
     normalPrice: 29_000,
     perks:
-      "• 9 Template Background • 3 Tombol Link Reguler • 2 Tombol Link Custom • 3 Font Pilihan • 3 Foto Galeri • Tanpa Watermark KartuBisnisKu",
+      "• 9 Template Background • 3 Tombol Link Reguler • 2 Tombol Bebas Isi Link Apa Saja • 3 Font Pilihan • 3 Foto Galeri • Tanpa Watermark KartuBisnisKu",
   },
   superpro: {
     id: "superpro",
@@ -146,7 +146,7 @@ export const PLANS: Record<PaidTier, PlanInfo> = {
     founderPrice: 24_900,
     normalPrice: 49_000,
     perks:
-      "• 19 Template Background • 8 Tombol Link Reguler • 2 Tombol Link Custom • 5 Font Pilihan • 6 Foto Galeri • QR Code Custom • Tanpa Watermark KartuBisnisKu",
+      "• 19 Template Background • 8 Tombol Link Reguler • 2 Tombol Bebas Isi Link Apa Saja • 5 Font Pilihan • 6 Foto Galeri • QR Code Khusus yang Bisa Diubah Isinya Kapan Saja • Tanpa Watermark KartuBisnisKu",
   },
 };
 
