@@ -263,10 +263,10 @@ function AkunPage() {
                         <span className="block truncate font-medium text-zinc-900">
                           {card.businessName || card.fullName}
                         </span>
-                        <span className="text-xs text-zinc-500">/k/{card.slug}</span>
+                        <span className="text-xs text-zinc-500">/{card.slug}</span>
                       </button>
                       <a
-                        href={`/k/${card.slug}`}
+                        href={`/${card.slug}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-xs text-primary underline"
@@ -366,7 +366,7 @@ function AkunPage() {
                   </span>
                 </p>
                 <Button asChild className={BTN_OUTLINE}>
-                  <Link to="/k/$slug" params={{ slug: selectedCard.slug }}>
+                  <Link to="/$slug" params={{ slug: selectedCard.slug }}>
                     Lihat Kartu Saya
                   </Link>
                 </Button>

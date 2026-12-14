@@ -122,7 +122,7 @@ describe("local card storage", () => {
     expect(first.success).toBe(true);
     if (!first.success) return;
 
-    expect(first.slug).toBe("bersih-kilat-laundry");
+    expect(first.slug).toBe("Bersih-Kilat-Laundry");
     expect(first.data.slug).toBe(first.slug);
     expect(loadCard(first.slug)).toEqual(first.data);
 
@@ -132,7 +132,7 @@ describe("local card storage", () => {
 
     expect(second.success).toBe(true);
     if (!second.success) return;
-    expect(second.slug).toBe("bersih-kilat-laundry-2");
+    expect(second.slug).toBe("Bersih-Kilat-Laundry-2");
   });
 
   it("loads cards from the legacy index and returns null for missing or invalid values", () => {

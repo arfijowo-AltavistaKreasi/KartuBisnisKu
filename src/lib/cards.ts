@@ -440,8 +440,10 @@ export function cardForPlan(card: CardData, allowed: Tier): CardData {
   return applyTierRules({ ...card, tier: tierAllows(allowed, card.tier) ? card.tier : allowed });
 }
 
+import { prettySlug } from "./slugs";
+
 export function slugBase(card: Pick<CardData, "businessName" | "fullName">): string {
-  return slugify(card.businessName) || slugify(card.fullName) || "kartu";
+  return prettySlug(card.businessName) || prettySlug(card.fullName) || "Kartu";
 }
 
 /** First free address: base, then base-2, base-3 ... */

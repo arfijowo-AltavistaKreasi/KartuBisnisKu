@@ -121,7 +121,7 @@ export function BusinessCard({
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
   const pageSlug = card.slug || slugify(card.businessName) || slugify(card.fullName) || "kartu";
-  const pageUrl = `${origin}/k/${pageSlug}`;
+  const pageUrl = `${origin}/${pageSlug}`;
 
   const btnBase = cn(
     "flex w-full items-center gap-2.5 border font-semibold transition-transform active:scale-[0.98] card-btn",

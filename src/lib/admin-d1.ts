@@ -701,7 +701,7 @@ async function getAdminData(database: D1Database, offset: number): Promise<Admin
     FROM (
       SELECT a.id, a.name, a.email, a.business,
         CASE WHEN a.card_link <> '' THEN a.card_link
-          ELSE COALESCE((SELECT '/k/' || pc.slug FROM public_cards pc
+          ELSE COALESCE((SELECT '/' || pc.slug FROM public_cards pc
             JOIN users au ON au.id = pc.owner_id WHERE au.email = a.email), '') END AS cardLink,
         a.tier, a.joined_month AS joinedMonth, a.joined_year AS joinedYear,
         a.expires_at AS expiresAt, a.warnings, a.card_status AS cardStatus,
@@ -713,7 +713,7 @@ async function getAdminData(database: D1Database, offset: number): Promise<Admin
       FROM admin_users a
       UNION ALL
       SELECT u.id, u.name, u.email, u.business,
-        CASE WHEN c.slug IS NULL THEN '' ELSE '/k/' || c.slug END AS cardLink,
+        CASE WHEN c.slug IS NULL THEN '' ELSE '/' || c.slug END AS cardLink,
         CASE WHEN u.is_founder = 1 THEN 'founder' ELSE u.tier END AS tier,
         substr(u.created_at, 6, 2) AS joinedMonth,
         CAST(substr(u.created_at, 1, 4) AS INTEGER) AS joinedYear,
@@ -1486,7 +1486,7 @@ async function requireUser(database: D1Database, id: string): Promise<AdminUser>
   const registered = await database
     .prepare(
       `SELECT u.id, u.name, u.email, u.business,
-        CASE WHEN c.slug IS NULL THEN '' ELSE '/k/' || c.slug END AS cardLink,
+        CASE WHEN c.slug IS NULL THEN '' ELSE '/' || c.slug END AS cardLink,
         CASE WHEN u.is_founder = 1 THEN 'founder' ELSE u.tier END AS tier,
         substr(u.created_at, 6, 2) AS joinedMonth,
         CAST(substr(u.created_at, 1, 4) AS INTEGER) AS joinedYear,

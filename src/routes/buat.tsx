@@ -1224,7 +1224,7 @@ function BuatPage() {
                 </Button>
               </div>
               <Button asChild variant="outline" className="h-11">
-                <a href={`/k/${publishedSlug}`} target="_blank" rel="noopener noreferrer">
+                <a href={`/${publishedSlug}`} target="_blank" rel="noopener noreferrer">
                   Lihat Kartu Saya
                 </a>
               </Button>

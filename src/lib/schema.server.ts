@@ -167,6 +167,25 @@ const SCHEMA_STATEMENTS: string[] = [
     feature_name TEXT NOT NULL,
     created_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS ai_usage_logs_user_idx ON ai_usage_logs(user_id, created_at)`,
+
+  `CREATE TABLE IF NOT EXISTS kbk_slug_redirects (
+    id TEXT PRIMARY KEY NOT NULL,
+    card_id TEXT,
+    user_id TEXT,
+    old_slug TEXT NOT NULL,
+    new_slug TEXT NOT NULL,
+    changed_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS kbk_slug_redirects_old_idx ON kbk_slug_redirects(old_slug)`,
+  `CREATE INDEX IF NOT EXISTS kbk_slug_redirects_user_idx ON kbk_slug_redirects(user_id, changed_at)`,
+
+  `CREATE TABLE IF NOT EXISTS kbk_name_changes (
+    id TEXT PRIMARY KEY NOT NULL,
+    card_id TEXT,
+    user_id TEXT,
+    old_slug TEXT NOT NULL,
+    new_slug TEXT NOT NULL,
+    changed_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS kbk_name_changes_user_idx ON kbk_name_changes(user_id, changed_at)`,
 ];
 
 /**

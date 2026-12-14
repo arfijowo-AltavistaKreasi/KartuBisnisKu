@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SlugRouteImport } from './routes/$slug'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AkunRouteImport } from './routes/akun'
 import { Route as BuatRouteImport } from './routes/buat'
@@ -29,12 +30,18 @@ import { Route as ApiUserAuthRouteImport } from './routes/api/user/auth'
 import { Route as ApiUserBundleRouteImport } from './routes/api/user/bundle'
 import { Route as ApiUserCardRouteImport } from './routes/api/user/card'
 import { Route as ApiUserCardsRouteImport } from './routes/api/user/cards'
+import { Route as ApiUserSlugStatusRouteImport } from './routes/api/user/slug-status'
 import { Route as ApiUserUpgradeRouteImport } from './routes/api/user/upgrade'
 import { Route as ApiPublicJobsExpiryRemindersRouteImport } from './routes/api/public/jobs/expiry-reminders'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SlugRoute = SlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -132,6 +139,11 @@ const ApiUserCardsRoute = ApiUserCardsRouteImport.update({
   path: '/api/user/cards',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUserSlugStatusRoute = ApiUserSlugStatusRouteImport.update({
+  id: '/api/user/slug-status',
+  path: '/api/user/slug-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiUserUpgradeRoute = ApiUserUpgradeRouteImport.update({
   id: '/api/user/upgrade',
   path: '/api/user/upgrade',
@@ -146,6 +158,7 @@ const ApiPublicJobsExpiryRemindersRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/admin': typeof AdminRoute
   '/akun': typeof AkunRoute
   '/buat': typeof BuatRoute
@@ -165,11 +178,13 @@ export interface FileRoutesByFullPath {
   '/api/user/bundle': typeof ApiUserBundleRoute
   '/api/user/card': typeof ApiUserCardRoute
   '/api/user/cards': typeof ApiUserCardsRoute
+  '/api/user/slug-status': typeof ApiUserSlugStatusRoute
   '/api/user/upgrade': typeof ApiUserUpgradeRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/admin': typeof AdminRoute
   '/akun': typeof AkunRoute
   '/buat': typeof BuatRoute
@@ -189,12 +204,14 @@ export interface FileRoutesByTo {
   '/api/user/bundle': typeof ApiUserBundleRoute
   '/api/user/card': typeof ApiUserCardRoute
   '/api/user/cards': typeof ApiUserCardsRoute
+  '/api/user/slug-status': typeof ApiUserSlugStatusRoute
   '/api/user/upgrade': typeof ApiUserUpgradeRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$slug': typeof SlugRoute
   '/admin': typeof AdminRoute
   '/akun': typeof AkunRoute
   '/buat': typeof BuatRoute
@@ -214,6 +231,7 @@ export interface FileRoutesById {
   '/api/user/bundle': typeof ApiUserBundleRoute
   '/api/user/card': typeof ApiUserCardRoute
   '/api/user/cards': typeof ApiUserCardsRoute
+  '/api/user/slug-status': typeof ApiUserSlugStatusRoute
   '/api/user/upgrade': typeof ApiUserUpgradeRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
 }
@@ -221,6 +239,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$slug'
     | '/admin'
     | '/akun'
     | '/buat'
@@ -240,11 +259,13 @@ export interface FileRouteTypes {
     | '/api/user/bundle'
     | '/api/user/card'
     | '/api/user/cards'
+    | '/api/user/slug-status'
     | '/api/user/upgrade'
     | '/api/public/jobs/expiry-reminders'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$slug'
     | '/admin'
     | '/akun'
     | '/buat'
@@ -264,11 +285,13 @@ export interface FileRouteTypes {
     | '/api/user/bundle'
     | '/api/user/card'
     | '/api/user/cards'
+    | '/api/user/slug-status'
     | '/api/user/upgrade'
     | '/api/public/jobs/expiry-reminders'
   id:
     | '__root__'
     | '/'
+    | '/$slug'
     | '/admin'
     | '/akun'
     | '/buat'
@@ -288,12 +311,14 @@ export interface FileRouteTypes {
     | '/api/user/bundle'
     | '/api/user/card'
     | '/api/user/cards'
+    | '/api/user/slug-status'
     | '/api/user/upgrade'
     | '/api/public/jobs/expiry-reminders'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SlugRoute: typeof SlugRoute
   AdminRoute: typeof AdminRoute
   AkunRoute: typeof AkunRoute
   BuatRoute: typeof BuatRoute
@@ -313,6 +338,7 @@ export interface RootRouteChildren {
   ApiUserBundleRoute: typeof ApiUserBundleRoute
   ApiUserCardRoute: typeof ApiUserCardRoute
   ApiUserCardsRoute: typeof ApiUserCardsRoute
+  ApiUserSlugStatusRoute: typeof ApiUserSlugStatusRoute
   ApiUserUpgradeRoute: typeof ApiUserUpgradeRoute
   ApiPublicJobsExpiryRemindersRoute: typeof ApiPublicJobsExpiryRemindersRoute
 }
@@ -324,6 +350,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$slug': {
+      id: '/$slug'
+      path: '/$slug'
+      fullPath: '/$slug'
+      preLoaderRoute: typeof SlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin': {
@@ -459,6 +492,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUserCardsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/user/slug-status': {
+      id: '/api/user/slug-status'
+      path: '/api/user/slug-status'
+      fullPath: '/api/user/slug-status'
+      preLoaderRoute: typeof ApiUserSlugStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/user/upgrade': {
       id: '/api/user/upgrade'
       path: '/api/user/upgrade'
@@ -478,6 +518,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SlugRoute: SlugRoute,
   AdminRoute: AdminRoute,
   AkunRoute: AkunRoute,
   BuatRoute: BuatRoute,
@@ -497,6 +538,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiUserBundleRoute: ApiUserBundleRoute,
   ApiUserCardRoute: ApiUserCardRoute,
   ApiUserCardsRoute: ApiUserCardsRoute,
+  ApiUserSlugStatusRoute: ApiUserSlugStatusRoute,
   ApiUserUpgradeRoute: ApiUserUpgradeRoute,
   ApiPublicJobsExpiryRemindersRoute: ApiPublicJobsExpiryRemindersRoute,
 }

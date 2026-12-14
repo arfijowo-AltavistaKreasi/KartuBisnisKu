@@ -258,7 +258,7 @@ function Index() {
             {DEMO_CARDS.map((card) => (
               <Link
                 key={card.slug}
-                to="/k/$slug"
+                to="/$slug"
                 params={{ slug: card.slug }}
                 aria-label={`Lihat kartu ${card.businessName}`}
                 className="group mx-auto block w-full max-w-sm overflow-hidden rounded-3xl border border-black/[0.06] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)]"

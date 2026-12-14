@@ -15,5 +15,5 @@ export const BRAND_FOOTER_TEXT = "KartuBisnisKu dibuat oleh AltavistaKreasi";
 export const SITE_URL = "https://kartubisnisku.my.id";
 
 export function cardUrl(slug: string): string {
-  return `${SITE_URL}/k/${slug}`;
+  return `${SITE_URL}/${slug}`;
 }

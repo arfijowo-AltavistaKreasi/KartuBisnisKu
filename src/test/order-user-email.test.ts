@@ -36,7 +36,9 @@ class FakeDatabase {
     return new FakeStatement(this, query);
   }
 
-  async batch(statements: FakeStatement[]): Promise<Array<{ success: boolean; meta: { changes: number } }>> {
+  async batch(
+    statements: FakeStatement[],
+  ): Promise<Array<{ success: boolean; meta: { changes: number } }>> {
     this.batchCalls.push(statements);
     return statements.map(() => ({ success: true, meta: { changes: 1 } }));
   }
@@ -101,6 +103,8 @@ describe("order created by a logged-in user", () => {
 
     expect(orderInsert).toBeDefined();
     expect(orderInsert!.query).toContain("user_email");
-    expect(orderInsert!.values.filter((value) => value === "user@example.com").length).toBeGreaterThanOrEqual(2);
+    expect(
+      orderInsert!.values.filter((value) => value === "user@example.com").length,
+    ).toBeGreaterThanOrEqual(2);
   });
 });

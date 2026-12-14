@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { postJson } from "@/lib/api";
+import { apiRequest, postJson } from "@/lib/api";
+import { prettySlug } from "@/lib/slugs";
 import {
   applyTierRules,
   DESCRIPTION_MAX,
@@ -113,8 +114,37 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
   const [card, setCard] = useState<CardData>(initial);
   const [cropImage, setCropImage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [slugInput, setSlugInput] = useState(initial.slug);
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [slugStatus, setSlugStatus] = useState<{
+    used: number;
+    limit: number;
+    locked: boolean;
+    nextAvailableAt: string | null;
+  } | null>(null);
 
-  useEffect(() => setCard(initial), [initial]);
+  useEffect(() => {
+    setCard(initial);
+    setSlugInput(initial.slug);
+    setSlugTouched(false);
+  }, [initial]);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest<{
+      used: number;
+      limit: number;
+      locked: boolean;
+      nextAvailableAt: string | null;
+    }>("/api/user/slug-status")
+      .then((data) => {
+        if (active) setSlugStatus(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const rules = TIER_RULES[tier];
   const update = (patch: Partial<CardData>) =>
@@ -174,7 +204,11 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
     setSaving(true);
     try {
       const payload = applyTierRules({ ...card, tier });
-      await postJson("/api/user/card", { card: payload, slug: card.slug });
+      await postJson("/api/user/card", {
+        card: payload,
+        slug: card.slug,
+        newSlug: slugInput,
+      });
       onSaved(payload);
       toast.success("Perubahan kartu tersimpan.");
     } catch (error) {
@@ -269,10 +303,47 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
           <Input
             id="edit-name"
             value={card.fullName}
-            onChange={(event) => update({ fullName: event.target.value })}
+            onChange={(event) => {
+              const value = event.target.value;
+              update({ fullName: value });
+              if (!slugTouched) setSlugInput(prettySlug(value || card.businessName));
+            }}
             maxLength={80}
             className="h-12 text-base"
+            disabled={slugStatus?.locked}
           />
+          {slugStatus && (
+            <p className="text-xs text-muted-foreground">
+              Sisa kesempatan ubah nama &amp; link: {slugStatus.limit - slugStatus.used} dari{" "}
+              {slugStatus.limit} kali (dalam 30 hari).
+            </p>
+          )}
+          {slugStatus?.locked && slugStatus.nextAvailableAt && (
+            <p className="text-xs text-destructive">
+              Batas perubahan nama &amp; link (3x dalam 30 hari) telah tercapai. Kamu bisa
+              mengubahnya lagi pada{" "}
+              {new Date(slugStatus.nextAvailableAt).toLocaleDateString("id-ID")}.
+            </p>
+          )}
+        </div>
+        <div className="grid gap-1.5 sm:col-span-2">
+          <Label htmlFor="edit-slug" className="text-sm font-medium">
+            Link Kartu Saya
+          </Label>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground">kartubisnisku.my.id/</span>
+            <Input
+              id="edit-slug"
+              value={slugInput}
+              onChange={(event) => {
+                setSlugInput(event.target.value);
+                setSlugTouched(true);
+              }}
+              maxLength={60}
+              className="h-12 text-base"
+              disabled={slugStatus?.locked}
+            />
+          </div>
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="edit-business" className="text-sm font-medium">
@@ -281,7 +352,11 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
           <Input
             id="edit-business"
             value={card.businessName}
-            onChange={(event) => update({ businessName: event.target.value })}
+            onChange={(event) => {
+              const value = event.target.value;
+              update({ businessName: value });
+              if (!slugTouched) setSlugInput(prettySlug(value || card.fullName));
+            }}
             maxLength={80}
             className="h-12 text-base"
           />

@@ -11,11 +11,10 @@ import {
 } from "./cards";
 import { cardInput, MAX_PHOTO_BYTES, photoBytes } from "./card-schema";
 import { type AppUser, readSessionUser } from "./auth.server";
+import { isReservedSlug, sanitizeSlug, SLUG_PATTERN } from "./slugs";
 import { getDB, HttpError, jsonResponse, nowIso, readJsonBody } from "./d1";
 import { activeTier } from "./pricing";
 import { TIER_RULES, tierAllows, type Tier } from "./templates";
-
-const SLUG_PATTERN = /^[a-z0-9-]{1,60}$/;
 
 function planOf(user: AppUser | null): Tier {
   return activeTier(user ? { tier: user.tier, expiresAt: user.expiresAt } : null);
@@ -110,7 +109,7 @@ async function takenSlug(db: D1Database, base: string): Promise<boolean> {
     ...DEMO_CARDS.map((card) => card.slug),
     ...(rows.results ?? []).map((r) => r.slug),
   ]);
-  return all.has(base);
+  return all.has(base) || isReservedSlug(base);
 }
 
 async function nextSlug(db: D1Database, base: string): Promise<string> {
@@ -122,7 +121,7 @@ async function nextSlug(db: D1Database, base: string): Promise<string> {
     ...DEMO_CARDS.map((card) => card.slug),
     ...(rows.results ?? []).map((row) => row.slug),
   ]);
-  return freeSlug(base, (slug) => taken.has(slug));
+  return freeSlug(base, (slug) => taken.has(slug) || isReservedSlug(slug));
 }
 
 /** Mirrors the card list of the admin dashboard: one admin_cards row per card link. */
@@ -132,16 +131,16 @@ async function syncAdminCard(
   email: string,
   card: CardData,
 ): Promise<void> {
-  const link = `/k/${slug}`;
+  const link = `/${slug}`;
   const data = JSON.stringify({ ...card, photo: card.photo ? "[foto]" : "", gallery: [] });
   const existing = await db
-    .prepare("SELECT id FROM admin_cards WHERE card_link = ?")
-    .bind(link)
+    .prepare("SELECT id FROM admin_cards WHERE card_link = ? OR card_link = ?")
+    .bind(link, `/k/${slug}`)
     .first<{ id: string }>();
   if (existing) {
     await db
-      .prepare("UPDATE admin_cards SET user_email = ?, card_data = ? WHERE id = ?")
-      .bind(email, data, existing.id)
+      .prepare("UPDATE admin_cards SET user_email = ?, card_link = ?, card_data = ? WHERE id = ?")
+      .bind(email, link, data, existing.id)
       .run();
     return;
   }
@@ -154,12 +153,57 @@ async function syncAdminCard(
     .run();
 }
 
+/** Follows a chain of old-slug redirects to the current address. */
+export async function resolveSlugRedirect(slug: string): Promise<string | null> {
+  if (!SLUG_PATTERN.test(slug)) return null;
+  const db = await getDB();
+  let current = slug;
+  for (let step = 0; step < 5; step += 1) {
+    const row = await db
+      .prepare(
+        "SELECT new_slug FROM kbk_slug_redirects WHERE old_slug = ? ORDER BY changed_at DESC LIMIT 1",
+      )
+      .bind(current)
+      .first<{ new_slug: string }>();
+    if (!row?.new_slug || row.new_slug === current) return current === slug ? null : current;
+    current = row.new_slug;
+  }
+  return current === slug ? null : current;
+}
+
+/** How many name/link changes this user has made in the last 30 days. */
+export async function slugChangeStatus(user: AppUser): Promise<{
+  used: number;
+  limit: number;
+  locked: boolean;
+  nextAvailableAt: string | null;
+}> {
+  const db = await getDB();
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const row = await db
+    .prepare(
+      "SELECT COUNT(*) AS n, MIN(changed_at) AS first_changed FROM kbk_name_changes WHERE user_id = ? AND changed_at >= ?",
+    )
+    .bind(user.id, since)
+    .first<{ n: number; first_changed: string | null }>();
+  const used = Number(row?.n ?? 0);
+  const limit = 3;
+  const locked = used >= limit;
+  const nextAvailableAt =
+    locked && row?.first_changed
+      ? new Date(new Date(row.first_changed).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()
+      : null;
+  return { used, limit, locked, nextAvailableAt };
+}
+
 /** Publishes a card for a visitor (FREE, no owner) or for the signed-in user. */
 export async function publishCardFromRequest(request: Request): Promise<{ slug: string }> {
   const body = await readJsonBody(request);
   const card = parseCard(body);
   const createNew = body["createNew"] === true;
   const requestedSlug = typeof body["slug"] === "string" ? (body["slug"] as string).trim() : "";
+  const requestedNewSlug =
+    typeof body["newSlug"] === "string" ? (body["newSlug"] as string).trim() : "";
   const db = await getDB();
   const user = await readSessionUser(request);
 
@@ -229,13 +273,130 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
 
   let slug: string;
   if (existing && SLUG_PATTERN.test(existing.slug)) {
-    slug = existing.slug;
-    await db
-      .prepare(
-        `UPDATE public_cards SET data = ?, tier = ?, expires_at = ?, updated_at = ? WHERE slug = ?`,
-      )
-      .bind(JSON.stringify({ ...data, slug }), finalCard.tier, finalCard.expiresAt, nowIso(), slug)
-      .run();
+    const oldSlug = existing.slug;
+    let nextSlug = oldSlug;
+
+    if (requestedNewSlug) {
+      const candidate = sanitizeSlug(requestedNewSlug);
+      if (!candidate || !SLUG_PATTERN.test(candidate) || isReservedSlug(candidate)) {
+        throw new HttpError("Link kartu tidak valid atau dipakai sistem.", 400);
+      }
+      if (candidate !== oldSlug) {
+        if (!user) throw new HttpError("Masuk dulu untuk mengubah link kartu.", 401);
+        const status = await slugChangeStatus(user);
+        if (status.locked) {
+          const date = status.nextAvailableAt
+            ? new Date(status.nextAvailableAt).toLocaleDateString("id-ID")
+            : "";
+          throw new HttpError(
+            `Batas perubahan nama & link (3x dalam 30 hari) telah tercapai. Kamu bisa mengubahnya lagi pada ${date}.`,
+            403,
+          );
+        }
+
+        // Make sure the new address is free.
+        const rows = await db
+          .prepare("SELECT slug FROM public_cards WHERE slug = ? OR slug LIKE ?")
+          .bind(candidate, `${candidate}-%`)
+          .all<{ slug: string }>();
+        const taken = new Set([
+          ...DEMO_CARDS.map((card) => card.slug),
+          ...(rows.results ?? []).map((row) => row.slug),
+        ]);
+        if (taken.has(candidate) && candidate !== oldSlug) {
+          nextSlug = freeSlug(candidate, (value) => taken.has(value) || isReservedSlug(value));
+        } else {
+          nextSlug = candidate;
+        }
+
+        if (nextSlug !== oldSlug) {
+          const now = nowIso();
+          await db
+            .prepare(
+              "UPDATE public_cards SET slug = ?, data = ?, tier = ?, expires_at = ?, updated_at = ? WHERE slug = ?",
+            )
+            .bind(
+              nextSlug,
+              JSON.stringify({ ...data, slug: nextSlug }),
+              finalCard.tier,
+              finalCard.expiresAt,
+              now,
+              oldSlug,
+            )
+            .run();
+          await db
+            .prepare("UPDATE card_images SET slug = ? WHERE slug = ?")
+            .bind(nextSlug, oldSlug)
+            .run();
+          await db
+            .prepare("UPDATE card_analytics SET slug = ? WHERE slug = ?")
+            .bind(nextSlug, oldSlug)
+            .run();
+          await db
+            .prepare("UPDATE admin_cards SET card_link = ? WHERE card_link = ? OR card_link = ?")
+            .bind(`/${nextSlug}`, `/k/${oldSlug}`, `/${oldSlug}`)
+            .run();
+
+          // Remember the old address so visitors and QR codes keep working.
+          await db
+            .prepare(
+              `INSERT INTO kbk_slug_redirects (id, card_id, user_id, old_slug, new_slug, changed_at)
+               VALUES (?, ?, ?, ?, ?, ?)`,
+            )
+            .bind(crypto.randomUUID(), oldSlug, user.id, oldSlug, nextSlug, now)
+            .run();
+          await db
+            .prepare(
+              `INSERT INTO kbk_name_changes (id, card_id, user_id, old_slug, new_slug, changed_at)
+               VALUES (?, ?, ?, ?, ?, ?)`,
+            )
+            .bind(crypto.randomUUID(), oldSlug, user.id, oldSlug, nextSlug, now)
+            .run();
+        } else {
+          await db
+            .prepare(
+              `UPDATE public_cards SET data = ?, tier = ?, expires_at = ?, updated_at = ? WHERE slug = ?`,
+            )
+            .bind(
+              JSON.stringify({ ...data, slug: oldSlug }),
+              finalCard.tier,
+              finalCard.expiresAt,
+              nowIso(),
+              oldSlug,
+            )
+            .run();
+        }
+      } else {
+        await db
+          .prepare(
+            `UPDATE public_cards SET data = ?, tier = ?, expires_at = ?, updated_at = ? WHERE slug = ?`,
+          )
+          .bind(
+            JSON.stringify({ ...data, slug: oldSlug }),
+            finalCard.tier,
+            finalCard.expiresAt,
+            nowIso(),
+            oldSlug,
+          )
+          .run();
+      }
+    } else {
+      await db
+        .prepare(
+          `UPDATE public_cards SET data = ?, tier = ?, expires_at = ?, updated_at = ? WHERE slug = ?`,
+        )
+        .bind(
+          JSON.stringify({ ...data, slug: oldSlug }),
+          finalCard.tier,
+          finalCard.expiresAt,
+          nowIso(),
+          oldSlug,
+        )
+        .run();
+    }
+
+    slug = nextSlug;
+    finalCard.slug = slug;
   } else {
     const base = slugBase(finalCard);
     if (await takenSlug(db, base)) {
@@ -293,7 +454,7 @@ export async function loadPublicCard(slug: string): Promise<CardData | null> {
       `SELECT c.data, c.status, COALESCE(c.tier, 'free') AS plan_tier,
         c.expires_at AS plan_expires, u.card_status AS owner_card_status,
         (SELECT a.status FROM admin_cards a
-          WHERE a.card_link = '/k/' || c.slug ORDER BY a.created_at DESC LIMIT 1) AS admin_card_status,
+          WHERE a.card_link = '/' || c.slug OR a.card_link = '/k/' || c.slug ORDER BY a.created_at DESC LIMIT 1) AS admin_card_status,
         (SELECT b.email FROM admin_blocked_emails b WHERE b.email = u.email) AS blocked_email
        FROM public_cards c LEFT JOIN users u ON u.id = c.owner_id
        WHERE c.slug = ?`,

@@ -577,7 +577,7 @@ export async function requestUpgradeForUser(
         paket: offer.name,
         kodePromo: founder ? PROMO58_NAME : "",
         nominal: amount,
-        cardUrl: card ? `${SITE_URL}/k/${card.slug}` : `${SITE_URL}/akun`,
+        cardUrl: card ? `${SITE_URL}/${card.slug}` : `${SITE_URL}/akun`,
         createdAt: now,
       };
 
