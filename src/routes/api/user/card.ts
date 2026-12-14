@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requireSessionUser } from "@/lib/auth.server";
-import { myCardOf, saveMyCard } from "@/lib/cards-d1.server";
+import { deleteMyCardFromRequest, myCardOf, saveMyCard } from "@/lib/cards-d1.server";
 import { errorResponse, jsonResponse } from "@/lib/d1";
 
 export const Route = createFileRoute("/api/user/card")({
@@ -17,6 +17,14 @@ export const Route = createFileRoute("/api/user/card")({
       POST: async ({ request }) => {
         try {
           return jsonResponse(await saveMyCard(request));
+        } catch (error) {
+          return errorResponse(error);
+        }
+      },
+      DELETE: async ({ request }) => {
+        try {
+          await deleteMyCardFromRequest(request);
+          return jsonResponse({ success: true });
         } catch (error) {
           return errorResponse(error);
         }

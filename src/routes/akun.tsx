@@ -1,7 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Clock, Download, Lock, LogOut, RefreshCw, ShieldCheck } from "lucide-react";
+import {
+  BarChart3,
+  Clock,
+  Download,
+  Lock,
+  LogOut,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { AiThemeBuilder } from "@/components/AiThemeBuilder";
 import { AuthButtons } from "@/components/AuthButtons";
@@ -11,9 +20,17 @@ import { PaymentDialog } from "@/components/PaymentDialog";
 import { ShareStoryButton } from "@/components/ShareStoryButton";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
-import { postJson } from "@/lib/api";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { apiRequest, postJson } from "@/lib/api";
 import { cardUrl } from "@/lib/brand";
 import { LINK_TYPES } from "@/lib/cards";
+import type { CardData } from "@/lib/cards";
 import { myCardsKey, useCardStats, useMyCards } from "@/lib/card-store";
 import {
   accountKey,
@@ -99,9 +116,15 @@ function AkunPage() {
   const slots = useFounderSlotsUsed();
   const myCards = useMyCards(user?.id);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [cardToDelete, setCardToDelete] = useState<CardData | null>(null);
+  const [deletingCard, setDeletingCard] = useState(false);
   useEffect(() => {
-    if (!selectedSlug && myCards.data && myCards.data.length > 0) {
-      setSelectedSlug(myCards.data[0]?.slug ?? null);
+    if (myCards.data && myCards.data.length > 0) {
+      if (!selectedSlug || !myCards.data.some((card) => card.slug === selectedSlug)) {
+        setSelectedSlug(myCards.data[0]?.slug ?? null);
+      }
+    } else {
+      setSelectedSlug(null);
     }
   }, [myCards.data, selectedSlug]);
   const cards = myCards.data ?? [];
@@ -145,6 +168,23 @@ function AkunPage() {
       toast.error(error instanceof Error ? error.message : "Order bundling gagal.");
     } finally {
       setBundleSending(false);
+    }
+  }
+
+  async function handleDeleteCard() {
+    if (!cardToDelete || !user) return;
+    setDeletingCard(true);
+    try {
+      await apiRequest(`/api/user/cards/${encodeURIComponent(cardToDelete.slug)}`, {
+        method: "DELETE",
+      });
+      toast.success("Kartu dihapus.");
+      setCardToDelete(null);
+      await queryClient.invalidateQueries({ queryKey: myCardsKey(user.id) });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal menghapus kartu.");
+    } finally {
+      setDeletingCard(false);
     }
   }
 
@@ -233,9 +273,6 @@ function AkunPage() {
               )}
 
               <div className="grid gap-2 sm:grid-cols-2">
-                <Button asChild className={BTN_DARK}>
-                  <Link to="/buat">Buat Kartu</Link>
-                </Button>
                 {paidTier && (
                   <Button className={BTN_OUTLINE} onClick={() => setPayTier(paidTier)}>
                     <RefreshCw className="size-4" aria-hidden />
@@ -283,9 +320,28 @@ function AkunPage() {
                       >
                         Lihat
                       </a>
+                      <button
+                        type="button"
+                        onClick={() => setCardToDelete(card)}
+                        aria-label={`Hapus kartu ${card.businessName || card.fullName}`}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+                      >
+                        <Trash2 className="size-3.5" aria-hidden />
+                        Hapus
+                      </button>
                     </div>
                   ))}
                   <Button asChild variant="outline" className={BTN_OUTLINE}>
+                    <Link to="/buat">Buat kartu baru</Link>
+                  </Button>
+                </div>
+              )}
+              {myCards.data && myCards.data.length === 0 && !myCards.isLoading && (
+                <div className="grid gap-3 rounded-2xl border border-dashed border-zinc-200 bg-zinc-50 p-4 text-center">
+                  <p className="text-sm text-zinc-600">
+                    Belum ada kartu. Buat kartu baru untuk mulai.
+                  </p>
+                  <Button asChild className={BTN_OUTLINE}>
                     <Link to="/buat">Buat kartu baru</Link>
                   </Button>
                 </div>
@@ -640,6 +696,37 @@ function AkunPage() {
           </>
         )}
       </main>
+      <Dialog open={!!cardToDelete} onOpenChange={(open) => !open && setCardToDelete(null)}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-xl">Hapus Kartu?</DialogTitle>
+            <DialogDescription>
+              Yakin ingin menghapus kartu {cardToDelete?.businessName || cardToDelete?.fullName} (/
+              {cardToDelete?.slug})? Data kartu dan link-nya tidak bisa dikembalikan.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button
+              type="button"
+              variant="outline"
+              className={BTN_OUTLINE}
+              onClick={() => setCardToDelete(null)}
+              disabled={deletingCard}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              className="h-12 rounded-full bg-red-600 text-sm font-semibold text-white shadow-md transition-all hover:bg-red-700 active:scale-[0.98] disabled:opacity-60"
+              onClick={() => void handleDeleteCard()}
+              disabled={deletingCard}
+            >
+              {deletingCard ? "Menghapus..." : "Ya, Hapus Kartu"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <PaymentDialog
         tier={payTier}
         onClose={() => setPayTier(null)}

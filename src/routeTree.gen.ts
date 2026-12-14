@@ -33,6 +33,7 @@ import { Route as ApiUserCardsRouteImport } from './routes/api/user/cards'
 import { Route as ApiUserSlugStatusRouteImport } from './routes/api/user/slug-status'
 import { Route as ApiUserUpgradeRouteImport } from './routes/api/user/upgrade'
 import { Route as ApiPublicJobsExpiryRemindersRouteImport } from './routes/api/public/jobs/expiry-reminders'
+import { Route as ApiUserCardsSlugRouteImport } from './routes/api/user/cards/$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -155,6 +156,11 @@ const ApiPublicJobsExpiryRemindersRoute =
     path: '/api/public/jobs/expiry-reminders',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiUserCardsSlugRoute = ApiUserCardsSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => ApiUserCardsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -177,10 +183,11 @@ export interface FileRoutesByFullPath {
   '/api/user/auth': typeof ApiUserAuthRoute
   '/api/user/bundle': typeof ApiUserBundleRoute
   '/api/user/card': typeof ApiUserCardRoute
-  '/api/user/cards': typeof ApiUserCardsRoute
+  '/api/user/cards': typeof ApiUserCardsRouteWithChildren
   '/api/user/slug-status': typeof ApiUserSlugStatusRoute
   '/api/user/upgrade': typeof ApiUserUpgradeRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
+  '/api/user/cards/$slug': typeof ApiUserCardsSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -203,10 +210,11 @@ export interface FileRoutesByTo {
   '/api/user/auth': typeof ApiUserAuthRoute
   '/api/user/bundle': typeof ApiUserBundleRoute
   '/api/user/card': typeof ApiUserCardRoute
-  '/api/user/cards': typeof ApiUserCardsRoute
+  '/api/user/cards': typeof ApiUserCardsRouteWithChildren
   '/api/user/slug-status': typeof ApiUserSlugStatusRoute
   '/api/user/upgrade': typeof ApiUserUpgradeRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
+  '/api/user/cards/$slug': typeof ApiUserCardsSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -230,10 +238,11 @@ export interface FileRoutesById {
   '/api/user/auth': typeof ApiUserAuthRoute
   '/api/user/bundle': typeof ApiUserBundleRoute
   '/api/user/card': typeof ApiUserCardRoute
-  '/api/user/cards': typeof ApiUserCardsRoute
+  '/api/user/cards': typeof ApiUserCardsRouteWithChildren
   '/api/user/slug-status': typeof ApiUserSlugStatusRoute
   '/api/user/upgrade': typeof ApiUserUpgradeRoute
   '/api/public/jobs/expiry-reminders': typeof ApiPublicJobsExpiryRemindersRoute
+  '/api/user/cards/$slug': typeof ApiUserCardsSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -262,6 +271,7 @@ export interface FileRouteTypes {
     | '/api/user/slug-status'
     | '/api/user/upgrade'
     | '/api/public/jobs/expiry-reminders'
+    | '/api/user/cards/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -288,6 +298,7 @@ export interface FileRouteTypes {
     | '/api/user/slug-status'
     | '/api/user/upgrade'
     | '/api/public/jobs/expiry-reminders'
+    | '/api/user/cards/$slug'
   id:
     | '__root__'
     | '/'
@@ -314,6 +325,7 @@ export interface FileRouteTypes {
     | '/api/user/slug-status'
     | '/api/user/upgrade'
     | '/api/public/jobs/expiry-reminders'
+    | '/api/user/cards/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -337,7 +349,7 @@ export interface RootRouteChildren {
   ApiUserAuthRoute: typeof ApiUserAuthRoute
   ApiUserBundleRoute: typeof ApiUserBundleRoute
   ApiUserCardRoute: typeof ApiUserCardRoute
-  ApiUserCardsRoute: typeof ApiUserCardsRoute
+  ApiUserCardsRoute: typeof ApiUserCardsRouteWithChildren
   ApiUserSlugStatusRoute: typeof ApiUserSlugStatusRoute
   ApiUserUpgradeRoute: typeof ApiUserUpgradeRoute
   ApiPublicJobsExpiryRemindersRoute: typeof ApiPublicJobsExpiryRemindersRoute
@@ -513,8 +525,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsExpiryRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/user/cards/$slug': {
+      id: '/api/user/cards/$slug'
+      path: '/$slug'
+      fullPath: '/api/user/cards/$slug'
+      preLoaderRoute: typeof ApiUserCardsSlugRouteImport
+      parentRoute: typeof ApiUserCardsRoute
+    }
   }
 }
+
+interface ApiUserCardsRouteChildren {
+  ApiUserCardsSlugRoute: typeof ApiUserCardsSlugRoute
+}
+
+const ApiUserCardsRouteChildren: ApiUserCardsRouteChildren = {
+  ApiUserCardsSlugRoute: ApiUserCardsSlugRoute,
+}
+
+const ApiUserCardsRouteWithChildren = ApiUserCardsRoute._addFileChildren(
+  ApiUserCardsRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -537,7 +568,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiUserAuthRoute: ApiUserAuthRoute,
   ApiUserBundleRoute: ApiUserBundleRoute,
   ApiUserCardRoute: ApiUserCardRoute,
-  ApiUserCardsRoute: ApiUserCardsRoute,
+  ApiUserCardsRoute: ApiUserCardsRouteWithChildren,
   ApiUserSlugStatusRoute: ApiUserSlugStatusRoute,
   ApiUserUpgradeRoute: ApiUserUpgradeRoute,
   ApiPublicJobsExpiryRemindersRoute: ApiPublicJobsExpiryRemindersRoute,

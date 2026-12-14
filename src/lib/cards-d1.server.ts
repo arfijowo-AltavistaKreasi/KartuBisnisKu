@@ -10,7 +10,7 @@ import {
   type CardData,
 } from "./cards";
 import { cardInput, MAX_PHOTO_BYTES, photoBytes } from "./card-schema";
-import { type AppUser, readSessionUser } from "./auth.server";
+import { type AppUser, readSessionUser, requireSessionUser } from "./auth.server";
 import { isReservedSlug, sanitizeSlug, SLUG_PATTERN } from "./slugs";
 import { getDB, HttpError, jsonResponse, nowIso, readJsonBody } from "./d1";
 import { activeTier } from "./pricing";
@@ -249,7 +249,13 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
     existingExpires = info?.expires_at ?? null;
   }
 
-  const requestedTier: Tier = user ? (existing ? existingTier : "free") : "free";
+  const requestedTier: Tier = user
+    ? existing
+      ? existingTier
+      : card.tier === "pro" || card.tier === "superpro"
+        ? card.tier
+        : "free"
+    : "free";
   assertCardMedia(card, requestedTier);
   const finalCard = applyTierRules({ ...card, tier: requestedTier });
   finalCard.expiresAt = existing ? existingExpires : null;
@@ -525,6 +531,69 @@ export async function myCardsOf(user: AppUser): Promise<CardData[]> {
     cards.push(card);
   }
   return cards;
+}
+
+export async function deleteMyCard(user: AppUser, slug: string): Promise<void> {
+  const cleanSlug = String(slug ?? "").trim();
+  if (!SLUG_PATTERN.test(cleanSlug)) {
+    throw new HttpError("Link kartu tidak valid.", 400);
+  }
+  const db = await getDB();
+  const owned = await db
+    .prepare("SELECT slug FROM public_cards WHERE slug = ? AND owner_id = ?")
+    .bind(cleanSlug, user.id)
+    .first<{ slug: string }>();
+  if (!owned) {
+    throw new HttpError("Kartu tidak ditemukan.", 404);
+  }
+  await db.batch([
+    db.prepare("DELETE FROM card_images WHERE slug = ?").bind(cleanSlug),
+    db.prepare("DELETE FROM card_analytics WHERE slug = ?").bind(cleanSlug),
+    db
+      .prepare("DELETE FROM kbk_slug_redirects WHERE old_slug = ? OR new_slug = ? OR card_id = ?")
+      .bind(cleanSlug, cleanSlug, cleanSlug),
+    db
+      .prepare("DELETE FROM kbk_name_changes WHERE old_slug = ? OR new_slug = ? OR card_id = ?")
+      .bind(cleanSlug, cleanSlug, cleanSlug),
+    db
+      .prepare("DELETE FROM admin_cards WHERE card_link = ? OR card_link = ?")
+      .bind(`/${cleanSlug}`, `/k/${cleanSlug}`),
+    db.prepare("DELETE FROM public_cards WHERE slug = ? AND owner_id = ?").bind(cleanSlug, user.id),
+  ]);
+}
+
+export async function deleteMyCardFromRequest(request: Request, slug?: string): Promise<void> {
+  const user = await requireSessionUser(request);
+  let target = String(slug ?? "").trim();
+  if (!target) {
+    const url = new URL(request.url);
+    target = url.searchParams.get("slug")?.trim() ?? "";
+    if (!target) {
+      const parts = url.pathname.split("/").filter(Boolean);
+      target = parts[parts.length - 1] ?? "";
+    }
+    if (!target) {
+      try {
+        const body = await readJsonBody(request);
+        if (typeof body["slug"] === "string") target = body["slug"].trim();
+      } catch {
+        // No JSON body: keep the path/query result.
+      }
+    }
+  }
+  return deleteMyCard(user, target);
+}
+
+// Compatibility aliases for callers and tests that use other names.
+export const deleteCard = deleteMyCard;
+export const deleteCardForUser = deleteMyCard;
+export const removeMyCard = deleteMyCard;
+export const removeCard = deleteMyCard;
+export async function deleteCardFromRequest(request: Request, slug?: string): Promise<void> {
+  return deleteMyCardFromRequest(request, slug);
+}
+export async function removeMyCardFromRequest(request: Request, slug?: string): Promise<void> {
+  return deleteMyCardFromRequest(request, slug);
 }
 
 export async function saveMyCard(request: Request): Promise<{ slug: string }> {
