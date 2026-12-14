@@ -16,6 +16,7 @@ import { Route as BuatRouteImport } from './routes/buat'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as MasterRouteImport } from './routes/master'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as ApiOrdersRouteImport } from './routes/api/orders'
 import { Route as KSlugRouteImport } from './routes/k.$slug'
 import { Route as ApiAiCopywriteRouteImport } from './routes/api/ai/copywrite'
 import { Route as ApiAiCustomTemplateRouteImport } from './routes/api/ai/custom-template'
@@ -62,6 +63,11 @@ const MasterRoute = MasterRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOrdersRoute = ApiOrdersRouteImport.update({
+  id: '/api/orders',
+  path: '/api/orders',
   getParentRoute: () => rootRouteImport,
 } as any)
 const KSlugRoute = KSlugRouteImport.update({
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/master': typeof MasterRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/api/orders': typeof ApiOrdersRoute
   '/k/$slug': typeof KSlugRoute
   '/api/ai/copywrite': typeof ApiAiCopywriteRoute
   '/api/ai/custom-template': typeof ApiAiCustomTemplateRoute
@@ -155,6 +162,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/master': typeof MasterRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/api/orders': typeof ApiOrdersRoute
   '/k/$slug': typeof KSlugRoute
   '/api/ai/copywrite': typeof ApiAiCopywriteRoute
   '/api/ai/custom-template': typeof ApiAiCustomTemplateRoute
@@ -177,6 +185,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/master': typeof MasterRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/api/orders': typeof ApiOrdersRoute
   '/k/$slug': typeof KSlugRoute
   '/api/ai/copywrite': typeof ApiAiCopywriteRoute
   '/api/ai/custom-template': typeof ApiAiCustomTemplateRoute
@@ -200,6 +209,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/master'
     | '/sitemap.xml'
+    | '/api/orders'
     | '/k/$slug'
     | '/api/ai/copywrite'
     | '/api/ai/custom-template'
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/master'
     | '/sitemap.xml'
+    | '/api/orders'
     | '/k/$slug'
     | '/api/ai/copywrite'
     | '/api/ai/custom-template'
@@ -242,6 +253,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/master'
     | '/sitemap.xml'
+    | '/api/orders'
     | '/k/$slug'
     | '/api/ai/copywrite'
     | '/api/ai/custom-template'
@@ -264,6 +276,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   MasterRoute: typeof MasterRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ApiOrdersRoute: typeof ApiOrdersRoute
   KSlugRoute: typeof KSlugRoute
   ApiAiCopywriteRoute: typeof ApiAiCopywriteRoute
   ApiAiCustomTemplateRoute: typeof ApiAiCustomTemplateRoute
@@ -327,6 +340,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/orders': {
+      id: '/api/orders'
+      path: '/api/orders'
+      fullPath: '/api/orders'
+      preLoaderRoute: typeof ApiOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/k/$slug': {
@@ -424,6 +444,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   MasterRoute: MasterRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ApiOrdersRoute: ApiOrdersRoute,
   KSlugRoute: KSlugRoute,
   ApiAiCopywriteRoute: ApiAiCopywriteRoute,
   ApiAiCustomTemplateRoute: ApiAiCustomTemplateRoute,

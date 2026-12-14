@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Clock, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -10,14 +11,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { postJson } from "@/lib/api";
 import {
   membershipKey,
-  requestUpgrade,
   useFounderSlotsUsed,
   useMembership,
   useSessionUser,
 } from "@/lib/membership";
-import { confirmWaUrl, planOffer } from "@/lib/pricing";
+import { PAYMENT_WA_NUMBER, planOffer } from "@/lib/pricing";
 import { qrisImage } from "@/lib/qris";
 import { PLAN_DURATION, type PaidTier } from "@/lib/templates";
 
@@ -37,21 +38,39 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn }: Props
 
   const offer = tier && slots.data !== undefined ? planOffer(tier, slots.data) : null;
   const qris = offer ? qrisImage(offer.tier, offer.founder) : null;
-  const userName = user?.name?.trim() || "-";
-  const userEmail = user?.email?.trim() || "-";
   const pending = membership.data?.status === "pending";
+  const [confirming, setConfirming] = useState(false);
 
-  const onConfirm = () => {
-    if (!offer || !user) return;
-    // The link itself opens WhatsApp; this only records "Menunggu Verifikasi".
-    requestUpgrade(offer.tier, user.name ?? "", user.email ?? "")
-      .then(() => {
-        toast.success("Status kamu: Menunggu Verifikasi", {
-          description: "Kirim bukti transfer di WhatsApp ya.",
-        });
-        return queryClient.invalidateQueries({ queryKey: membershipKey(user.id) });
-      })
-      .catch(() => toast.error("Status belum tersimpan. Tekan tombol konfirmasi sekali lagi."));
+  const onConfirm = async () => {
+    if (!offer || !user || confirming) return;
+    setConfirming(true);
+    try {
+      const result = await postJson<{ id_order: string }>("/api/orders", { tier: offer.tier });
+      const idOrder = result.id_order;
+      const message =
+        `Halo, saya sudah transfer.\n` +
+        `ID Order: ${idOrder}\n` +
+        `Paket: ${offer.name}\n` +
+        `Nominal: ${offer.price}\n` +
+        `Nama: ${user.name ?? "-"}\n` +
+        `Email/Link Kartu: ${user.email ?? "-"}\n` +
+        `Kode Promo: PROMO58\n` +
+        `Berikut bukti transfer saya:`;
+      const waUrl = `https://wa.me/${PAYMENT_WA_NUMBER}?text=${encodeURIComponent(message)}`;
+      toast.success("Status kamu: Menunggu Verifikasi", {
+        description: "Kirim bukti transfer di WhatsApp ya.",
+      });
+      await queryClient.invalidateQueries({ queryKey: membershipKey(user.id) });
+      window.location.href = waUrl;
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Status belum tersimpan. Tekan tombol konfirmasi sekali lagi.",
+      );
+    } finally {
+      setConfirming(false);
+    }
   };
 
   return (
@@ -126,19 +145,16 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn }: Props
                 </ol>
                 <div className="grid gap-2">
                   <Button
-                    asChild
+                    type="button"
                     size="lg"
+                    disabled={confirming}
                     className="h-auto min-h-14 whitespace-normal py-3 text-base font-semibold"
+                    onClick={onConfirm}
                   >
-                    <a
-                      href={confirmWaUrl(offer, userName, userEmail)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={onConfirm}
-                    >
-                      <MessageCircle className="size-5 shrink-0" aria-hidden />
-                      Saya Sudah Transfer, Konfirmasi via WA
-                    </a>
+                    <MessageCircle className="size-5 shrink-0" aria-hidden />
+                    {confirming
+                      ? "Memproses konfirmasi..."
+                      : "Saya Sudah Transfer, Konfirmasi via WA"}
                   </Button>
                   <p className="text-center text-xs text-muted-foreground">
                     Admin akan verifikasi max 1x24 jam.

@@ -68,7 +68,7 @@ function MasterPage() {
     () =>
       selectedUser
         ? (data?.orders ?? []).filter(
-            (order) => order.user_email.toLowerCase() === selectedUser.email.toLowerCase(),
+            (order) => order.email.toLowerCase() === selectedUser.email.toLowerCase(),
           )
         : [],
     [data?.orders, selectedUser],
@@ -288,7 +288,7 @@ function MasterPage() {
             ) : (
               selectedOrders.map((order) => (
                 <article key={order.id} className="rounded-lg border border-border p-3 text-sm">
-                  {order.package} · {formatRupiah(order.amount)} · {order.status} ·{" "}
+                  {order.paket} · {formatRupiah(order.nominal)} · {order.status} ·{" "}
                   {formatDate(order.created_at)}
                 </article>
               ))

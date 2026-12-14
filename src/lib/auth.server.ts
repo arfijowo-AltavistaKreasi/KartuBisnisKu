@@ -302,7 +302,7 @@ export async function logoutUser(request: Request): Promise<Response> {
 export async function requestUpgradeForUser(
   request: Request,
   body: Record<string, unknown>,
-): Promise<{ user: AppUser; found: boolean }> {
+): Promise<{ user: AppUser; found: boolean; orderId: string; idOrder: string }> {
   const user = await requireSessionUser(request);
   const tier = readString(body, "tier");
   if (tier !== "pro" && tier !== "superpro") throw new HttpError("Paket tidak dikenal.", 400);
@@ -314,6 +314,8 @@ export async function requestUpgradeForUser(
   const offer = offerFor(tier, founder);
   const now = nowIso();
 
+  const orderId = crypto.randomUUID();
+  const idOrder = `ORD-${orderId.slice(0, 8).toUpperCase()}`;
   await db.batch([
     db
       .prepare(
@@ -338,11 +340,24 @@ export async function requestUpgradeForUser(
       ),
     db
       .prepare(
-        `INSERT INTO admin_orders (id, user_email, package, amount, status, email_status, created_at)
-         VALUES (?, ?, ?, ?, 'pending', 'belum_kirim', ?)`,
+        `INSERT INTO orders
+          (id, id_order, user_id, card_id, slug, nama, email, paket, kode_promo, nominal, status, email_status, created_at)
+         VALUES (?, ?, ?, (SELECT slug FROM public_cards WHERE owner_id = ?),
+                 (SELECT slug FROM public_cards WHERE owner_id = ?), ?, ?, ?, 'PROMO58', ?, 'pending', 'belum_kirim', ?)`,
       )
-      .bind(crypto.randomUUID(), user.email, offer.name, offer.amount, now),
+      .bind(
+        orderId,
+        idOrder,
+        user.id,
+        user.id,
+        user.id,
+        user.name,
+        user.email,
+        offer.name,
+        offer.amount,
+        now,
+      ),
   ]);
 
-  return { user, found: true };
+  return { user, found: true, orderId, idOrder };
 }

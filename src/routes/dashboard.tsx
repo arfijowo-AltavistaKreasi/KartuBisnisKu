@@ -165,7 +165,7 @@ function DashboardPage() {
   const totalViews = database.analytics.reduce((total, row) => total + row.views, 0);
   const totalClicks = database.analytics.reduce((total, row) => total + row.clicks, 0);
   const paidOrders = database.orders.filter((order) => order.status === "paid");
-  const revenue = paidOrders.reduce((total, order) => total + order.amount, 0);
+  const revenue = paidOrders.reduce((total, order) => total + order.nominal, 0);
 
   const loadDatabase = useCallback(async (): Promise<void> => {
     setLoadError("");
@@ -1273,9 +1273,10 @@ function OrderCard({
   return (
     <article className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-[1fr_auto]">
       <div>
-        <p className="font-semibold">{order.user_email}</p>
+        <p className="font-semibold">{order.email}</p>
         <p className="text-sm text-muted-foreground">
-          {order.package} · {formatRupiah(order.amount)} · {order.status} ·{" "}
+          {order.id_order ? `ID ${order.id_order} · ` : ""}
+          {order.paket} · {formatRupiah(order.nominal)} · {order.status} ·{" "}
           {formatDate(order.created_at)}
         </p>
         <p className="text-xs text-muted-foreground">Email: {order.email_status}</p>

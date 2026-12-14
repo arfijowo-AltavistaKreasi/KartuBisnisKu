@@ -75,9 +75,15 @@ export interface AdminPublicCard {
 
 export interface AdminOrder {
   id: string;
-  user_email: string;
-  package: string;
-  amount: number;
+  id_order: string | null;
+  user_id: string | null;
+  card_id: string | null;
+  slug: string | null;
+  nama: string;
+  email: string;
+  paket: string;
+  kode_promo: string;
+  nominal: number;
   status: AdminOrderStatus;
   email_status: string;
   created_at: string;
@@ -391,6 +397,12 @@ const OPTIONAL_TABLE_STATEMENTS = [
      id TEXT PRIMARY KEY NOT NULL, user_email TEXT NOT NULL, package TEXT NOT NULL,
      amount INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending',
      email_status TEXT NOT NULL DEFAULT 'belum_kirim', created_at TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS orders (
+     id TEXT PRIMARY KEY NOT NULL, id_order TEXT, user_id TEXT, card_id TEXT, slug TEXT,
+     nama TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', paket TEXT NOT NULL,
+     kode_promo TEXT NOT NULL DEFAULT '', nominal INTEGER NOT NULL DEFAULT 0,
+     status TEXT NOT NULL DEFAULT 'pending', email_status TEXT NOT NULL DEFAULT 'belum_kirim',
+     created_at TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS admin_cards (
      id TEXT PRIMARY KEY NOT NULL, user_email TEXT NOT NULL, card_link TEXT NOT NULL DEFAULT '',
      card_data TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT 'active',
@@ -414,6 +426,26 @@ export async function ensureAdminTables(database: D1Database): Promise<void> {
       await database.prepare(sql).run();
     } catch (error) {
       console.warn("Optional admin table skipped:", error);
+    }
+  }
+  // Auto-migrate old "orders" tables that predate the id_order column.
+  const orderColumns = [
+    "id_order TEXT",
+    "user_id TEXT",
+    "card_id TEXT",
+    "slug TEXT",
+    "nama TEXT NOT NULL DEFAULT ''",
+    "email TEXT NOT NULL DEFAULT ''",
+    "paket TEXT",
+    "kode_promo TEXT NOT NULL DEFAULT ''",
+    "nominal INTEGER NOT NULL DEFAULT 0",
+    "email_status TEXT NOT NULL DEFAULT 'belum_kirim'",
+  ];
+  for (const column of orderColumns) {
+    try {
+      await database.prepare(`ALTER TABLE orders ADD COLUMN ${column}`).run();
+    } catch {
+      // Column already exists (or table missing): safe to ignore.
     }
   }
   optionalTablesReady = true;
@@ -579,8 +611,9 @@ async function getAdminData(database: D1Database, offset: number): Promise<Admin
     safeAll<AdminUser>(database, usersSql, [limit, offset]),
     safeAll<AdminOrder>(
       database,
-      `SELECT id, user_email, package, amount, status, email_status, created_at
-         FROM admin_orders ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
+      `SELECT id, id_order, user_id, card_id, slug, nama, email, paket, kode_promo,
+              nominal, status, email_status, created_at
+         FROM orders ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`,
       [limit, offset],
     ),
     safeAll<AdminCard>(
@@ -1015,17 +1048,19 @@ async function createOrder(
   actorEmail: string,
 ): Promise<void> {
   const id = crypto.randomUUID();
+  const idOrder = `ORD-${id.slice(0, 8).toUpperCase()}`;
   await saveLoggedAction(
     database,
     [
       database
         .prepare(
-          `INSERT INTO admin_orders
-            (id, user_email, package, amount, status, email_status, created_at)
-           VALUES (?, ?, ?, ?, ?, 'belum_kirim', ?)`,
+          `INSERT INTO orders
+            (id, id_order, email, paket, nominal, status, email_status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'belum_kirim', ?)`,
         )
         .bind(
           id,
+          idOrder,
           action.userEmail.toLowerCase(),
           action.packageName,
           action.amount,
@@ -1048,21 +1083,21 @@ async function updateOrder(
 ): Promise<void> {
   const statement =
     action === "email-sent"
-      ? database.prepare("UPDATE admin_orders SET email_status = 'terkirim' WHERE id = ?").bind(id)
-      : database.prepare("UPDATE admin_orders SET status = ? WHERE id = ?").bind(action, id);
+      ? database.prepare("UPDATE orders SET email_status = 'terkirim' WHERE id = ?").bind(id)
+      : database.prepare("UPDATE orders SET status = ? WHERE id = ?").bind(action, id);
   const statements = [statement];
 
   // Marking an order paid also activates the plan of the matching account.
   if (action === "paid") {
     const order = await database
-      .prepare("SELECT user_email, package FROM admin_orders WHERE id = ?")
+      .prepare("SELECT email, paket FROM orders WHERE id = ?")
       .bind(id)
-      .first<{ user_email: string; package: string }>();
-    const name = order?.package.toLowerCase() ?? "";
+      .first<{ email: string; paket: string }>();
+    const name = order?.paket.toLowerCase() ?? "";
     const planTier = name.includes("super") ? "superpro" : name.includes("pro") ? "pro" : null;
     if (order && planTier) {
       const now = nowIso();
-      statements.push(...(await activatePlan(database, order.user_email, planTier, now)));
+      statements.push(...(await activatePlan(database, order.email, planTier, now)));
     }
   }
 
@@ -1080,7 +1115,7 @@ async function updateOrder(
 async function deleteOrder(database: D1Database, id: string, actorEmail: string): Promise<void> {
   const results = await saveLoggedAction(
     database,
-    [database.prepare("DELETE FROM admin_orders WHERE id = ?").bind(id)],
+    [database.prepare("DELETE FROM orders WHERE id = ?").bind(id)],
     actorEmail,
     "ORDER DELETE",
     "order",
@@ -1262,7 +1297,7 @@ async function blockEmail(
 async function resetDatabase(database: D1Database, actorEmail: string): Promise<void> {
   await saveDB(database, [
     database.prepare("DELETE FROM admin_users"),
-    database.prepare("DELETE FROM admin_orders"),
+    database.prepare("DELETE FROM orders"),
     database.prepare("DELETE FROM admin_cards"),
     database.prepare("DELETE FROM admin_vouchers"),
     database.prepare("DELETE FROM admin_reports"),
@@ -1354,9 +1389,7 @@ async function activatePlan(
       )
       .bind(tier, now, email),
     database
-      .prepare(
-        "UPDATE admin_orders SET status = 'paid' WHERE user_email = ? AND status = 'pending'",
-      )
+      .prepare("UPDATE orders SET status = 'paid' WHERE email = ? AND status = 'pending'")
       .bind(email),
   ];
 
@@ -1450,9 +1483,7 @@ async function rejectUpgrade(database: D1Database, id: string, actorEmail: strin
         )
         .bind(now, upgrade.email),
       database
-        .prepare(
-          "UPDATE admin_orders SET status = 'refunded' WHERE user_email = ? AND status = 'pending'",
-        )
+        .prepare("UPDATE orders SET status = 'refunded' WHERE email = ? AND status = 'pending'")
         .bind(upgrade.email),
     ],
     actorEmail,
