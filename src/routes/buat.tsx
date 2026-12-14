@@ -1074,11 +1074,6 @@ function BuatPage() {
             </>
           )}
         </form>
-
-        {/* Hidden preview trigger for tests/compatibility */}
-        <button type="button" onClick={() => setPreviewOpen(true)} className="sr-only">
-          Lihat Hasil Kartu
-        </button>
       </main>
 
       {/* Sticky bottom bar */}
@@ -1091,7 +1086,7 @@ function BuatPage() {
                 onClick={() => setPreviewOpen(true)}
                 className={cn(PILL_SECONDARY, "flex-1")}
               >
-                <Eye className="size-4" aria-hidden /> Lihat Hasil
+                <Eye className="size-4" aria-hidden /> Lihat Hasil Kartu
               </button>
               <button type="button" onClick={goNext} className={cn(PILL_EMERALD, "flex-[1.3]")}>
                 Lanjut <ArrowRightIcon className="size-4" aria-hidden />
