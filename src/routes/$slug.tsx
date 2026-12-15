@@ -3,7 +3,8 @@ import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-route
 import { createServerFn } from "@tanstack/react-start";
 import { BusinessCard } from "@/components/BusinessCard";
 import { trackCardEvent } from "@/lib/card-store";
-import { buildVCard, DEMO_CARDS, type CardData } from "@/lib/cards";
+import { cardUrl, SITE_URL } from "@/lib/brand";
+import { buildVCard, DEMO_CARDS, linkHref, normalizeWhatsApp, type CardData } from "@/lib/cards";
 import { getTemplate } from "@/lib/templates";
 import { isReservedSlug } from "@/lib/slugs";
 
@@ -11,6 +12,9 @@ const loadCardServer = createServerFn({ method: "GET" })
   .validator((slug: string) => slug)
   .handler(async ({ data }) => {
     const slug = data as string;
+    // Demo cards are built in, so they open even when the database is not reachable.
+    const demo = DEMO_CARDS.find((card) => card.slug === slug);
+    if (demo) return { card: demo };
     const { resolveSlugRedirect, loadPublicCard } = await import("@/lib/cards-d1.server");
     const target = await resolveSlugRedirect(slug);
     if (target && target !== slug) return { redirect: target };
@@ -18,7 +22,50 @@ const loadCardServer = createServerFn({ method: "GET" })
     return { card };
   });
 
+/** Absolute image URL for Open Graph; uploaded data URLs cannot be used by crawlers. */
+function socialImage(card: CardData): string {
+  const photo = card.photo.trim();
+  if (/^https?:\/\//i.test(photo)) return photo;
+  return `${SITE_URL}/favicon.png`;
+}
+
+/** Schema.org LocalBusiness (or Person) for the public card. */
+function cardJsonLd(card: CardData, url: string, image: string): Record<string, unknown> {
+  const businessName = card.businessName.trim();
+  const ownerName = card.fullName.trim();
+  const name = businessName || ownerName;
+  const sameAs: string[] = [];
+  let telephone = "";
+  let email = "";
+  for (const link of card.links) {
+    const href = linkHref(link, card);
+    if (!href) continue;
+    if (link.type === "wa") telephone = `+${normalizeWhatsApp(link.value)}`;
+    else if (link.type === "email") email = link.value.trim();
+    else if (link.type !== "contact" && link.type !== "custom") sameAs.push(href);
+  }
+  const data: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": businessName ? "LocalBusiness" : "Person",
+    name,
+    description:
+      card.description.trim() ||
+      `${name}${card.role.trim() ? ` - ${card.role.trim()}` : ""}. Kartu nama digital resmi.`,
+    url,
+    image,
+    ...(telephone ? { telephone } : {}),
+    ...(email ? { email } : {}),
+    ...(sameAs.length ? { sameAs } : {}),
+    ...(card.hours.trim() ? { openingHours: card.hours.trim() } : {}),
+  };
+  if (businessName && ownerName) data["founder"] = { "@type": "Person", name: ownerName };
+  if (card.role.trim()) data["jobTitle"] = card.role.trim();
+  return data;
+}
+
 export const Route = createFileRoute("/$slug")({
+  // Always read the latest card data from D1, never a stale copy.
+  headers: () => ({ "Cache-Control": "no-store" }),
   loader: async ({ params }) => {
     if (isReservedSlug(params.slug)) throw notFound();
     const result = await loadCardServer({ data: params.slug });
@@ -30,11 +77,26 @@ export const Route = createFileRoute("/$slug")({
   },
   head: ({ loaderData }) => {
     const card = loaderData?.card;
-    const title = card
-      ? `${card.businessName || card.fullName} - KartuBisnisKu`
-      : "Kartu Bisnis Digital - KartuBisnisKu";
-    const description =
-      card?.description ?? "Chat WA, lihat lokasi, dan simpan kontak bisnis ini dalam 1 klik.";
+    const slug = loaderData?.slug ?? "";
+    const url = slug ? cardUrl(slug) : SITE_URL;
+    const businessName = card?.businessName.trim() ?? "";
+    const ownerName = card?.fullName.trim() ?? "";
+    const role = card?.role.trim() ?? "";
+    const titleName = card
+      ? businessName && ownerName && businessName.toLowerCase() !== ownerName.toLowerCase()
+        ? `${businessName} - ${ownerName}`
+        : ownerName && role
+          ? `${ownerName} - ${role}`
+          : ownerName || businessName || role
+      : "";
+    const title = titleName
+      ? `${titleName} | KartuBisnisKu`
+      : "Kartu Bisnis Digital | KartuBisnisKu";
+    const description = card
+      ? card.description.trim() ||
+        `Hubungi ${titleName || "bisnis ini"} lewat WhatsApp, lihat lokasi, simpan kontak, dan buka semua link resminya di KartuBisnisKu.`
+      : "Chat WA, lihat lokasi, dan simpan kontak bisnis ini dalam 1 klik.";
+    const image = card ? socialImage(card) : `${SITE_URL}/favicon.png`;
     return {
       meta: [
         { title },
@@ -42,8 +104,22 @@ export const Route = createFileRoute("/$slug")({
         { property: "og:title", content: title },
         { property: "og:description", content: description },
         { property: "og:type", content: "profile" },
+        { property: "og:image", content: image },
+        { property: "og:url", content: url },
         { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: image },
       ],
+      links: [{ rel: "canonical", href: url }],
+      scripts: card
+        ? [
+            {
+              type: "application/ld+json",
+              children: JSON.stringify(cardJsonLd(card, url, image)),
+            },
+          ]
+        : [],
     };
   },
   component: PublicCardPage,
@@ -101,6 +177,61 @@ function PublicCardPage() {
   }
 
   const t = getTemplate(resolvedCard.templateId);
+  const aboutName = resolvedCard.businessName.trim() || resolvedCard.fullName.trim();
+  const aboutRole = resolvedCard.role.trim();
+  const aboutHours = resolvedCard.hours.trim();
+  const aboutDescription =
+    resolvedCard.description.trim() ||
+    `${aboutName}${aboutRole ? ` adalah ${aboutRole}` : ""}. Simpan kontak, lihat lokasi, dan buka semua link resmi ${aboutName} di halaman kartu digital ini.`;
+  const aboutFooter = (
+    <>
+      <section
+        className="mt-10 w-full border-t pt-5 text-left"
+        style={{ borderColor: t.buttonBorder }}
+        aria-labelledby="tentang-kartu"
+      >
+        <h2
+          id="tentang-kartu"
+          className="text-base font-bold"
+          style={{ color: t.accent ?? t.text }}
+        >
+          Tentang {aboutName}
+        </h2>
+        <p className="mt-2 text-sm leading-relaxed" style={{ color: t.muted }}>
+          {aboutDescription}
+        </p>
+        <dl className="mt-3 grid gap-1.5 text-sm" style={{ color: t.text }}>
+          {aboutRole && (
+            <div>
+              <dt className="inline font-semibold">Bidang usaha: </dt>
+              <dd className="inline">{aboutRole}</dd>
+            </div>
+          )}
+          {aboutHours && (
+            <div>
+              <dt className="inline font-semibold">Jam operasional: </dt>
+              <dd className="inline">{aboutHours}</dd>
+            </div>
+          )}
+          {resolvedCard.businessName.trim() && resolvedCard.fullName.trim() && (
+            <div>
+              <dt className="inline font-semibold">Pemilik: </dt>
+              <dd className="inline">{resolvedCard.fullName.trim()}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
+      {resolvedCard.tier === "free" && (
+        <Link
+          to="/buat"
+          className="mt-8 inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-semibold"
+          style={{ borderColor: t.buttonBorder, color: t.text }}
+        >
+          Buat Kartu Seperti Ini - Gratis
+        </Link>
+      )}
+    </>
+  );
 
   return (
     <div className="flex min-h-screen justify-center" style={{ background: t.background }}>
@@ -122,19 +253,7 @@ function PublicCardPage() {
           onSaveContact={() => saveContact(resolvedCard)}
           onAction={(type, label) => trackCardEvent(slug, "click", { button: type, label })}
           className="min-h-screen justify-start"
-          {...(resolvedCard.tier === "free"
-            ? {
-                footer: (
-                  <Link
-                    to="/buat"
-                    className="mt-10 inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-semibold"
-                    style={{ borderColor: t.buttonBorder, color: t.text }}
-                  >
-                    Buat Kartu Seperti Ini - Gratis
-                  </Link>
-                ),
-              }
-            : {})}
+          footer={aboutFooter}
         />
       </main>
     </div>

@@ -37,13 +37,22 @@ interface Props {
   image: string | null;
   /** Width / height of the crop. Defaults to 1 (square). */
   aspectRatio?: number;
+  /** Shape of the preview frame: circle for profile photos, square for gallery photos. */
+  shape?: "circle" | "square";
   onSave: (dataUrl: string) => void;
   onClose: () => void;
 }
 
 /** Canvas crop with drag and zoom, exported as a small JPEG. */
-export function PhotoCropDialog({ image, aspectRatio = 1, onSave, onClose }: Props) {
+export function PhotoCropDialog({
+  image,
+  aspectRatio = 1,
+  shape = "circle",
+  onSave,
+  onClose,
+}: Props) {
   const isWide = aspectRatio !== 1;
+  const isCircle = shape === "circle" && !isWide;
   const OUT_W = isWide ? 960 : 480;
   const OUT_H = Math.round(OUT_W / aspectRatio);
 
@@ -187,9 +196,14 @@ export function PhotoCropDialog({ image, aspectRatio = 1, onSave, onClose }: Pro
           className={
             isWide
               ? "mx-auto block w-full max-w-2xl cursor-grab touch-none rounded-xl border-4 border-border bg-muted active:cursor-grabbing"
-              : "mx-auto block w-full max-w-72 cursor-grab touch-none rounded-full border-4 border-border bg-muted active:cursor-grabbing"
+              : isCircle
+                ? "mx-auto block w-full max-w-72 cursor-grab touch-none rounded-full border-4 border-border bg-muted active:cursor-grabbing"
+                : "mx-auto block w-full max-w-72 cursor-grab touch-none rounded-xl border-4 border-border bg-muted active:cursor-grabbing"
           }
-          style={{ aspectRatio: `${aspectRatio} / 1` }}
+          style={{
+            aspectRatio: `${aspectRatio} / 1`,
+            ...(isCircle ? {} : { borderRadius: 12 }),
+          }}
           role="img"
           aria-label="Pratinjau foto yang diatur"
         />

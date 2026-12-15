@@ -11,6 +11,8 @@ import {
   Trash2,
   ArrowLeft,
   ArrowRight as ArrowRightIcon,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AiCopyBlock } from "@/components/AiCopyBlock";
@@ -366,6 +368,14 @@ function BuatPage() {
   };
   const removeLink = (index: number) =>
     setCard((c) => ({ ...c, links: c.links.filter((_, i) => i !== index) }));
+  const moveLink = (index: number, direction: -1 | 1) =>
+    setCard((c) => {
+      const target = index + direction;
+      if (target < 0 || target >= c.links.length) return c;
+      const links = [...c.links];
+      [links[index], links[target]] = [links[target]!, links[index]!];
+      return { ...c, links };
+    });
 
   const waIndex = card.links.findIndex((l) => l.type === "wa");
   const mapsIndex = card.links.findIndex((l) => l.type === "maps");
@@ -854,14 +864,34 @@ function BuatPage() {
                                       </p>
                                     )}
                                   </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => removeLink(realIndex)}
-                                    aria-label={`Hapus tombol ${info.label}`}
-                                    className="flex size-12 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
-                                  >
-                                    <Trash2 className="size-5" aria-hidden />
-                                  </button>
+                                  <div className="flex shrink-0 flex-col gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => moveLink(realIndex, -1)}
+                                      disabled={realIndex === 0}
+                                      aria-label={`Naikkan tombol ${info.label}`}
+                                      className="flex size-10 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-35"
+                                    >
+                                      <ArrowUp className="size-4" aria-hidden />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => moveLink(realIndex, 1)}
+                                      disabled={realIndex === card.links.length - 1}
+                                      aria-label={`Turunkan tombol ${info.label}`}
+                                      className="flex size-10 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-35"
+                                    >
+                                      <ArrowDown className="size-4" aria-hidden />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => removeLink(realIndex)}
+                                      aria-label={`Hapus tombol ${info.label}`}
+                                      className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
+                                    >
+                                      <Trash2 className="size-5" aria-hidden />
+                                    </button>
+                                  </div>
                                 </li>
                               );
                             })}
@@ -886,7 +916,8 @@ function BuatPage() {
                         </button>
                         <p className="mt-2 text-xs text-muted-foreground">
                           Tombol custom memakai nama dan link tujuanmu sendiri. Paket FREE tidak
-                          bisa memakai tombol custom.
+                          bisa memakai tombol custom. Gunakan tombol ↑ dan ↓ untuk mengatur urutan
+                          tombol di kartu.
                         </p>
                       </div>
 
@@ -1289,6 +1320,7 @@ function BuatPage() {
       <PhotoCropDialog
         image={galleryCropImage}
         aspectRatio={rules.galleryAspectRatio}
+        shape="square"
         onClose={() => {
           setGalleryCropImage(null);
           setGalleryCropQueue([]);

@@ -5,16 +5,15 @@ import {
   BarChart3,
   Clock,
   Download,
-  Lock,
   LogOut,
+  Pencil,
   RefreshCw,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { AiThemeBuilder } from "@/components/AiThemeBuilder";
 import { AuthButtons } from "@/components/AuthButtons";
-import { CardEditor, TemplateTile } from "@/components/CardEditor";
+import { CardEditor } from "@/components/CardEditor";
 import { downloadQrPng } from "@/components/CardQr";
 import { PaymentDialog } from "@/components/PaymentDialog";
 import { ShareStoryButton } from "@/components/ShareStoryButton";
@@ -49,14 +48,7 @@ import {
   type UpgradeOrderInfo,
 } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
-import {
-  PLAN_DURATION,
-  PLANS,
-  templatesFor,
-  tierAllows,
-  TIER_RULES,
-  type PaidTier,
-} from "@/lib/templates";
+import { PLAN_DURATION, PLANS, tierAllows, TIER_RULES, type PaidTier } from "@/lib/templates";
 
 const TITLE = "Akun Saya - KartuBisnisKu";
 const DESCRIPTION =
@@ -116,6 +108,7 @@ function AkunPage() {
   const slots = useFounderSlotsUsed();
   const myCards = useMyCards(user?.id);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [editingSlug, setEditingSlug] = useState<string | null>(null);
   const [cardToDelete, setCardToDelete] = useState<CardData | null>(null);
   const [deletingCard, setDeletingCard] = useState(false);
   useEffect(() => {
@@ -169,6 +162,14 @@ function AkunPage() {
     } finally {
       setBundleSending(false);
     }
+  }
+
+  function openEditor(slug: string) {
+    setSelectedSlug(slug);
+    setEditingSlug(slug);
+    window.setTimeout(() => {
+      document.getElementById("edit-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
   }
 
   async function handleDeleteCard() {
@@ -297,11 +298,11 @@ function AkunPage() {
                 <div className="grid gap-2">
                   <p className="text-sm font-semibold text-zinc-700">Kartu kamu</p>
                   {myCards.data.map((card) => (
-                    <div key={card.slug} className="flex items-center gap-2">
+                    <div key={card.slug} className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setSelectedSlug(card.slug)}
-                        className={`flex-1 rounded-xl border px-3 py-2 text-left text-sm transition ${
+                        className={`min-w-[140px] flex-1 rounded-xl border px-3 py-2 text-left text-sm transition ${
                           selectedSlug === card.slug
                             ? "border-primary bg-primary/5"
                             : "border-zinc-200 bg-zinc-50 hover:bg-zinc-100"
@@ -312,11 +313,20 @@ function AkunPage() {
                         </span>
                         <span className="text-xs text-zinc-500">/{card.slug}</span>
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditor(card.slug)}
+                        aria-label={`Edit kartu ${card.businessName || card.fullName}`}
+                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                      >
+                        <Pencil className="size-3.5" aria-hidden />
+                        Edit
+                      </button>
                       <a
                         href={`/${card.slug}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs text-primary underline"
+                        className="inline-flex h-9 items-center px-2 text-xs font-semibold text-primary underline"
                       >
                         Lihat
                       </a>
@@ -324,7 +334,7 @@ function AkunPage() {
                         type="button"
                         onClick={() => setCardToDelete(card)}
                         aria-label={`Hapus kartu ${card.businessName || card.fullName}`}
-                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 text-xs font-semibold text-red-700 transition hover:bg-red-100"
                       >
                         <Trash2 className="size-3.5" aria-hidden />
                         Hapus
@@ -356,71 +366,18 @@ function AkunPage() {
               </p>
             )}
 
-            {paidTier && selectedCard && (
-              <CardEditor
-                key={selectedCard.slug}
-                card={selectedCard}
-                tier={paidTier}
-                onSaved={() => {
-                  void queryClient.invalidateQueries({ queryKey: myCardsKey(user.id) });
-                }}
-                onUpgrade={() => setPayTier("superpro")}
-              />
-            )}
-
-            {tier === "free" && selectedCard && (
-              <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-                <p className="flex items-start gap-2 rounded-xl bg-muted p-3 text-sm text-muted-foreground">
-                  <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  <span className="min-w-0">
-                    Kartu paket FREE terkunci setelah terbit dan tidak bisa diedit. Upgrade ke PRO
-                    atau SUPER PRO untuk mengubah foto, tombol, dan desain kartu.
-                  </span>
-                </p>
-                <Button asChild className={BTN_OUTLINE}>
-                  <Link to="/$slug" params={{ slug: selectedCard.slug }}>
-                    Lihat Kartu Saya
-                  </Link>
-                </Button>
-              </section>
-            )}
-
-            {tier === "free" && selectedCard && (
-              <section className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-900">
-                    Desain Template
-                  </h2>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-500">
-                    <Lock className="size-3.5" aria-hidden /> Terkunci
-                  </span>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  Paket FREE memakai template dasar dan tidak bisa diganti setelah terbit. Paket PRO
-                  membuka 9 template, SUPER PRO 19 template, dan desainnya bisa diganti kapan saja.
-                </p>
-                <div className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-3">
-                  {templatesFor("superpro").map((template) => (
-                    <TemplateTile
-                      key={template.id}
-                      template={template}
-                      selected={selectedCard?.templateId === template.id}
-                      locked={template.tier !== "free"}
-                    />
-                  ))}
-                </div>
-                <AiThemeBuilder
-                  tier="free"
-                  businessName={selectedCard.businessName || selectedCard.fullName}
-                  theme={selectedCard.customTheme}
-                  selected={false}
-                  onApply={() => undefined}
+            {selectedCard && editingSlug === selectedCard.slug && user && (
+              <div id="edit-card" className="scroll-mt-4">
+                <CardEditor
+                  key={selectedCard.slug}
+                  card={selectedCard}
+                  tier={tier}
+                  onSaved={() => {
+                    void queryClient.invalidateQueries({ queryKey: myCardsKey(user.id) });
+                  }}
                   onUpgrade={() => setPayTier("superpro")}
                 />
-                <Button className={BTN_DARK} onClick={() => setPayTier("pro")}>
-                  Upgrade ke PRO
-                </Button>
-              </section>
+              </div>
             )}
 
             {tier === "superpro" && selectedCard && (

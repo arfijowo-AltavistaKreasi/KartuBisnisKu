@@ -30,7 +30,7 @@ interface Props {
 
 const LIMIT_NOTE: Record<Tier, string> = {
   free: "Paket FREE: 2 kali racik per hari.",
-  pro: "Paket PRO: akses penuh, maksimal 30 kali per hari.",
+  pro: "Paket PRO: akses penuh, maksimal 10 kali per hari.",
   superpro: "Paket SUPER PRO: akses penuh, maksimal 30 kali per hari.",
 };
 

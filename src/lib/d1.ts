@@ -16,6 +16,13 @@ export interface WorkerBindings {
   KartuBisnisKu_2?: string;
   KartuBisnisKu_3?: string;
   KartuBisnisKu_4?: string;
+  /** Backup AI providers, used when Gemini fails or is rate limited. */
+  GROQ_API_KEY?: string;
+  Groq_API_Key?: string;
+  OPENROUTER_API_KEY?: string;
+  NVIDIA_API_KEY?: string;
+  /** Cloudflare Workers AI binding (env.AI), the last fallback. */
+  AI?: unknown;
 }
 
 let capturedEnv: WorkerBindings = {};

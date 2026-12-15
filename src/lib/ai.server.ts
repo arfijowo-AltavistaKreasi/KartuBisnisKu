@@ -10,22 +10,17 @@ import { BUTTON_RADII, normalizeCustomTheme, type CustomTheme } from "./template
 /** Model used first for the AI helpers. */
 const GEMINI_MODEL = "gemini-2.5-flash";
 /** Keys differ in which models they may open, so a 404 moves to the next name instead of failing. */
-const GEMINI_MODELS = [
-  GEMINI_MODEL,
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash",
-  "gemini-1.5-flash",
-];
+const GEMINI_MODELS = [GEMINI_MODEL, "gemini-2.0-flash", "gemini-2.5-flash-lite"];
 const GEMINI_URL = (model: string) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 /** Collects every Gemini key the Worker has, in priority order (newest first). */
 function collectAiKeys(bindings: WorkerBindings): string[] {
   const providerPriority: Record<string, number> = {
-    groq: 0,
-    gemini: 1,
-    nvidia: 2,
-    openrouter: 3,
+    gemini: 0,
+    groq: 1,
+    openrouter: 2,
+    nvidia: 3,
   };
   return [
     bindings.Gemini_API_Key_New,
@@ -33,6 +28,10 @@ function collectAiKeys(bindings: WorkerBindings): string[] {
     bindings.KartuBisnisKu_2,
     bindings.KartuBisnisKu_3,
     bindings.KartuBisnisKu_4,
+    bindings.GROQ_API_KEY,
+    bindings.Groq_API_Key,
+    bindings.OPENROUTER_API_KEY,
+    bindings.NVIDIA_API_KEY,
   ]
     .map((value) => (typeof value === "string" ? value.trim() : ""))
     .filter(Boolean)
@@ -46,8 +45,9 @@ function collectAiKeys(bindings: WorkerBindings): string[] {
 export const AI_TONES = ["Santai", "Profesional", "Persuasif"] as const;
 export type AiTone = (typeof AI_TONES)[number];
 
-/** FREE cards get a small daily taste; paid plans get a fair anti-spam limit. */
+/** Daily AI copy limits per plan: FREE 2, PRO 10, SUPER PRO 30. */
 const FREE_DAILY_LIMIT = 2;
+const PRO_DAILY_LIMIT = 10;
 const PAID_DAILY_LIMIT = 30;
 const PROMO_MAX = 80;
 
@@ -145,16 +145,26 @@ function clean(text: string, max: number): string {
 }
 
 function parseCopy(raw: string): { bio: string; promo: string } {
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("Gemini tidak mengembalikan JSON.");
-  const parsed: unknown = JSON.parse(raw.slice(start, end + 1));
-  if (typeof parsed !== "object" || parsed === null) throw new Error("JSON tidak valid.");
-  const record = parsed as Record<string, unknown>;
-  const bio = typeof record["bio"] === "string" ? clean(record["bio"], DESCRIPTION_MAX) : "";
-  const promo = typeof record["promo"] === "string" ? clean(record["promo"], PROMO_MAX) : "";
-  if (!bio) throw new Error("Bio kosong.");
-  return { bio, promo };
+  const text = raw.replace(/```(?:json)?/gi, "").trim();
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start >= 0 && end > start) {
+    try {
+      const parsed: unknown = JSON.parse(text.slice(start, end + 1));
+      if (typeof parsed === "object" && parsed !== null) {
+        const record = parsed as Record<string, unknown>;
+        const bio = typeof record["bio"] === "string" ? clean(record["bio"], DESCRIPTION_MAX) : "";
+        const promo = typeof record["promo"] === "string" ? clean(record["promo"], PROMO_MAX) : "";
+        if (bio) return { bio, promo };
+      }
+    } catch {
+      // Fall through to the plain-text fallback below.
+    }
+  }
+  // The model sometimes answers with plain text instead of JSON; use that text as the bio.
+  const plain = clean(text.replace(/^[\s"'{}]+|[\s"'{}]+$/g, ""), DESCRIPTION_MAX);
+  if (!plain) throw new Error("Teks kosong.");
+  return { bio: plain, promo: "" };
 }
 
 /** Detects which provider a key belongs to by its prefix. */
@@ -246,13 +256,46 @@ async function openAiCompatibleText(
   throw new HttpError(`Fitur AI sedang sibuk (kode ${status}). Coba lagi sebentar lagi.`, 502);
 }
 
-/** Generates raw text from the first working key/provider. */
+/** Cloudflare Workers AI binding (env.AI), used when every API key fails. */
+async function workersAiText(
+  ai: unknown,
+  system: string,
+  prompt: string,
+  maxTokens: number,
+): Promise<string> {
+  const binding = ai as { run?: (model: string, input: unknown) => Promise<unknown> } | undefined;
+  if (!binding || typeof binding.run !== "function") return "";
+  for (const model of [
+    "@cf/meta/llama-3.1-8b-instruct",
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  ]) {
+    try {
+      const result = await binding.run(model, {
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: prompt },
+        ],
+        max_tokens: maxTokens,
+        temperature: 0.8,
+      });
+      const record = (result ?? {}) as { response?: unknown; result?: { response?: unknown } };
+      const text = record.response ?? record.result?.response;
+      if (typeof text === "string" && text.trim()) return text;
+    } catch (error) {
+      console.error("Workers AI request failed", model, error);
+    }
+  }
+  return "";
+}
+
+/** Generates raw text from the first working key/provider, then Workers AI. */
 async function generateText(
   apiKeys: string[],
   system: string,
   prompt: string,
   temperature: number,
   maxTokens: number,
+  aiBinding?: unknown,
 ): Promise<string> {
   let lastError: unknown;
   for (const key of apiKeys) {
@@ -272,15 +315,28 @@ async function generateText(
             responseMimeType: "application/json",
           },
         });
-        return (
-          payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? ""
-        );
+        const text =
+          payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+        if (text.trim()) return text;
+        lastError = new HttpError("AI mengembalikan jawaban kosong.", 502);
+        continue;
       }
-      return await openAiCompatibleText(provider, key, system, prompt, temperature, maxTokens);
+      const text = await openAiCompatibleText(
+        provider,
+        key,
+        system,
+        prompt,
+        temperature,
+        maxTokens,
+      );
+      if (text.trim()) return text;
+      lastError = new HttpError("AI mengembalikan jawaban kosong.", 502);
     } catch (error) {
       lastError = error;
     }
   }
+  const fallback = await workersAiText(aiBinding, system, prompt, maxTokens);
+  if (fallback.trim()) return fallback;
   throw lastError instanceof Error
     ? lastError
     : new HttpError("Fitur AI sedang sibuk. Coba lagi sebentar lagi.", 502);
@@ -290,8 +346,9 @@ async function generateText(
 async function askGemini(
   apiKeys: string[],
   prompt: string,
+  aiBinding?: unknown,
 ): Promise<{ bio: string; promo: string }> {
-  const text = await generateText(apiKeys, SYSTEM_INSTRUCTION, prompt, 0.9, 500);
+  const text = await generateText(apiKeys, SYSTEM_INSTRUCTION, prompt, 0.9, 500, aiBinding);
   try {
     return parseCopy(text);
   } catch (error) {
@@ -357,8 +414,12 @@ function parseTheme(raw: string): CustomTheme {
 }
 
 /** Tries each available key until one returns a usable theme. */
-async function askGeminiTheme(apiKeys: string[], prompt: string): Promise<CustomTheme> {
-  const text = await generateText(apiKeys, THEME_SYSTEM_INSTRUCTION, prompt, 0.85, 600);
+async function askGeminiTheme(
+  apiKeys: string[],
+  prompt: string,
+  aiBinding?: unknown,
+): Promise<CustomTheme> {
+  const text = await generateText(apiKeys, THEME_SYSTEM_INSTRUCTION, prompt, 0.85, 600, aiBinding);
   try {
     return parseTheme(text);
   } catch (error) {
@@ -389,7 +450,7 @@ export async function generateCustomTemplate(
 
   const bindings = await workerBindings();
   const keys = collectAiKeys(bindings);
-  if (keys.length === 0) {
+  if (keys.length === 0 && !bindings.AI) {
     throw new HttpError(
       "Fitur AI sedang dalam konfigurasi. Coba lagi nanti atau pakai template bawaan.",
       503,
@@ -416,7 +477,7 @@ export async function generateCustomTemplate(
     "Buat satu tema kartu yang aman, kontras, dan sesuai gaya tersebut.",
   ].join("\n");
 
-  const customTheme = await askGeminiTheme(keys, prompt);
+  const customTheme = await askGeminiTheme(keys, prompt, bindings.AI);
   await addUsed(db, quotaKey, day);
   return { customTheme, remaining: Math.max(0, PAID_DAILY_LIMIT - used - 1) };
 }
@@ -428,7 +489,7 @@ export async function generateCopy(
 ): Promise<AiCopyResult> {
   const bindings = await workerBindings();
   const keys = collectAiKeys(bindings);
-  if (keys.length === 0) {
+  if (keys.length === 0 && !bindings.AI) {
     throw new HttpError(
       "Fitur AI sedang dalam konfigurasi. Coba lagi nanti atau isi deskripsi secara manual.",
       503,
@@ -445,7 +506,8 @@ export async function generateCopy(
 
   const user = await readSessionUser(request);
   const plan = activeTier(user ? { tier: user.tier, expiresAt: user.expiresAt } : null);
-  const limit = plan === "free" ? FREE_DAILY_LIMIT : PAID_DAILY_LIMIT;
+  const limit =
+    plan === "free" ? FREE_DAILY_LIMIT : plan === "pro" ? PRO_DAILY_LIMIT : PAID_DAILY_LIMIT;
 
   const db = await getDB();
   const day = jakartaDay();
@@ -455,7 +517,7 @@ export async function generateCopy(
     throw new HttpError(
       plan === "free"
         ? `Batas ${FREE_DAILY_LIMIT} kali racik AI untuk paket FREE sudah habis hari ini. Upgrade ke PRO atau SUPER PRO untuk akses penuh.`
-        : "Batas racik AI hari ini sudah habis. Coba lagi besok.",
+        : `Batas ${limit} kali racik AI untuk paket ${plan === "pro" ? "PRO" : "SUPER PRO"} sudah habis hari ini. Coba lagi besok.`,
       429,
     );
   }
@@ -467,7 +529,7 @@ export async function generateCopy(
     "Tulis bio dan promo untuk kartu nama digital bisnis ini.",
   ].join("\n");
 
-  const copy = await askGemini(keys, prompt);
+  const copy = await askGemini(keys, prompt, bindings.AI);
   await addUsed(db, quotaKey, day);
   return { ...copy, remaining: Math.max(0, limit - used - 1) };
 }

@@ -1,7 +1,6 @@
 import type { D1Database } from "./admin-d1";
 import {
   applyTierRules,
-  cardForPlan,
   DEMO_CARDS,
   freeSlug,
   LINK_TYPES,
@@ -14,7 +13,7 @@ import { type AppUser, readSessionUser, requireSessionUser } from "./auth.server
 import { isReservedSlug, sanitizeSlug, SLUG_PATTERN } from "./slugs";
 import { getDB, HttpError, jsonResponse, nowIso, readJsonBody } from "./d1";
 import { activeTier } from "./pricing";
-import { TIER_RULES, tierAllows, type Tier } from "./templates";
+import { TIER_ORDER, TIER_RULES, tierAllows, type Tier } from "./templates";
 
 function planOf(user: AppUser | null): Tier {
   return activeTier(user ? { tier: user.tier, expiresAt: user.expiresAt } : null);
@@ -249,16 +248,18 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
     existingExpires = info?.expires_at ?? null;
   }
 
-  const requestedTier: Tier = user
-    ? existing
-      ? existingTier
-      : card.tier === "pro" || card.tier === "superpro"
-        ? card.tier
-        : "free"
-    : "free";
+  // The owner's active plan decides the card tier, so an upgraded account edits and
+  // publishes its old FREE card as PRO/SUPER PRO with the full template, buttons and gallery.
+  const requestedTier: Tier = user ? plan : "free";
+  void existingTier;
   assertCardMedia(card, requestedTier);
   const finalCard = applyTierRules({ ...card, tier: requestedTier });
-  finalCard.expiresAt = existing ? existingExpires : null;
+  finalCard.tier = requestedTier;
+  finalCard.expiresAt = user
+    ? (user.expiresAt ?? existingExpires)
+    : existing
+      ? existingExpires
+      : null;
   const { data, images } = splitImages(finalCard);
 
   const ownerHasCard =
@@ -270,12 +271,8 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
         .first<{ n: number }>()
     )?.n !== 0;
 
-  if (user && plan === "free" && (existing || (createNew && ownerHasCard))) {
-    throw new HttpError(
-      "Kartu paket FREE terkunci setelah terbit dan tidak bisa diedit. Upgrade ke PRO atau SUPER PRO untuk mengubah kartu.",
-      403,
-    );
-  }
+  // Every tier, FREE included, may edit its own card; tier rules still limit its features.
+  void ownerHasCard;
 
   let slug: string;
   if (existing && SLUG_PATTERN.test(existing.slug)) {
@@ -443,6 +440,8 @@ interface PublicCardRow {
   status: string;
   plan_tier: string;
   plan_expires: string | null;
+  user_tier: string | null;
+  user_expires: string | null;
   owner_card_status: string | null;
   admin_card_status: string | null;
   blocked_email: string | null;
@@ -458,7 +457,8 @@ export async function loadPublicCard(slug: string): Promise<CardData | null> {
   const row = await db
     .prepare(
       `SELECT c.data, c.status, COALESCE(c.tier, 'free') AS plan_tier,
-        c.expires_at AS plan_expires, u.card_status AS owner_card_status,
+        c.expires_at AS plan_expires, u.tier AS user_tier, u.expires_at AS user_expires,
+        u.card_status AS owner_card_status,
         (SELECT a.status FROM admin_cards a
           WHERE a.card_link = '/' || c.slug OR a.card_link = '/k/' || c.slug ORDER BY a.created_at DESC LIMIT 1) AS admin_card_status,
         (SELECT b.email FROM admin_blocked_emails b WHERE b.email = u.email) AS blocked_email
@@ -489,13 +489,18 @@ export async function loadPublicCard(slug: string): Promise<CardData | null> {
     return null;
   }
 
-  const plan = activeTier({
+  const cardPlan = activeTier({
     tier: row.plan_tier as Tier,
     expiresAt: row.plan_expires,
   });
+  const userPlan = row.user_tier
+    ? activeTier({ tier: row.user_tier as Tier, expiresAt: row.user_expires })
+    : "free";
+  // The owner's live plan is never lower than the card row, so a paid upgrade shows at once.
+  const plan: Tier =
+    TIER_ORDER.indexOf(userPlan) >= TIER_ORDER.indexOf(cardPlan) ? userPlan : cardPlan;
   const images = await readImages(db, slug);
-  const card = parseStoredCard({ ...raw, ...images, slug });
-  return cardForPlan(card, plan);
+  return parseStoredCard({ ...raw, ...images, slug, tier: plan });
 }
 
 export async function myCardOf(user: AppUser): Promise<CardData | null> {
@@ -526,6 +531,7 @@ export async function myCardsOf(user: AppUser): Promise<CardData[]> {
       ...(parsed as Record<string, unknown>),
       ...images,
       slug: row.slug,
+      tier: planOf(user),
     });
     card.expiresAt = row.expires_at ?? null;
     cards.push(card);

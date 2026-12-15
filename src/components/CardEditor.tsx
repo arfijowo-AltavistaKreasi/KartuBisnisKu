@@ -1,5 +1,17 @@
-import { useEffect, useState } from "react";
-import { Camera, Check, Crop, Eye, Lock, Plus, Save, Trash2 } from "lucide-react";
+import { useEffect, useState, type ChangeEvent } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Camera,
+  Check,
+  Crop,
+  Eye,
+  ImagePlus,
+  Lock,
+  Plus,
+  Save,
+  Trash2,
+} from "lucide-react";
 import { BusinessCard } from "@/components/BusinessCard";
 import {
   Dialog,
@@ -28,6 +40,8 @@ import {
 } from "@/lib/cards";
 import {
   CUSTOM_AI_TEMPLATE_ID,
+  FONTS,
+  getTemplate,
   templatesFor,
   TIER_RULES,
   type CardTemplate,
@@ -119,8 +133,10 @@ export function TemplateTile({
 
 /** Edit form of a paid card: data, photo crop and buttons (including custom ones). */
 export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
-  const [card, setCard] = useState<CardData>(initial);
+  const [card, setCard] = useState<CardData>(() => applyTierRules({ ...initial, tier }));
   const [cropImage, setCropImage] = useState<string | null>(null);
+  const [galleryCropImage, setGalleryCropImage] = useState<string | null>(null);
+  const [galleryCropQueue, setGalleryCropQueue] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [slugInput, setSlugInput] = useState(initial.slug);
   const [slugTouched, setSlugTouched] = useState(false);
@@ -133,10 +149,10 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
   const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
-    setCard(initial);
+    setCard(applyTierRules({ ...initial, tier }));
     setSlugInput(initial.slug);
     setSlugTouched(false);
-  }, [initial]);
+  }, [initial, tier]);
 
   useEffect(() => {
     let active = true;
@@ -195,7 +211,31 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
   const removeLink = (index: number) =>
     setCard((current) => ({ ...current, links: current.links.filter((_, i) => i !== index) }));
 
-  const onPhoto = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const moveLink = (index: number, direction: -1 | 1) =>
+    setCard((current) => {
+      const target = index + direction;
+      if (target < 0 || target >= current.links.length) return current;
+      const links = [...current.links];
+      [links[index], links[target]] = [links[target]!, links[index]!];
+      return { ...current, links };
+    });
+
+  const onGallery = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    const room = rules.maxGalleryPhotos - card.gallery.length;
+    if (files.length > room) toast.info(`Maksimal ${rules.maxGalleryPhotos} foto.`);
+    const selected = files.slice(0, Math.max(room, 0));
+    if (selected.length === 0) return;
+    const reader = new FileReader();
+    reader.onload = () =>
+      setGalleryCropImage(typeof reader.result === "string" ? reader.result : null);
+    reader.onerror = () => toast.error("Foto tidak bisa dibaca. Coba foto lain.");
+    reader.readAsDataURL(selected[0]!);
+    setGalleryCropQueue(selected.slice(1));
+  };
+
+  const onPhoto = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
@@ -204,6 +244,9 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
     reader.onerror = () => toast.error("Foto tidak bisa dibaca. Coba foto lain.");
     reader.readAsDataURL(file);
   };
+
+  const template = getTemplate(card.templateId);
+  const galleryTitle = template.galleryTitle ?? "Galeri Foto";
 
   const save = async () => {
     if (!card.fullName.trim()) {
@@ -304,6 +347,68 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
           )}
         </div>
       </div>
+
+      {rules.maxGalleryPhotos > 0 && (
+        <div className="grid gap-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <Label className="text-sm font-medium">{galleryTitle}</Label>
+            <span className="text-sm tabular-nums text-muted-foreground">
+              {card.gallery.length}/{rules.maxGalleryPhotos}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {card.gallery.map((src, i) => (
+              <div
+                key={i}
+                className="relative aspect-square overflow-hidden rounded-xl border border-border"
+              >
+                <img
+                  src={src}
+                  alt={`Foto galeri ${i + 1}`}
+                  width={240}
+                  height={240}
+                  loading="lazy"
+                  decoding="async"
+                  className="size-full object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCard((c) => ({
+                      ...c,
+                      gallery: c.gallery.filter((_, j) => j !== i),
+                    }))
+                  }
+                  aria-label={`Hapus foto galeri ${i + 1}`}
+                  className="absolute right-1 top-1 flex size-7 items-center justify-center rounded-full bg-foreground/80 text-background"
+                >
+                  <Trash2 className="size-3.5" aria-hidden />
+                </button>
+              </div>
+            ))}
+            {card.gallery.length < rules.maxGalleryPhotos && (
+              <label
+                htmlFor="edit-gallery"
+                className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-input text-xs font-semibold text-muted-foreground hover:border-primary/50"
+              >
+                <ImagePlus className="size-5" aria-hidden />
+                Tambah
+              </label>
+            )}
+          </div>
+          <input
+            id="edit-gallery"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            multiple
+            onChange={onGallery}
+            className="sr-only"
+          />
+          <p className="text-xs text-muted-foreground">
+            Gunakan foto persegi (rasio 1:1) agar tampilan galeri rapi dan tidak terpotong.
+          </p>
+        </div>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
@@ -424,6 +529,75 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
         />
       </div>
 
+      <div className="grid gap-3">
+        <div>
+          <p className="text-sm font-bold uppercase tracking-wider text-foreground">Font</p>
+          <div
+            role="radiogroup"
+            aria-label="Pilih font"
+            className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"
+          >
+            {rules.fonts.map((id) => {
+              const f = FONTS[id];
+              const active = card.font === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => update({ font: id })}
+                  className={cn(
+                    "flex min-h-14 flex-col justify-center rounded-xl border-2 px-3 py-2 text-left transition-colors",
+                    active
+                      ? "border-primary bg-primary/5"
+                      : "border-border hover:border-primary/40",
+                  )}
+                >
+                  <span
+                    className="truncate text-lg leading-tight text-foreground"
+                    style={{ fontFamily: f.family }}
+                  >
+                    {f.label}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{f.hint}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div>
+          <p className="text-sm font-bold uppercase tracking-wider text-foreground">Warna tombol</p>
+          {rules.customButtonColor ? (
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <input
+                type="color"
+                aria-label="Warna tombol"
+                value={card.buttonColor || "#6B0F2A"}
+                onChange={(event) => update({ buttonColor: event.target.value })}
+                className="h-12 w-20 cursor-pointer rounded-md border border-input bg-background p-1"
+              />
+              <span className="text-sm text-muted-foreground">
+                {card.buttonColor ? card.buttonColor.toUpperCase() : "Mengikuti template"}
+              </span>
+              {card.buttonColor && (
+                <button
+                  type="button"
+                  onClick={() => update({ buttonColor: "" })}
+                  className="h-12 rounded-md px-3 text-sm font-semibold text-primary hover:bg-muted"
+                >
+                  Kembali ke warna template
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className="mt-2 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+              Warna tombol paket FREE mengikuti template. Paket PRO dan SUPER PRO bisa ganti warna.
+            </p>
+          )}
+        </div>
+      </div>
+
       <div className="grid gap-2">
         <div className="flex items-baseline justify-between gap-3">
           <p className="text-sm font-bold uppercase tracking-wider text-foreground">Tombol Link</p>
@@ -486,14 +660,34 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
                     </p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => removeLink(index)}
-                  aria-label={`Hapus tombol ${info.label}`}
-                  className="flex size-12 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
-                >
-                  <Trash2 className="size-5" aria-hidden />
-                </button>
+                <div className="flex shrink-0 flex-col gap-1">
+                  <button
+                    type="button"
+                    onClick={() => moveLink(index, -1)}
+                    disabled={index === 0}
+                    aria-label={`Naikkan tombol ${info.label}`}
+                    className="flex size-10 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-35"
+                  >
+                    <ArrowUp className="size-4" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveLink(index, 1)}
+                    disabled={index === card.links.length - 1}
+                    aria-label={`Turunkan tombol ${info.label}`}
+                    className="flex size-10 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-35"
+                  >
+                    <ArrowDown className="size-4" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeLink(index)}
+                    aria-label={`Hapus tombol ${info.label}`}
+                    className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
+                  >
+                    <Trash2 className="size-5" aria-hidden />
+                  </button>
+                </div>
               </li>
             );
           })}
@@ -589,10 +783,39 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
 
       <PhotoCropDialog
         image={cropImage}
+        shape="circle"
         onClose={() => setCropImage(null)}
         onSave={(photo) => {
           update({ photo });
           setCropImage(null);
+        }}
+      />
+
+      <PhotoCropDialog
+        image={galleryCropImage}
+        aspectRatio={rules.galleryAspectRatio}
+        shape="square"
+        onClose={() => {
+          setGalleryCropImage(null);
+          setGalleryCropQueue([]);
+        }}
+        onSave={(photo) => {
+          setCard((c) => ({
+            ...c,
+            gallery: [...c.gallery, photo].slice(0, rules.maxGalleryPhotos),
+          }));
+          setGalleryCropImage(null);
+          const next = galleryCropQueue[0];
+          if (next) {
+            setGalleryCropQueue((q) => q.slice(1));
+            const reader = new FileReader();
+            reader.onload = () =>
+              setGalleryCropImage(typeof reader.result === "string" ? reader.result : null);
+            reader.onerror = () => toast.error("Foto tidak bisa dibaca. Coba foto lain.");
+            reader.readAsDataURL(next);
+          } else {
+            setGalleryCropQueue([]);
+          }
         }}
       />
     </section>

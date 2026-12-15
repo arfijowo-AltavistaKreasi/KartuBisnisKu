@@ -15,7 +15,12 @@ async function aiReady(): Promise<boolean> {
       env.GEMINI_API_KEY ||
       env.KartuBisnisKu_2 ||
       env.KartuBisnisKu_3 ||
-      env.KartuBisnisKu_4,
+      env.KartuBisnisKu_4 ||
+      env.GROQ_API_KEY ||
+      env.Groq_API_Key ||
+      env.OPENROUTER_API_KEY ||
+      env.NVIDIA_API_KEY ||
+      env.AI,
     );
   } catch {
     return false;
