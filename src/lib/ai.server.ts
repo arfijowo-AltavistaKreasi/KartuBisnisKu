@@ -5,7 +5,14 @@ import type { WorkerBindings } from "./d1";
 import { activeTier } from "./pricing";
 import { DESCRIPTION_MAX, readableOn } from "./cards";
 import { customThemeSchema } from "./card-schema";
-import { BUTTON_RADII, normalizeCustomTheme, type CustomTheme } from "./templates";
+import {
+  BUTTON_RADII,
+  EMPTY_CUSTOM_THEME,
+  FONTS,
+  normalizeCustomTheme,
+  type CustomTheme,
+  type FontId,
+} from "./templates";
 
 /** Model used first for the AI helpers. */
 const GEMINI_MODEL = "gemini-2.5-flash";
@@ -42,6 +49,11 @@ function collectAiKeys(bindings: WorkerBindings): string[] {
     });
 }
 
+/** True when at least one AI provider (API key or Workers AI binding) is configured. */
+export function hasAiConfig(bindings: WorkerBindings): boolean {
+  return collectAiKeys(bindings).length > 0 || Boolean(bindings.AI);
+}
+
 export const AI_TONES = ["Santai", "Profesional", "Persuasif"] as const;
 export type AiTone = (typeof AI_TONES)[number];
 
@@ -73,15 +85,27 @@ async function geminiRequest(
   let status = 0;
   let detail = "";
   for (const model of GEMINI_MODELS) {
+    // 2.5 models think before answering by default; the short JSON answer needs no thinking
+    // budget, and spending it here can leave the text cut off or empty.
+    const payload = model.startsWith("gemini-2.5")
+      ? {
+          ...body,
+          generationConfig: {
+            ...(body["generationConfig"] as Record<string, unknown> | undefined),
+            thinkingConfig: { thinkingBudget: 0 },
+          },
+        }
+      : body;
     const response = await fetch(`${GEMINI_URL(model)}?key=${encodeURIComponent(apiKey)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify(payload),
     });
     if (response.ok) return (await response.json()) as GeminiResponse;
     status = response.status;
     detail = await response.text().catch(() => "");
-    if (status !== 404) break;
+    // A model may be missing or at its rate limit while another model still works.
+    if (status !== 404 && status !== 429 && status < 500) break;
   }
   console.error("Gemini request failed", status, detail.slice(0, 300));
   throw geminiFailure(status);
@@ -102,7 +126,7 @@ function geminiFailure(status: number): HttpError {
     );
   }
   if (status === 429) {
-    return new HttpError("Kuota AI hari ini habis. Coba lagi besok.", 429);
+    return new HttpError("Layanan AI sedang mencapai batas. Coba lagi beberapa saat lagi.", 429);
   }
   return new HttpError(`Fitur AI sedang sibuk (kode ${status}). Coba lagi sebentar lagi.`, 502);
 }
@@ -119,25 +143,94 @@ function countKeyOf(userId: string | null, request: Request): string {
   return `ip:${ip.split(",")[0]?.trim() || "unknown"}`;
 }
 
-async function readUsed(db: D1Database, key: string, day: string): Promise<number> {
-  const row = await db
-    .prepare("SELECT count FROM ai_copy_usage WHERE key = ? AND day = ?")
-    .bind(key, day)
-    .first<{ count: number }>();
-  return Number(row?.count ?? 0);
+interface UsageColumn {
+  name: string;
+  type: string;
+  notnull: number;
+  dflt_value: string | null;
 }
 
+/** A value for an extra legacy NOT NULL column that our INSERT does not know about. */
+function defaultValueFor(column: UsageColumn, now: string): string | number {
+  const type = String(column.type ?? "").toUpperCase();
+  if (type.includes("INT") || type.includes("REAL") || type.includes("NUM")) return 0;
+  if (/(_at|date|time)$/i.test(column.name)) return now;
+  return "";
+}
+
+async function readUsed(db: D1Database, key: string, day: string): Promise<number> {
+  try {
+    const row = await db
+      .prepare("SELECT count FROM ai_copy_usage WHERE key = ? AND day = ?")
+      .bind(key, day)
+      .first<{ count: number }>();
+    return Number(row?.count ?? 0);
+  } catch (error) {
+    console.error("AI usage read failed", error);
+    return 0;
+  }
+}
+
+/**
+ * Adds one use to the daily counter. The insert reads the live table columns and fills any
+ * extra NOT NULL column, so an older ai_copy_usage table can never block the AI feature.
+ */
 async function addUsed(db: D1Database, key: string, day: string): Promise<void> {
-  // UPDATE then INSERT instead of ON CONFLICT: an older table may have no unique key.
-  const updated = await db
-    .prepare("UPDATE ai_copy_usage SET count = count + 1, updated_at = ? WHERE key = ? AND day = ?")
-    .bind(nowIso(), key, day)
-    .run();
-  if (Number(updated.meta?.changes ?? 0) > 0) return;
-  await db
-    .prepare("INSERT INTO ai_copy_usage (key, day, count, updated_at) VALUES (?, ?, 1, ?)")
-    .bind(key, day, nowIso())
-    .run();
+  const now = nowIso();
+  try {
+    // UPDATE then INSERT instead of ON CONFLICT: an older table may have no unique key.
+    const updated = await db
+      .prepare(
+        "UPDATE ai_copy_usage SET count = count + 1, updated_at = ? WHERE key = ? AND day = ?",
+      )
+      .bind(now, key, day)
+      .run();
+    if (Number(updated.meta?.changes ?? 0) > 0) return;
+
+    let extras: UsageColumn[] = [];
+    try {
+      const info = await db.prepare("PRAGMA table_info(ai_copy_usage)").all<UsageColumn>();
+      const known = new Set(["key", "day", "count", "updated_at"]);
+      extras = (info.results ?? []).filter(
+        (column) =>
+          /^[A-Za-z_][A-Za-z0-9_]*$/.test(String(column.name)) &&
+          !known.has(String(column.name)) &&
+          Number(column.notnull) === 1 &&
+          column.dflt_value === null,
+      );
+    } catch {
+      extras = [];
+    }
+
+    const columns = ["key", "day", "count", "updated_at", ...extras.map((c) => c.name)];
+    const values: (string | number)[] = [
+      key,
+      day,
+      1,
+      now,
+      ...extras.map((column) => defaultValueFor(column, now)),
+    ];
+    try {
+      await db
+        .prepare(
+          `INSERT INTO ai_copy_usage (${columns.map((name) => `"${name}"`).join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+        )
+        .bind(...values)
+        .run();
+    } catch (error) {
+      // A concurrent request may have created the row; try the counter update once more.
+      console.error("AI usage insert retry", error);
+      await db
+        .prepare(
+          "UPDATE ai_copy_usage SET count = count + 1, updated_at = ? WHERE key = ? AND day = ?",
+        )
+        .bind(now, key, day)
+        .run();
+    }
+  } catch (error) {
+    // Counting must never block an AI answer that was already generated.
+    console.error("AI usage update failed", error);
+  }
 }
 
 function clean(text: string, max: number): string {
@@ -251,7 +344,7 @@ async function openAiCompatibleText(
     throw new HttpError(`Kunci AI ditolak (kode ${status}). Minta admin memeriksa secret.`, 503);
   }
   if (status === 429) {
-    throw new HttpError("Kuota AI hari ini habis. Coba lagi besok.", 429);
+    throw new HttpError("Layanan AI sedang mencapai batas. Coba lagi beberapa saat lagi.", 429);
   }
   throw new HttpError(`Fitur AI sedang sibuk (kode ${status}). Coba lagi sebentar lagi.`, 502);
 }
@@ -385,19 +478,66 @@ const THEME_SYSTEM_INSTRUCTION = [
   "Gradien hanya boleh memakai linear-gradient dengan warna hex, derajat, dan persen. Jangan pakai url(), gambar, atau tanda kutip.",
 ].join("\n");
 
+const FONT_ALIASES: Record<string, FontId> = {
+  poppins: "poppins",
+  playfair: "playfair",
+  playfairdisplay: "playfair",
+  montserrat: "montserrat",
+  greatvibes: "greatvibes",
+  "great vibes": "greatvibes",
+  oswald: "oswald",
+};
+
+/** Coerces the usual model spelling variants into the exact values the theme schema accepts. */
+function normalizeThemeInput(parsed: unknown): Record<string, unknown> {
+  const raw = (typeof parsed === "object" && parsed !== null ? parsed : {}) as Record<
+    string,
+    unknown
+  >;
+  const text = (key: string): string | undefined => {
+    const value = raw[key];
+    return typeof value === "string" && value.trim() ? value.trim() : undefined;
+  };
+  const rawFont = (text("fontFamily") ?? "").toLowerCase().replace(/[_-]+/g, " ");
+  const fontFamily =
+    FONT_ALIASES[rawFont] ??
+    FONT_ALIASES[rawFont.replace(/\s+/g, "")] ??
+    (rawFont in FONTS ? (rawFont as FontId) : EMPTY_CUSTOM_THEME.fontFamily);
+  const rawRadius = (text("buttonRadius") ?? "").toLowerCase();
+  const buttonRadius =
+    BUTTON_RADII.find((value) => value === rawRadius) ??
+    (/(full|pill|bulat penuh)/.test(rawRadius)
+      ? "rounded-full"
+      : /(lg|kotak|square|kecil)/.test(rawRadius)
+        ? "rounded-lg"
+        : EMPTY_CUSTOM_THEME.buttonRadius);
+  return {
+    themeName: (text("themeName") ?? EMPTY_CUSTOM_THEME.themeName).slice(0, 30),
+    cardBg: text("cardBg") ?? EMPTY_CUSTOM_THEME.cardBg,
+    bannerBg: text("bannerBg") ?? text("cardBg") ?? EMPTY_CUSTOM_THEME.bannerBg,
+    textPrimary: text("textPrimary") ?? EMPTY_CUSTOM_THEME.textPrimary,
+    textSecondary: text("textSecondary") ?? EMPTY_CUSTOM_THEME.textSecondary,
+    buttonBg: text("buttonBg") ?? EMPTY_CUSTOM_THEME.buttonBg,
+    buttonText: text("buttonText") ?? EMPTY_CUSTOM_THEME.buttonText,
+    buttonRadius,
+    fontFamily,
+  };
+}
+
 function parseTheme(raw: string): CustomTheme {
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("Gemini tidak mengembalikan JSON.");
+  const text = raw.replace(/```(?:json)?/gi, "").trim();
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("AI tidak mengembalikan JSON.");
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw.slice(start, end + 1));
+    parsed = JSON.parse(text.slice(start, end + 1));
   } catch {
     throw new Error("JSON tidak valid.");
   }
-  const result = customThemeSchema.safeParse(parsed);
+  const result = customThemeSchema.safeParse(normalizeThemeInput(parsed));
   if (!result.success) {
-    console.error("Gemini theme failed validation", result.error.issues.slice(0, 3));
+    console.error("AI theme failed validation", result.error.issues.slice(0, 3));
     throw new Error("Tema tidak lolos validasi.");
   }
   const theme = normalizeCustomTheme(result.data);
@@ -450,7 +590,7 @@ export async function generateCustomTemplate(
 
   const bindings = await workerBindings();
   const keys = collectAiKeys(bindings);
-  if (keys.length === 0 && !bindings.AI) {
+  if (!hasAiConfig(bindings)) {
     throw new HttpError(
       "Fitur AI sedang dalam konfigurasi. Coba lagi nanti atau pakai template bawaan.",
       503,
@@ -459,8 +599,14 @@ export async function generateCustomTemplate(
 
   const style = readText(body, "promptGaya").slice(0, 400);
   const business = readText(body, "namaBisnis").slice(0, 120) || "bisnis saya";
+  const pekerjaan =
+    readText(body, "pekerjaan").slice(0, 120) || readText(body, "bidangUsaha").slice(0, 120);
+  const deskripsi = readText(body, "deskripsiSaatIni").slice(0, DESCRIPTION_MAX);
   if (style.length < 3) {
-    throw new HttpError("Tulis dulu gaya desain yang kamu inginkan.", 400);
+    throw new HttpError(
+      "Tuliskan suasana atau warna yang kamu inginkan, contoh: 'Elegan hitam emas untuk bengkel motor' atau 'Pastel cerah untuk toko kue'.",
+      400,
+    );
   }
 
   const db = await getDB();
@@ -473,13 +619,35 @@ export async function generateCustomTemplate(
 
   const prompt = [
     `Nama bisnis: ${business}`,
-    `Gaya desain yang diminta pemilik: ${style}`,
+    pekerjaan ? `Jenis usaha/pekerjaan: ${pekerjaan}` : "Jenis usaha/pekerjaan: tidak disebutkan",
+    deskripsi ? `Deskripsi bisnis saat ini: ${deskripsi}` : "",
+    `Suasana, warna, dan gaya desain yang diminta pemilik: ${style}`,
     "Buat satu tema kartu yang aman, kontras, dan sesuai gaya tersebut.",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   const customTheme = await askGeminiTheme(keys, prompt, bindings.AI);
   await addUsed(db, quotaKey, day);
   return { customTheme, remaining: Math.max(0, PAID_DAILY_LIMIT - used - 1) };
+}
+
+/** Reads the first non-empty text field of a list of accepted payload names. */
+function readAnyText(body: Record<string, unknown>, keys: string[]): string {
+  for (const key of keys) {
+    const value = readText(body, key);
+    if (value) return value;
+  }
+  return "";
+}
+
+/** Maps the `gayaBahasa`/`tone` value (old or new spelling) to a supported tone. */
+function normalizeTone(value: string): AiTone {
+  const lower = value.trim().toLowerCase();
+  if (!lower) return "Santai";
+  if (lower.includes("promo") || lower.includes("persuas")) return "Persuasif";
+  if (lower.includes("profesional") || lower.includes("resmi")) return "Profesional";
+  return "Santai";
 }
 
 /** Writes a bio and a promo for a card, within the daily limit of the caller's plan. */
@@ -489,20 +657,28 @@ export async function generateCopy(
 ): Promise<AiCopyResult> {
   const bindings = await workerBindings();
   const keys = collectAiKeys(bindings);
-  if (keys.length === 0 && !bindings.AI) {
+  if (!hasAiConfig(bindings)) {
     throw new HttpError(
       "Fitur AI sedang dalam konfigurasi. Coba lagi nanti atau isi deskripsi secara manual.",
       503,
     );
   }
 
-  const business = readText(body, "namaBisnis").slice(0, 120);
-  const field = readText(body, "bidangUsaha").slice(0, 120);
-  const toneInput = readText(body, "tone");
-  const tone = (AI_TONES as readonly string[]).includes(toneInput)
-    ? (toneInput as AiTone)
-    : "Santai";
-  if (!business) throw new HttpError("Isi Nama Bisnis dulu supaya AI bisa meracik.", 400);
+  const namaProfil = readAnyText(body, ["namaProfil", "namaPemilik", "fullName"]).slice(0, 120);
+  const business = readAnyText(body, ["namaBisnis", "businessName"]).slice(0, 120);
+  const field = readAnyText(body, ["pekerjaan", "bidangUsaha", "role"]).slice(0, 120);
+  const jamBuka = readAnyText(body, ["jamBuka", "hours"]).slice(0, 120);
+  const deskripsiLama = readAnyText(body, ["deskripsiSaatIni", "deskripsi", "description"]).slice(
+    0,
+    DESCRIPTION_MAX,
+  );
+  const tone = normalizeTone(readAnyText(body, ["gayaBahasa", "tone"]));
+  if (!namaProfil && !business && !field) {
+    throw new HttpError(
+      "Lengkapi minimal Nama Usaha atau Pekerjaan/Jenis Usaha terlebih dahulu agar AI bisa meracik deskripsi yang pas untukmu.",
+      400,
+    );
+  }
 
   const user = await readSessionUser(request);
   const plan = activeTier(user ? { tier: user.tier, expiresAt: user.expiresAt } : null);
@@ -523,10 +699,16 @@ export async function generateCopy(
   }
 
   const prompt = [
-    `Nama bisnis: ${business}`,
-    field ? `Bidang usaha: ${field}` : "Bidang usaha: tidak disebutkan",
+    `Nama profil/pemilik: ${namaProfil || "tidak disebutkan"}`,
+    `Nama bisnis: ${business || "tidak disebutkan"}`,
+    `Pekerjaan/jenis usaha: ${field || "tidak disebutkan"}`,
+    `Jam buka: ${jamBuka || "tidak disebutkan"}`,
+    `Deskripsi saat ini: ${deskripsiLama || "belum ada"}`,
     `Gaya bahasa: ${tone}`,
-    "Tulis bio dan promo untuk kartu nama digital bisnis ini.",
+    "Tulis bio (deskripsi singkat usaha) dan promo untuk kartu nama digital bisnis ini.",
+    deskripsiLama
+      ? "Rapikan dan tingkatkan deskripsi saat ini, tetap singkat dan maksimal 150 karakter."
+      : "Buat deskripsi singkat yang menjual, maksimal 150 karakter.",
   ].join("\n");
 
   const copy = await askGemini(keys, prompt, bindings.AI);

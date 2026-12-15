@@ -101,7 +101,14 @@ function systemErrorDetail(error: unknown): { message: string; status: number } 
       status: 503,
     };
   }
-  if (/NOT NULL constraint failed/i.test(detail) || /SQLITE_CONSTRAINT/i.test(detail)) {
+  const notNull = /NOT NULL constraint failed:\s*([\w.]+)/i.exec(detail);
+  if (notNull) {
+    return {
+      message: `Data belum lengkap: kolom ${notNull[1]} wajib diisi. Coba lagi ya.`,
+      status: 400,
+    };
+  }
+  if (/SQLITE_CONSTRAINT/i.test(detail)) {
     return {
       message: "Data pesanan belum lengkap. Coba lagi ya.",
       status: 400,

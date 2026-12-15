@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { hasAiConfig } from "@/lib/ai.server";
 import { founderSlotsUsed } from "@/lib/auth.server";
 import { jsonResponse, workerBindings } from "@/lib/d1";
 import { FOUNDER_SLOTS } from "@/lib/templates";
@@ -10,18 +11,7 @@ const DEFAULT_META = { founderSlotsUsed: 0, founderSlotsTotal: FOUNDER_SLOTS, ai
 async function aiReady(): Promise<boolean> {
   try {
     const env = await workerBindings();
-    return Boolean(
-      env.Gemini_API_Key_New ||
-      env.GEMINI_API_KEY ||
-      env.KartuBisnisKu_2 ||
-      env.KartuBisnisKu_3 ||
-      env.KartuBisnisKu_4 ||
-      env.GROQ_API_KEY ||
-      env.Groq_API_Key ||
-      env.OPENROUTER_API_KEY ||
-      env.NVIDIA_API_KEY ||
-      env.AI,
-    );
+    return hasAiConfig(env);
   } catch {
     return false;
   }
@@ -41,7 +31,8 @@ export const Route = createFileRoute("/api/public/meta")({
         } catch (error) {
           // A visitor must never see a failed request for public price data.
           console.error("Founder slot count unavailable", error);
-          return jsonResponse(DEFAULT_META);
+          // Keep the AI status accurate even when the Founder count query fails.
+          return jsonResponse({ ...DEFAULT_META, aiEnabled: await aiReady() });
         }
       },
     },

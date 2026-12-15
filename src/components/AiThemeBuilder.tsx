@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Lock, Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { postJson } from "@/lib/api";
 import { useAiEnabled } from "@/lib/membership";
 import { BUTTON_RADII, type CustomTheme, type Tier } from "@/lib/templates";
@@ -23,10 +24,17 @@ const QUICK_PROMPTS: { label: string; prompt: string }[] = [
   },
 ];
 
+export const AI_THEME_EMPTY_BRIEF_MESSAGE =
+  "Tuliskan suasana atau warna yang kamu inginkan, contoh: 'Elegan hitam emas untuk bengkel motor' atau 'Pastel cerah untuk toko kue'.";
+
 interface Props {
   /** The user's active plan; only SUPER PRO may generate. */
   tier: Tier;
   businessName: string;
+  /** Job or type of business, used as extra context for the AI theme. */
+  pekerjaan?: string;
+  /** Current description, used as extra context for the AI theme. */
+  deskripsiSaatIni?: string;
   theme: CustomTheme;
   /** True when the card currently uses the AI theme. */
   selected: boolean;
@@ -39,6 +47,8 @@ interface Props {
 export function AiThemeBuilder({
   tier,
   businessName,
+  pekerjaan = "",
+  deskripsiSaatIni = "",
   theme,
   selected,
   onApply,
@@ -49,31 +59,42 @@ export function AiThemeBuilder({
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [isError, setIsError] = useState(false);
   const unlocked = tier === "superpro";
   const aiEnabled = useAiEnabled();
   const aiOff = aiEnabled === false;
 
   const generate = async () => {
     if (aiOff) {
+      setIsError(true);
       setMessage("Fitur AI belum aktif di server. Minta admin menambah secret GEMINI_API_KEY.");
       return;
     }
     if (prompt.trim().length < 3) {
-      setMessage("Tulis dulu gaya desain yang kamu inginkan.");
+      setIsError(true);
+      setMessage(AI_THEME_EMPTY_BRIEF_MESSAGE);
       return;
     }
     setLoading(true);
     setMessage(null);
+    setIsError(false);
     try {
       const result = await postJson<{ customTheme: CustomTheme; remaining: number }>(
         "/api/ai/custom-template",
-        { promptGaya: prompt.trim(), namaBisnis: businessName.trim() },
+        {
+          promptGaya: prompt.trim(),
+          namaBisnis: businessName.trim(),
+          pekerjaan: pekerjaan.trim(),
+          deskripsiSaatIni: deskripsiSaatIni.trim(),
+        },
       );
       onApply(result.customTheme);
       setMessage(
-        `Tema "${result.customTheme.themeName}" terapkan ke kartu. Sisa kuota AI hari ini: ${result.remaining}.`,
+        `Tema "${result.customTheme.themeName}" diterapkan ke kartu dan Live Preview. Sisa kuota AI hari ini: ${result.remaining}.`,
       );
+      toast.success(`Tema AI "${result.customTheme.themeName}" berhasil diterapkan!`);
     } catch (error) {
+      setIsError(true);
       setMessage(
         error instanceof Error ? error.message : "Fitur AI belum bisa dipakai sekarang. Coba lagi.",
       );
@@ -203,7 +224,13 @@ export function AiThemeBuilder({
             batas harian paket SUPER PRO (30x/hari, dibagi dengan Racik Bio &amp; Promo AI).
           </p>
           {message && (
-            <p role="status" className="text-xs font-medium text-zinc-700">
+            <p
+              role={isError ? "alert" : "status"}
+              className={cn(
+                "rounded-lg px-2 py-1.5 text-xs font-medium",
+                isError ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700",
+              )}
+            >
               {message}
             </p>
           )}

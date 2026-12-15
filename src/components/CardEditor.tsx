@@ -306,6 +306,8 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
           className="pt-1"
           tier={tier}
           businessName={card.businessName || card.fullName}
+          pekerjaan={card.role}
+          deskripsiSaatIni={card.description}
           theme={card.customTheme}
           selected={card.templateId === CUSTOM_AI_TEMPLATE_ID}
           onApply={(theme) => update({ templateId: CUSTOM_AI_TEMPLATE_ID, customTheme: theme })}
@@ -518,8 +520,11 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
         <AiCopyBlock
           className="sm:col-span-2"
           tier={tier}
-          businessName={card.businessName || card.fullName}
-          bidangUsaha={card.role}
+          namaProfil={card.fullName}
+          namaBisnis={card.businessName}
+          pekerjaan={card.role}
+          jamBuka={card.hours}
+          deskripsiSaatIni={card.description}
           onApply={(copy) =>
             update({
               description: copy.bio.slice(0, DESCRIPTION_MAX),
