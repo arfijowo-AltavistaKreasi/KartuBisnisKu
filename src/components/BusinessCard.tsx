@@ -242,8 +242,10 @@ export function BusinessCard({
             <img
               src={card.photo}
               alt={`Foto profil ${card.fullName || card.businessName}`}
-              width={288}
-              height={288}
+              width={160}
+              height={160}
+              loading={preview ? "lazy" : "eager"}
+              decoding="async"
               className="size-full object-cover"
             />
           ) : (
@@ -455,9 +457,10 @@ export function BusinessCard({
                   key={i}
                   src={src}
                   alt={`${galleryTitle} ${i + 1}`}
-                  width={wideGallery ? 1200 : 480}
-                  height={wideGallery ? 675 : 480}
+                  width={wideGallery ? 1200 : 240}
+                  height={wideGallery ? 675 : 240}
                   loading="lazy"
+                  decoding="async"
                   className={cn(
                     "w-full border object-cover",
                     wideGallery ? "aspect-[16/9]" : "aspect-square",

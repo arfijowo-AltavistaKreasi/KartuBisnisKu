@@ -13,6 +13,12 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 
+const GOOGLE_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;700;800&family=Space+Grotesk:wght@500;600;700&family=Playfair+Display:wght@500;600;700&family=Poppins:wght@400;500;600;700;800&family=Montserrat:wght@400;500;600;700;800&family=Great+Vibes&family=Oswald:wght@400;500;600;700&family=Press+Start+2P&display=swap";
+
+/** Switches the preloaded font stylesheet to apply without blocking first paint. */
+const ACTIVATE_GOOGLE_FONTS = `(function(){var l=document.getElementById("google-fonts-style");if(!l)return;var apply=function(){if(l.rel!=="stylesheet")l.rel="stylesheet";};if(l.sheet){apply();return;}l.addEventListener("load",apply);try{var e=performance.getEntriesByName(l.href);if(e.length&&e[e.length-1].responseEnd>0)apply();}catch(_){}window.addEventListener("load",apply,{once:true});})();`;
+
 function NotFoundComponent() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -111,10 +117,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;700;800&family=Space+Grotesk:wght@500;600;700&family=Playfair+Display:wght@500;600;700&family=Poppins:wght@400;500;600;700;800&family=Montserrat:wght@400;500;600;700;800&family=Great+Vibes&family=Oswald:wght@400;500;600;700&family=Press+Start+2P&display=swap",
+        rel: "preload",
+        as: "style",
+        href: GOOGLE_FONTS_URL,
+        id: "google-fonts-style",
       },
     ],
+    scripts: [{ children: ACTIVATE_GOOGLE_FONTS }],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -127,6 +136,9 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang="id">
       <head>
         <HeadContent />
+        <noscript>
+          <link rel="stylesheet" href={GOOGLE_FONTS_URL} />
+        </noscript>
       </head>
       <body>
         {children}

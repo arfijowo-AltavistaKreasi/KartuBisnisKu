@@ -84,7 +84,7 @@ export function PromoCountdown({ className }: { className?: string }) {
     return (
       <p
         className={cn(
-          "rounded-xl bg-muted px-3 py-2 text-sm font-semibold text-foreground",
+          "min-h-[108px] rounded-xl bg-muted px-3 py-2 text-sm font-semibold text-foreground",
           className,
         )}
       >
@@ -103,7 +103,7 @@ export function PromoCountdown({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "rounded-2xl border border-black/[0.06] bg-white p-3 shadow-[0_2px_12px_rgba(0,0,0,0.04)]",
+        "min-h-[108px] rounded-2xl border border-black/[0.06] bg-white p-3 shadow-[0_2px_12px_rgba(0,0,0,0.04)]",
         className,
       )}
     >

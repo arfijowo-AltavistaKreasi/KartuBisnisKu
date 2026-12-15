@@ -130,15 +130,15 @@ function Index() {
       <SiteHeader />
       <main>
         <section className="mx-auto max-w-3xl px-5 pb-12 pt-12 text-center sm:pt-16">
-          <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-black/[0.06] bg-white px-4 py-1.5 text-xs font-semibold text-zinc-600 shadow-xs">
+          <p className="mx-auto inline-flex min-h-[36px] items-center gap-2 rounded-full border border-black/[0.06] bg-white px-4 py-1.5 text-xs font-semibold text-zinc-600 shadow-xs min-[390px]:min-h-[23px] sm:min-h-[27px] lg:min-h-[30px]">
             <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
             Kartu Nama Digital untuk UMKM, Bisnis, dan Jasa Freelance Indonesia.
           </p>
-          <h1 className="mt-6 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-zinc-900 sm:text-5xl">
+          <h1 className="mt-6 min-h-[122px] text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-zinc-900 min-[360px]:min-h-[91px] sm:min-h-[141px] lg:min-h-[156px]">
             Kartu Nama Digital <span className="text-emerald-700">asli Indonesia</span> dengan Link
             in Bio dan QR Code.
           </h1>
-          <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-zinc-500 sm:text-lg">
+          <p className="mx-auto mt-5 min-h-[61px] max-w-xl text-pretty text-base leading-relaxed text-zinc-500 sm:min-h-[80px] sm:text-lg lg:min-h-[88px]">
             Ganti kartu nama kertas dengan KartuBisnisKu.
             <br />
             Pelanggan bisa langsung Chat WA, Lihat Katalog, Lihat Lokasi, dan Simpan Kontakmu dalam
