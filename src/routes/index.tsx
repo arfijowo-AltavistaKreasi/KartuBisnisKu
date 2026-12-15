@@ -88,7 +88,7 @@ const BENEFITS = [
 const FAQ: { q: string; a: string }[] = [
   {
     q: "Apa itu KartuBisnisKu?",
-    a: "Kartu nama digital berbasis web dari AltavistaKreasi yang memudahkan pelanggan menghubungi WhatsApp, melihat lokasi Maps, mengecek katalog/sosmed, hingga menyimpan kontak bisnismu dalam satu klik tanpa perlu install aplikasi.",
+    a: "Kartu Nama Digital asli Indonesia, produk dari AltavistaKreasi, yang berfungsi menggantikan Kartu Nama model lama. Berfungsi untuk memudahkan pelanggan menghubungi WhatsApp & Sosmed, melihat lokasi Maps, mengecek Katalog Produk, hingga menyimpan Kontak Bisnis dalam satu klik, proses pembuatan kartu digital tidak sampai 10 menit, dan tidak perlu install aplikasi.",
   },
   {
     q: "Apakah paket FREE benar-benar gratis selamanya?",
@@ -135,7 +135,8 @@ function Index() {
             Kartu Nama Digital untuk UMKM, Bisnis, dan Jasa Freelance Indonesia.
           </p>
           <h1 className="mt-6 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-zinc-900 sm:text-5xl">
-            Kartu Nama Digital untuk <span className="text-emerald-700">Bisnis Indonesia</span>
+            Kartu Nama Digital <span className="text-emerald-700">asli Indonesia</span> dengan Link
+            in Bio dan QR Code.
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-zinc-500 sm:text-lg">
             Ganti kartu nama kertas dengan KartuBisnisKu.
@@ -273,9 +274,10 @@ function Index() {
               Pilih Paket Sesuai Kebutuhanmu
             </h2>
             <p className="mx-auto mt-2 max-w-2xl text-sm text-zinc-500 sm:text-base">
-              Mulai gratis selamanya, lalu naik ke PRO atau SUPER PRO saat bisnismu butuh lebih
-              sampai 10 tombol dan 19 template. QR Code Khusus yang Bisa Diubah Isinya Kapan Saja
-              hanya di SUPER PRO.
+              Kalau Anda ingin yang praktis &amp; Gratis Selamanya, pilih Paket FREE.
+              <br />
+              Kalau Anda butuh Kartu Nama Digital yang lebih komplit dan fleksibel, bisa upgrade
+              paket PRO atau SUPER PRO yang dilengkapi dengan QR Code.
             </p>
           </div>
 
