@@ -4,6 +4,7 @@ import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { handleAdminWorkerRequest } from "./lib/admin-worker";
 import { captureWorkerEnv } from "./lib/d1";
+import { handlePublicCardRequest } from "./lib/public-card.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -54,6 +55,11 @@ export default {
     try {
       // Keep the DB binding and secrets for the API routes that run later.
       captureWorkerEnv(env);
+
+      // Public card pages (GET /[slug]) are rendered as small SSR HTML without the
+      // editor JS bundle or an external stylesheet.
+      const publicCardResponse = await handlePublicCardRequest(request);
+      if (publicCardResponse) return publicCardResponse;
 
       const adminResponse = await handleAdminWorkerRequest(request, env);
       if (adminResponse) return adminResponse;

@@ -13,6 +13,14 @@ import { type AppUser, readSessionUser, requireSessionUser } from "./auth.server
 import { isReservedSlug, sanitizeSlug, SLUG_PATTERN } from "./slugs";
 import { getDB, HttpError, jsonResponse, nowIso, readJsonBody } from "./d1";
 import { activeTier } from "./pricing";
+import {
+  attachMediaToCard,
+  isDataImage,
+  migrateLegacyCardData,
+  pruneCardMedia,
+  storeCardMedia,
+  storeMediaSrc,
+} from "./media.server";
 import { TIER_ORDER, TIER_RULES, tierAllows, type Tier } from "./templates";
 
 function planOf(user: AppUser | null): Tier {
@@ -53,14 +61,17 @@ function assertCardMedia(card: CardData, planTier: Tier): void {
   }
 }
 
-/** Cards keep their photos in card_images so no single SQL statement gets too big. */
+/**
+ * Photos already live in card_media; the card keeps only their /api/media/[id] paths.
+ * card_images mirrors the same paths per slot so old rows keep working.
+ */
 function splitImages(card: CardData): { data: CardData; images: [string, string][] } {
   const images: [string, string][] = [];
   if (card.photo) images.push(["photo", card.photo]);
   card.gallery.forEach((src, index) => {
     if (src) images.push([`gallery-${index}`, src]);
   });
-  return { data: { ...card, photo: "", gallery: [] }, images };
+  return { data: card, images };
 }
 
 async function writeImages(
@@ -90,10 +101,26 @@ async function readImages(
   let photo = "";
   const gallery: string[] = [];
   for (const row of rows.results ?? []) {
-    if (row.slot === "photo") photo = row.data;
+    let data = row.data;
+    // Auto-migration: an old photo row with an inline data URL moves to card_media.
+    if (isDataImage(data)) {
+      const stored = await storeMediaSrc(db, slug, data);
+      if (stored.src && stored.src !== data) {
+        data = stored.src;
+        try {
+          await db
+            .prepare("UPDATE card_images SET data = ? WHERE slug = ? AND slot = ?")
+            .bind(data, slug, row.slot)
+            .run();
+        } catch (error) {
+          console.warn("Legacy card image update skipped:", error);
+        }
+      }
+    }
+    if (row.slot === "photo") photo = data;
     else if (row.slot.startsWith("gallery-")) {
       const index = Number(row.slot.slice("gallery-".length));
-      if (Number.isInteger(index) && index >= 0) gallery[index] = row.data;
+      if (Number.isInteger(index) && index >= 0) gallery[index] = data;
     }
   }
   return { photo, gallery: gallery.filter(Boolean) };
@@ -260,7 +287,13 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
     : existing
       ? existingExpires
       : null;
-  const { data, images } = splitImages(finalCard);
+  // Every uploaded photo moves to card_media; the card keeps only /api/media/[id] paths.
+  const {
+    card: mediaCard,
+    mediaIds,
+    keptIds,
+  } = await storeCardMedia(db, finalCard, existing?.slug ?? null);
+  const { data, images } = splitImages(mediaCard);
 
   const ownerHasCard =
     user !== null &&
@@ -329,6 +362,10 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
             .run();
           await db
             .prepare("UPDATE card_images SET slug = ? WHERE slug = ?")
+            .bind(nextSlug, oldSlug)
+            .run();
+          await db
+            .prepare("UPDATE card_media SET card_id = ? WHERE card_id = ?")
             .bind(nextSlug, oldSlug)
             .run();
           await db
@@ -427,6 +464,8 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
   }
 
   await writeImages(db, slug, images);
+  await attachMediaToCard(db, slug, mediaIds);
+  await pruneCardMedia(db, slug, keptIds);
   await syncAdminCard(db, slug, user?.email ?? "tanpa-akun", { ...finalCard, slug });
   return { slug };
 }
@@ -499,6 +538,7 @@ export async function loadPublicCard(slug: string): Promise<CardData | null> {
   // The owner's live plan is never lower than the card row, so a paid upgrade shows at once.
   const plan: Tier =
     TIER_ORDER.indexOf(userPlan) >= TIER_ORDER.indexOf(cardPlan) ? userPlan : cardPlan;
+  await migrateLegacyCardData(db, slug, raw);
   const images = await readImages(db, slug);
   return parseStoredCard({ ...raw, ...images, slug, tier: plan });
 }
@@ -526,9 +566,10 @@ export async function myCardsOf(user: AppUser): Promise<CardData[]> {
       continue;
     }
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) continue;
+    const rawCard = await migrateLegacyCardData(db, row.slug, parsed as Record<string, unknown>);
     const images = await readImages(db, row.slug);
     const card = parseStoredCard({
-      ...(parsed as Record<string, unknown>),
+      ...rawCard,
       ...images,
       slug: row.slug,
       tier: planOf(user),
@@ -554,6 +595,7 @@ export async function deleteMyCard(user: AppUser, slug: string): Promise<void> {
   }
   await db.batch([
     db.prepare("DELETE FROM card_images WHERE slug = ?").bind(cleanSlug),
+    db.prepare("DELETE FROM card_media WHERE card_id = ?").bind(cleanSlug),
     db.prepare("DELETE FROM card_analytics WHERE slug = ?").bind(cleanSlug),
     db
       .prepare("DELETE FROM kbk_slug_redirects WHERE old_slug = ? OR new_slug = ? OR card_id = ?")

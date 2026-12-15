@@ -12,6 +12,7 @@ export const RESERVED_SLUGS = new Set<string>([
   "dashboard",
   "favicon.ico",
   "favicon.png",
+  "llms.txt",
   "login",
   "logout",
   "master",

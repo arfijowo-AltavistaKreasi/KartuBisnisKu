@@ -24,10 +24,14 @@ export function photoBytes(dataUrl: string): number {
 }
 
 /** Photos are shrunk in the browser before upload, so a larger value is not one of ours. */
+const MEDIA_PATH_PATTERN = /^\/api\/media\/[A-Za-z0-9_-]{8,64}$/;
 const photo = z
   .string()
   .max(MAX_PHOTO_CHARS)
-  .refine((v) => v === "" || v.startsWith("data:image/jpeg;base64,"), "Foto tidak valid");
+  .refine(
+    (v) => v === "" || v.startsWith("data:image/jpeg;base64,") || MEDIA_PATH_PATTERN.test(v),
+    "Foto tidak valid",
+  );
 
 /** A colour or a plain linear-gradient; the same rule the renderer uses. */
 const themeColour = z

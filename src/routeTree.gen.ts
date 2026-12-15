@@ -15,6 +15,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AkunRouteImport } from './routes/akun'
 import { Route as BuatRouteImport } from './routes/buat'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as MasterRouteImport } from './routes/master'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ApiOrdersRouteImport } from './routes/api/orders'
@@ -25,6 +26,7 @@ import { Route as ApiCardsSlugRouteImport } from './routes/api/cards/$slug'
 import { Route as ApiCardsPublishRouteImport } from './routes/api/cards/publish'
 import { Route as ApiCardsStatsRouteImport } from './routes/api/cards/stats'
 import { Route as ApiCardsTrackRouteImport } from './routes/api/cards/track'
+import { Route as ApiMediaIdRouteImport } from './routes/api/media/$id'
 import { Route as ApiPublicMetaRouteImport } from './routes/api/public/meta'
 import { Route as ApiUserAuthRouteImport } from './routes/api/user/auth'
 import { Route as ApiUserBundleRouteImport } from './routes/api/user/bundle'
@@ -63,6 +65,11 @@ const BuatRoute = BuatRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MasterRoute = MasterRouteImport.update({
@@ -113,6 +120,11 @@ const ApiCardsStatsRoute = ApiCardsStatsRouteImport.update({
 const ApiCardsTrackRoute = ApiCardsTrackRouteImport.update({
   id: '/api/cards/track',
   path: '/api/cards/track',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMediaIdRoute = ApiMediaIdRouteImport.update({
+  id: '/api/media/$id',
+  path: '/api/media/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicMetaRoute = ApiPublicMetaRouteImport.update({
@@ -169,6 +181,7 @@ export interface FileRoutesByFullPath {
   '/akun': typeof AkunRoute
   '/buat': typeof BuatRoute
   '/dashboard': typeof DashboardRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/master': typeof MasterRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/orders': typeof ApiOrdersRoute
@@ -179,6 +192,7 @@ export interface FileRoutesByFullPath {
   '/api/cards/publish': typeof ApiCardsPublishRoute
   '/api/cards/stats': typeof ApiCardsStatsRoute
   '/api/cards/track': typeof ApiCardsTrackRoute
+  '/api/media/$id': typeof ApiMediaIdRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/user/auth': typeof ApiUserAuthRoute
   '/api/user/bundle': typeof ApiUserBundleRoute
@@ -196,6 +210,7 @@ export interface FileRoutesByTo {
   '/akun': typeof AkunRoute
   '/buat': typeof BuatRoute
   '/dashboard': typeof DashboardRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/master': typeof MasterRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/orders': typeof ApiOrdersRoute
@@ -206,6 +221,7 @@ export interface FileRoutesByTo {
   '/api/cards/publish': typeof ApiCardsPublishRoute
   '/api/cards/stats': typeof ApiCardsStatsRoute
   '/api/cards/track': typeof ApiCardsTrackRoute
+  '/api/media/$id': typeof ApiMediaIdRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/user/auth': typeof ApiUserAuthRoute
   '/api/user/bundle': typeof ApiUserBundleRoute
@@ -224,6 +240,7 @@ export interface FileRoutesById {
   '/akun': typeof AkunRoute
   '/buat': typeof BuatRoute
   '/dashboard': typeof DashboardRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/master': typeof MasterRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/orders': typeof ApiOrdersRoute
@@ -234,6 +251,7 @@ export interface FileRoutesById {
   '/api/cards/publish': typeof ApiCardsPublishRoute
   '/api/cards/stats': typeof ApiCardsStatsRoute
   '/api/cards/track': typeof ApiCardsTrackRoute
+  '/api/media/$id': typeof ApiMediaIdRoute
   '/api/public/meta': typeof ApiPublicMetaRoute
   '/api/user/auth': typeof ApiUserAuthRoute
   '/api/user/bundle': typeof ApiUserBundleRoute
@@ -253,6 +271,7 @@ export interface FileRouteTypes {
     | '/akun'
     | '/buat'
     | '/dashboard'
+    | '/llms.txt'
     | '/master'
     | '/sitemap.xml'
     | '/api/orders'
@@ -263,6 +282,7 @@ export interface FileRouteTypes {
     | '/api/cards/publish'
     | '/api/cards/stats'
     | '/api/cards/track'
+    | '/api/media/$id'
     | '/api/public/meta'
     | '/api/user/auth'
     | '/api/user/bundle'
@@ -280,6 +300,7 @@ export interface FileRouteTypes {
     | '/akun'
     | '/buat'
     | '/dashboard'
+    | '/llms.txt'
     | '/master'
     | '/sitemap.xml'
     | '/api/orders'
@@ -290,6 +311,7 @@ export interface FileRouteTypes {
     | '/api/cards/publish'
     | '/api/cards/stats'
     | '/api/cards/track'
+    | '/api/media/$id'
     | '/api/public/meta'
     | '/api/user/auth'
     | '/api/user/bundle'
@@ -307,6 +329,7 @@ export interface FileRouteTypes {
     | '/akun'
     | '/buat'
     | '/dashboard'
+    | '/llms.txt'
     | '/master'
     | '/sitemap.xml'
     | '/api/orders'
@@ -317,6 +340,7 @@ export interface FileRouteTypes {
     | '/api/cards/publish'
     | '/api/cards/stats'
     | '/api/cards/track'
+    | '/api/media/$id'
     | '/api/public/meta'
     | '/api/user/auth'
     | '/api/user/bundle'
@@ -335,6 +359,7 @@ export interface RootRouteChildren {
   AkunRoute: typeof AkunRoute
   BuatRoute: typeof BuatRoute
   DashboardRoute: typeof DashboardRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   MasterRoute: typeof MasterRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiOrdersRoute: typeof ApiOrdersRoute
@@ -345,6 +370,7 @@ export interface RootRouteChildren {
   ApiCardsPublishRoute: typeof ApiCardsPublishRoute
   ApiCardsStatsRoute: typeof ApiCardsStatsRoute
   ApiCardsTrackRoute: typeof ApiCardsTrackRoute
+  ApiMediaIdRoute: typeof ApiMediaIdRoute
   ApiPublicMetaRoute: typeof ApiPublicMetaRoute
   ApiUserAuthRoute: typeof ApiUserAuthRoute
   ApiUserBundleRoute: typeof ApiUserBundleRoute
@@ -397,6 +423,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/master': {
@@ -467,6 +500,13 @@ declare module '@tanstack/react-router' {
       path: '/api/cards/track'
       fullPath: '/api/cards/track'
       preLoaderRoute: typeof ApiCardsTrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/media/$id': {
+      id: '/api/media/$id'
+      path: '/api/media/$id'
+      fullPath: '/api/media/$id'
+      preLoaderRoute: typeof ApiMediaIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/meta': {
@@ -554,6 +594,7 @@ const rootRouteChildren: RootRouteChildren = {
   AkunRoute: AkunRoute,
   BuatRoute: BuatRoute,
   DashboardRoute: DashboardRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   MasterRoute: MasterRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiOrdersRoute: ApiOrdersRoute,
@@ -564,6 +605,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCardsPublishRoute: ApiCardsPublishRoute,
   ApiCardsStatsRoute: ApiCardsStatsRoute,
   ApiCardsTrackRoute: ApiCardsTrackRoute,
+  ApiMediaIdRoute: ApiMediaIdRoute,
   ApiPublicMetaRoute: ApiPublicMetaRoute,
   ApiUserAuthRoute: ApiUserAuthRoute,
   ApiUserBundleRoute: ApiUserBundleRoute,

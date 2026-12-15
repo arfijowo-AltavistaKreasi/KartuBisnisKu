@@ -53,6 +53,15 @@ const SCHEMA_STATEMENTS: string[] = [
     data TEXT NOT NULL,
     PRIMARY KEY (slug, slot))`,
 
+  // Uploaded card photos live here as binary data; the public card stores only /api/media/[id].
+  `CREATE TABLE IF NOT EXISTS card_media (
+    id TEXT PRIMARY KEY,
+    card_id TEXT,
+    mime_type TEXT NOT NULL,
+    data_base64 TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now')))`,
+  `CREATE INDEX IF NOT EXISTS card_media_card_idx ON card_media(card_id)`,
+
   `CREATE TABLE IF NOT EXISTS card_analytics (
     id TEXT PRIMARY KEY NOT NULL,
     slug TEXT NOT NULL,

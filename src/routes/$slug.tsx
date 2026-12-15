@@ -26,6 +26,7 @@ const loadCardServer = createServerFn({ method: "GET" })
 function socialImage(card: CardData): string {
   const photo = card.photo.trim();
   if (/^https?:\/\//i.test(photo)) return photo;
+  if (photo.startsWith("/") && !photo.startsWith("//")) return `${SITE_URL}${photo}`;
   return `${SITE_URL}/favicon.png`;
 }
 
