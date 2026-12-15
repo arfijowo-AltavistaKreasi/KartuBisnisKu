@@ -187,21 +187,17 @@ function PublicCardPage() {
   const aboutFooter = (
     <>
       <section
-        className="mt-10 w-full border-t pt-5 text-left"
+        className="mt-6 w-full rounded-2xl border p-4 text-left"
         style={{ borderColor: t.buttonBorder }}
         aria-labelledby="tentang-kartu"
       >
-        <h2
-          id="tentang-kartu"
-          className="text-base font-bold"
-          style={{ color: t.accent ?? t.text }}
-        >
+        <h2 id="tentang-kartu" className="text-sm font-bold" style={{ color: t.accent ?? t.text }}>
           Tentang {aboutName}
         </h2>
-        <p className="mt-2 text-sm leading-relaxed" style={{ color: t.muted }}>
+        <p className="mt-1.5 text-xs leading-relaxed" style={{ color: t.muted }}>
           {aboutDescription}
         </p>
-        <dl className="mt-3 grid gap-1.5 text-sm" style={{ color: t.text }}>
+        <dl className="mt-2.5 grid gap-1 text-xs" style={{ color: t.text }}>
           {aboutRole && (
             <div>
               <dt className="inline font-semibold">Bidang usaha: </dt>
@@ -225,7 +221,7 @@ function PublicCardPage() {
       {resolvedCard.tier === "free" && (
         <Link
           to="/buat"
-          className="mt-8 inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-semibold"
+          className="mt-4 inline-flex min-h-9 items-center rounded-full border px-4 text-xs font-semibold"
           style={{ borderColor: t.buttonBorder, color: t.text }}
         >
           Buat Kartu Seperti Ini - Gratis
@@ -235,25 +231,29 @@ function PublicCardPage() {
   );
 
   return (
-    <div className="flex min-h-screen justify-center" style={{ background: t.background }}>
+    <div
+      className="flex min-h-screen justify-center overflow-x-hidden px-4 py-5"
+      style={{ background: t.background }}
+    >
       {demo && (
         <Link
           to="/"
-          className="fixed left-4 top-4 z-50 inline-flex items-center gap-1 rounded-full bg-white/90 px-4 py-2 text-sm font-semibold text-zinc-900 shadow-md backdrop-blur"
+          className="fixed left-3 top-3 z-50 inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-zinc-900 shadow-md backdrop-blur"
         >
           ← Kembali ke Halaman Utama
         </Link>
       )}
-      <main className="w-full max-w-md">
+      <main className="mx-auto w-full max-w-[420px]">
         <h1 className="sr-only">
           {resolvedCard.businessName || resolvedCard.fullName} - Kartu nama digital KartuBisnisKu
         </h1>
         <BusinessCard
           card={resolvedCard}
           mode="live"
+          size="public"
           onSaveContact={() => saveContact(resolvedCard)}
           onAction={(type, label) => trackCardEvent(slug, "click", { button: type, label })}
-          className="min-h-screen justify-start"
+          className="min-h-[calc(100vh-2.5rem)] w-full justify-start overflow-hidden rounded-3xl shadow-[0_12px_32px_rgba(0,0,0,0.1)]"
           footer={aboutFooter}
         />
       </main>

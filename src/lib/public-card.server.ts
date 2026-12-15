@@ -303,7 +303,7 @@ function renderQr(card: CardData, slug: string, t: CardTemplate): string {
   const file = `qr-${slug || "kartu"}.png`;
   return (
     `<div class="pc-qr"><div class="${stacked ? "pc-qr-stack" : "pc-qr-panel"}" style="background:${esc(panel.bg)};color:${esc(panel.text)}">` +
-    `<img id="pc-qr-img" class="pc-qr-img" src="${qrSvgDataUri(value)}" alt="QR Code kartu" width="136" height="136" loading="lazy" decoding="async">` +
+    `<img id="pc-qr-img" class="pc-qr-img" src="${qrSvgDataUri(value)}" alt="QR Code kartu" width="124" height="124" loading="lazy" decoding="async">` +
     `<div style="min-width:0">` +
     `<p class="pc-qr-title">${esc(title)}</p>` +
     `<p class="pc-qr-desc">${esc(description)}</p>` +
@@ -405,8 +405,8 @@ function renderCardBody(card: CardData, slug: string, isDemo: boolean): string {
   const photoBoxShadow =
     t.photoGlow ??
     (t.doubleRing
-      ? `0 0 0 5px ${t.background}, 0 0 0 8px ${t.ring}`
-      : `0 0 0 4px color-mix(in oklab, ${t.ring} 22%, transparent)`);
+      ? `0 0 0 3px ${t.background}, 0 0 0 6px ${t.ring}`
+      : `0 0 0 3px color-mix(in oklab, ${t.ring} 22%, transparent)`);
   const photoShapeClass =
     t.photoShape === "squircle"
       ? "pc-shape-squircle"
@@ -509,7 +509,7 @@ export function renderPublicCardHtml(card: CardData, slug: string): string {
   return (
     `<!doctype html><html lang="id"><head>` +
     `<meta charset="utf-8">` +
-    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1.0">` +
     `<title>${esc(title)}</title>` +
     `<meta name="description" content="${esc(description)}">` +
     `<meta name="author" content="AltavistaKreasi">` +
@@ -537,7 +537,7 @@ export function renderPublicCardHtml(card: CardData, slug: string): string {
 function messagePage(heading: string, message: string): string {
   return (
     `<!doctype html><html lang="id"><head><meta charset="utf-8">` +
-    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1.0">` +
     `<meta name="robots" content="noindex"><title>${esc(heading)} | KartuBisnisKu</title>` +
     `<style>${NOT_FOUND_CSS}</style></head><body><div class="wrap"><div class="box">` +
     `<h1>${esc(heading)}</h1><p>${esc(message)}</p>` +

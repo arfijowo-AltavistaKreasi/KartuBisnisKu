@@ -79,7 +79,7 @@ interface Props {
   card: CardData;
   /** "live": real links (public page). "preview": nothing is clickable, empty fields show samples. */
   mode: "live" | "preview";
-  size?: "full" | "compact";
+  size?: "full" | "compact" | "public";
   /** Preview only: also show dimmed buttons and placeholders for fields not filled in yet. */
   showEmpty?: boolean;
   onSaveContact?: () => void;
@@ -107,6 +107,7 @@ export function BusinessCard({
   const wideGallery = rules.galleryAspectRatio > 1;
   const preview = mode === "preview";
   const compact = size === "compact";
+  const publicView = size === "public";
   const font = aiTheme ? FONTS[aiTheme.fontFamily] : FONTS[card.font];
   const bodyFont = t.bodyFamily ?? (font.headingOnly ? FONTS[DEFAULT_FONT].family : font.family);
   // Templates can bring their own name font and capitals without unlocking the user's font choice.
@@ -126,11 +127,16 @@ export function BusinessCard({
   const btnBase = cn(
     "flex w-full items-center gap-2.5 border font-semibold transition-transform active:scale-[0.98] card-btn",
     t.buttonChevron ? "justify-start" : "justify-center",
-    compact ? "min-h-10 px-3 text-[13px]" : "min-h-14 px-5 text-base",
+    publicView
+      ? "min-h-[42px] rounded-xl px-4 py-2.5 text-sm"
+      : compact
+        ? "min-h-10 px-3 text-[13px]"
+        : "min-h-14 px-5 text-base",
   );
   const custom = card.buttonColor;
   // Template radius stays, except that flat templates get a soft 2xl corner.
-  const buttonRadius = t.radius === "9999px" ? "9999px" : compact ? "0.75rem" : "1rem";
+  const buttonRadius =
+    t.radius === "9999px" ? "9999px" : compact || publicView ? "0.75rem" : "1rem";
   const buttonBorderWidth = t.buttonBorderWidth ? `${t.buttonBorderWidth}px` : undefined;
   const palette = t.buttonPalette ?? [];
   // The first button is the highlighted one; templates can give the rest their own colours.
@@ -152,20 +158,24 @@ export function BusinessCard({
     };
   };
 
-  const photoSize = t.largePhoto
-    ? compact
-      ? "size-28 border-[3px]"
-      : "size-44 border-4"
-    : compact
-      ? "size-24 border-[3px]"
-      : "size-36 border-4";
+  const photoSize = publicView
+    ? t.largePhoto
+      ? "size-[96px] border-[3px]"
+      : "size-[88px] border-[3px]"
+    : t.largePhoto
+      ? compact
+        ? "size-28 border-[3px]"
+        : "size-44 border-4"
+      : compact
+        ? "size-24 border-[3px]"
+        : "size-36 border-4";
 
   const galleryTitle = t.galleryTitle ?? "Galeri";
   const showGalleryHint =
     preview && showEmpty && rules.maxGalleryPhotos > 0 && card.gallery.length === 0;
   const iconBtn = cn(
     "flex items-center justify-center rounded-full border",
-    compact ? "size-8" : "size-11",
+    compact || publicView ? "size-8" : "size-11",
   );
 
   return (
@@ -181,7 +191,7 @@ export function BusinessCard({
       {!t.hideBanner && (
         <div
           aria-hidden
-          className={cn("w-full shrink-0", compact ? "h-16" : "h-24")}
+          className={cn("w-full shrink-0", publicView ? "h-[72px]" : compact ? "h-16" : "h-24")}
           style={{
             background:
               t.bannerBg ??
@@ -194,15 +204,21 @@ export function BusinessCard({
         className={cn(
           "relative flex flex-col items-center",
           t.cardFrame
-            ? "m-3 w-[calc(100%-1.5rem)] rounded-[2rem] border border-white/60 shadow-[0_18px_40px_rgba(30,80,120,0.18)] backdrop-blur-xl"
+            ? publicView
+              ? "m-2 w-[calc(100%-1rem)] rounded-3xl border border-white/60 shadow-[0_12px_28px_rgba(30,80,120,0.16)] backdrop-blur-xl"
+              : "m-3 w-[calc(100%-1.5rem)] rounded-[2rem] border border-white/60 shadow-[0_18px_40px_rgba(30,80,120,0.18)] backdrop-blur-xl"
             : "w-full",
           t.hideBanner
-            ? compact
-              ? "px-5 pb-7 pt-7"
-              : "px-6 pb-10 pt-10"
-            : compact
-              ? "-mt-8 px-5 pb-7"
-              : "-mt-14 px-6 pb-10",
+            ? publicView
+              ? "px-4 pb-6 pt-5"
+              : compact
+                ? "px-5 pb-7 pt-7"
+                : "px-6 pb-10 pt-10"
+            : publicView
+              ? "-mt-9 px-4 pb-6"
+              : compact
+                ? "-mt-8 px-5 pb-7"
+                : "-mt-14 px-6 pb-10",
         )}
         style={t.cardFrame ? { background: "rgba(255,255,255,0.18)" } : undefined}
       >
@@ -210,7 +226,7 @@ export function BusinessCard({
           <p
             className={cn(
               "card-top-label font-semibold uppercase tracking-[0.28em]",
-              compact ? "mb-3 text-[10px]" : "mb-5 text-xs",
+              publicView ? "mb-2 text-[10px]" : compact ? "mb-3 text-[10px]" : "mb-5 text-xs",
             )}
             style={{ color: t.muted }}
           >
@@ -252,7 +268,7 @@ export function BusinessCard({
             <div
               className={cn(
                 "flex size-full items-center justify-center font-bold",
-                compact ? "text-2xl" : "text-4xl",
+                publicView ? "text-2xl" : compact ? "text-2xl" : "text-4xl",
               )}
               style={{
                 background: t.primaryBg,
@@ -266,18 +282,25 @@ export function BusinessCard({
 
         <h2
           className={cn(
-            "mt-5 leading-tight text-balance",
-            font.headingOnly
-              ? compact
-                ? "text-3xl"
-                : "text-5xl"
-              : compact
-                ? t.headingCaps
+            "leading-tight text-balance",
+            publicView ? "mt-3.5" : "mt-5",
+            publicView
+              ? font.headingOnly
+                ? "text-2xl"
+                : t.headingCaps
                   ? "text-lg"
                   : "text-xl tracking-tight"
-                : t.headingCaps
-                  ? "text-2xl"
-                  : "text-3xl tracking-tight",
+              : font.headingOnly
+                ? compact
+                  ? "text-3xl"
+                  : "text-5xl"
+                : compact
+                  ? t.headingCaps
+                    ? "text-lg"
+                    : "text-xl tracking-tight"
+                  : t.headingCaps
+                    ? "text-2xl"
+                    : "text-3xl tracking-tight",
             headingTracking,
             t.headingCaps && "w-full break-words uppercase",
           )}
@@ -301,7 +324,10 @@ export function BusinessCard({
         </h2>
         {card.businessName && (
           <p
-            className={cn("mt-1 font-semibold", compact ? "text-sm" : "text-lg")}
+            className={cn(
+              "mt-1 font-semibold",
+              publicView ? "text-xs" : compact ? "text-sm" : "text-lg",
+            )}
             style={{ color: t.accent ?? t.ring }}
           >
             {card.businessName}
@@ -312,7 +338,7 @@ export function BusinessCard({
             <p
               className={cn(
                 "mt-2 inline-flex items-center border-2 font-bold uppercase tracking-wide",
-                compact ? "px-2.5 py-0.5 text-[11px]" : "px-4 py-1 text-sm",
+                publicView || compact ? "px-2.5 py-0.5 text-[11px]" : "px-4 py-1 text-sm",
               )}
               style={{
                 borderColor: t.headingStroke?.color ?? t.text,
@@ -325,7 +351,7 @@ export function BusinessCard({
             </p>
           ) : (
             <p
-              className={cn("mt-0.5", compact ? "text-xs" : "text-sm")}
+              className={cn("mt-0.5", publicView || compact ? "text-xs" : "text-sm")}
               style={{ color: t.roleColor ?? t.muted }}
             >
               {card.role || "Jabatan"}
@@ -333,7 +359,12 @@ export function BusinessCard({
           ))}
         {card.description && (
           <p
-            className={cn("mt-3 max-w-xs text-pretty", compact ? "text-xs" : "text-sm")}
+            className={cn(
+              "max-w-xs text-pretty",
+              publicView
+                ? "mx-auto mt-2 max-w-sm text-xs leading-relaxed"
+                : cn("mt-3", compact ? "text-xs" : "text-sm"),
+            )}
             style={{ color: t.muted }}
           >
             {card.description}
@@ -342,8 +373,8 @@ export function BusinessCard({
         {card.hours && (
           <p
             className={cn(
-              "mt-3 inline-flex items-center gap-1.5 rounded-full border px-3 py-1",
-              compact ? "text-[11px]" : "text-xs",
+              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1",
+              publicView ? "mt-2 text-[11px]" : cn("mt-3", compact ? "text-[11px]" : "text-xs"),
             )}
             style={{ borderColor: t.buttonBorder, color: t.text }}
           >
@@ -356,7 +387,11 @@ export function BusinessCard({
           <p
             className={cn(
               "flex w-full items-center justify-center gap-2 border-2 border-dashed font-bold",
-              compact ? "mt-4 px-3 py-2 text-xs" : "mt-6 px-4 py-3 text-sm",
+              publicView
+                ? "mt-3 px-3 py-2 text-xs"
+                : compact
+                  ? "mt-4 px-3 py-2 text-xs"
+                  : "mt-6 px-4 py-3 text-sm",
               !card.promo && "opacity-50",
             )}
             style={{
@@ -373,21 +408,35 @@ export function BusinessCard({
           </p>
         )}
 
-        <div className={cn("flex w-full flex-col", compact ? "mt-5 gap-2" : "mt-7 gap-3")}>
+        <div
+          className={cn(
+            "flex w-full flex-col",
+            publicView ? "mt-4 gap-2.5" : compact ? "mt-5 gap-2" : "mt-7 gap-3",
+          )}
+        >
           {actions.map((a, i) => {
             const Icon = ICONS[a.type];
             const style = buttonStyle(i);
             const content = (
               <>
                 <Icon
-                  className={compact ? "size-4 shrink-0" : "size-5 shrink-0"}
+                  className={
+                    publicView
+                      ? "size-[18px] shrink-0"
+                      : compact
+                        ? "size-4 shrink-0"
+                        : "size-5 shrink-0"
+                  }
                   style={t.buttonIconColor ? { color: ICON_COLORS[a.type] } : undefined}
                   aria-hidden
                 />
                 <span>{a.label}</span>
                 {t.buttonChevron && (
                   <ChevronRight
-                    className={cn("ml-auto shrink-0", compact ? "size-4" : "size-5")}
+                    className={cn(
+                      "ml-auto shrink-0",
+                      publicView ? "size-[18px]" : compact ? "size-4" : "size-5",
+                    )}
                     aria-hidden
                   />
                 )}
@@ -434,11 +483,14 @@ export function BusinessCard({
         </div>
 
         {(card.gallery.length > 0 || showGalleryHint) && (
-          <section className={cn("w-full", compact ? "mt-5" : "mt-8")} aria-label={galleryTitle}>
+          <section
+            className={cn("w-full", publicView ? "mt-5" : compact ? "mt-5" : "mt-8")}
+            aria-label={galleryTitle}
+          >
             <h3
               className={cn(
                 "font-bold uppercase tracking-wider",
-                compact ? "text-[11px]" : "text-xs",
+                publicView || compact ? "text-[11px]" : "text-xs",
               )}
               style={{ color: t.accent ?? t.ring }}
             >
@@ -449,7 +501,7 @@ export function BusinessCard({
                 "mt-2",
                 wideGallery
                   ? "flex w-full flex-col gap-2"
-                  : cn("grid grid-cols-2", compact ? "gap-2" : "gap-3"),
+                  : cn("grid grid-cols-2", publicView || compact ? "gap-2" : "gap-3"),
               )}
             >
               {card.gallery.map((src, i) => (
@@ -490,11 +542,12 @@ export function BusinessCard({
         )}
 
         {rules.qr && (
-          <div className={cn("w-full", compact ? "mt-5" : "mt-8")}>
+          <div className={cn("w-full", publicView ? "mt-5" : compact ? "mt-5" : "mt-8")}>
             <CardQr
               value={qrValue(card, pageUrl)}
               description={QR_TEXT[card.qrTarget]}
               compact={compact}
+              publicView={publicView}
               interactive={!preview}
               fileName={`qr-${pageSlug}.png`}
               {...(t.qrPanel ? { panel: t.qrPanel } : {})}
@@ -508,10 +561,16 @@ export function BusinessCard({
 
         {rules.brandFooter && (
           <div
-            className={cn("flex flex-col items-center gap-2", compact ? "mt-6" : "mt-8")}
+            className={cn(
+              "flex flex-col items-center gap-2",
+              publicView ? "mt-5 gap-1.5" : compact ? "mt-6" : "mt-8",
+            )}
             style={{ fontFamily: FONTS[DEFAULT_FONT].family }}
           >
-            <p className={compact ? "text-[11px]" : "text-xs"} style={{ color: t.muted }}>
+            <p
+              className={publicView || compact ? "text-[11px]" : "text-xs"}
+              style={{ color: t.muted }}
+            >
               {BRAND_FOOTER_TEXT}
             </p>
             <div className="flex items-center gap-2" style={{ color: t.text }}>
@@ -534,7 +593,7 @@ export function BusinessCard({
                     className={iconBtn}
                     style={{ borderColor: t.buttonBorder }}
                   >
-                    <Instagram className="size-5" aria-hidden />
+                    <Instagram className={publicView ? "size-4" : "size-5"} aria-hidden />
                   </a>
                   <Link
                     to="/"
@@ -542,7 +601,7 @@ export function BusinessCard({
                     className={iconBtn}
                     style={{ borderColor: t.buttonBorder }}
                   >
-                    <Globe className="size-5" aria-hidden />
+                    <Globe className={publicView ? "size-4" : "size-5"} aria-hidden />
                   </Link>
                 </>
               )}

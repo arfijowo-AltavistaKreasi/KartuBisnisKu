@@ -7,6 +7,8 @@ interface Props {
   /** Short line under the title, e.g. where the QR leads. */
   description: string;
   compact?: boolean;
+  /** Public card profile page: slimmer padding and a 124px code. */
+  publicView?: boolean;
   /** Preview cards show the download button but it does nothing. */
   interactive?: boolean;
   fileName?: string;
@@ -64,6 +66,7 @@ export function CardQr({
   value,
   description,
   compact = false,
+  publicView = false,
   interactive = true,
   fileName = "qr-kartubisnisku.png",
   panel,
@@ -79,10 +82,14 @@ export function CardQr({
   }, [value]);
 
   // The 4-module quiet zone shrinks the drawn modules, so the on-screen SVG grows a little.
-  const px = compact ? 96 : 136;
+  const px = publicView ? 124 : compact ? 96 : 136;
   const btn =
-    "mt-2 inline-flex items-center gap-1.5 rounded-full font-semibold " +
-    (compact ? "min-h-7 px-3 text-[11px]" : "min-h-10 px-4 text-sm");
+    "inline-flex items-center gap-1.5 rounded-full font-semibold " +
+    (publicView
+      ? "mt-1.5 min-h-8 px-3 text-[11px]"
+      : compact
+        ? "mt-2 min-h-7 px-3 text-[11px]"
+        : "mt-2 min-h-10 px-4 text-sm");
   const btnStyle = {
     background: panel?.buttonBg ?? "#171717",
     color: panel?.buttonText ?? "#FFFFFF",
@@ -94,8 +101,12 @@ export function CardQr({
     <div
       className={
         stacked
-          ? "flex w-full flex-col items-center gap-2 rounded-2xl p-4 text-center shadow-md"
-          : "grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl p-3 text-left shadow-md"
+          ? publicView
+            ? "flex w-full flex-col items-center gap-1.5 rounded-xl p-3 text-center shadow-md"
+            : "flex w-full flex-col items-center gap-2 rounded-2xl p-4 text-center shadow-md"
+          : publicView
+            ? "grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5 rounded-xl p-2.5 text-left shadow-md"
+            : "grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl p-3 text-left shadow-md"
       }
       style={{
         background: panel?.bg ?? "#FFFFFF",
@@ -126,12 +137,20 @@ export function CardQr({
       <div className="min-w-0">
         <p
           className={
-            compact ? "text-sm font-bold leading-tight" : "text-base font-bold leading-tight"
+            publicView
+              ? "text-sm font-bold leading-tight"
+              : compact
+                ? "text-sm font-bold leading-tight"
+                : "text-base font-bold leading-tight"
           }
         >
           {title}
         </p>
-        <p className={compact ? "mt-0.5 text-[11px] opacity-80" : "mt-0.5 text-xs opacity-80"}>
+        <p
+          className={
+            publicView || compact ? "mt-0.5 text-[11px] opacity-80" : "mt-0.5 text-xs opacity-80"
+          }
+        >
           {description}
         </p>
         {interactive ? (
