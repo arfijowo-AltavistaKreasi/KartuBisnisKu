@@ -49,6 +49,7 @@ import {
   EMPTY_CARD,
   LINK_TYPE_ORDER,
   LINK_TYPES,
+  normalizeWhatsApp,
   type CardData,
   type LinkType,
   type QrTarget,
@@ -180,6 +181,32 @@ function resizeWidePhoto(file: File, width = 960, quality = 0.72): Promise<strin
     };
     img.src = url;
   });
+}
+
+function validateCardLinks(card: CardData): string | null {
+  const urlTypes = new Set(["maps", "shopee", "website", "portfolio", "linkedin", "custom"]);
+  for (const link of card.links) {
+    const value = link.value.trim();
+    if (!value) continue;
+    if (link.type === "wa") {
+      if (!normalizeWhatsApp(value)) return "Nomor WhatsApp belum valid.";
+    } else if (link.type === "email") {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "Email pada tombol belum valid.";
+    } else if (urlTypes.has(link.type)) {
+      const candidate = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+      try {
+        new URL(candidate);
+      } catch {
+        return `Link pada tombol ${LINK_TYPES[link.type].label} belum valid.`;
+      }
+    } else if (link.type === "custom" && !link.label?.trim()) {
+      return "Nama tombol custom wajib diisi.";
+    }
+    if (link.type === "custom" && !link.label?.trim()) {
+      return "Nama tombol custom wajib diisi.";
+    }
+  }
+  return null;
 }
 
 function saveContactFile(card: CardData) {
@@ -445,6 +472,11 @@ function BuatPage() {
       toast.error("Isi Nama Pemilik / Usaha dulu ya.");
       return;
     }
+    const linkError = validateCardLinks(card);
+    if (linkError) {
+      toast.error(linkError);
+      return;
+    }
     // Paid tiers can be designed and previewed; publishing needs that plan to be active.
     if (card.tier !== "free" && !tierAllows(myTier, card.tier)) {
       setUpgradeTier(card.tier);
@@ -467,6 +499,13 @@ function BuatPage() {
     if (step === 1 && !card.fullName.trim()) {
       toast.error("Isi Nama Pemilik / Usaha dulu ya.");
       return;
+    }
+    if (step === 2) {
+      const linkError = validateCardLinks(card);
+      if (linkError) {
+        toast.error(linkError);
+        return;
+      }
     }
     setStep((s) => (s < 3 ? ((s + 1) as 1 | 2 | 3) : s));
   };
