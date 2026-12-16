@@ -26,7 +26,7 @@ import { FREE_PERKS, PLAN_DURATION, PLANS } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 
 const TITLE = `KartuBisnisKu - ${BRAND_SLOGAN}`;
-const DESCRIPTION = `${BRAND_SLOGAN}. Kartu nama digital dari AltavistaKreasi: pelanggan bisa Chat WA, lihat Maps, cek katalog, dan simpan kontakmu dalam 1 klik. Paket FREE gratis selamanya.`;
+const DESCRIPTION = `${BRAND_SLOGAN}. Kartu nama digital dari AltavistaKreasi: pelanggan bisa Chat WA, lihat Maps, cek katalog, dan simpan kontak Anda dalam 1 klik. Paket FREE gratis selamanya.`;
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -78,7 +78,7 @@ const BENEFITS = [
   {
     icon: QrCode,
     label: "QR Code",
-    note: "Scan kartu, profilmu langsung terbuka.",
+    note: "Scan kartu, profil Anda langsung terbuka.",
     tone: "bg-muted text-foreground",
   },
 ];
@@ -94,7 +94,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Apa itu PROMO58 dan sampai kapan berlakunya?",
-    a: "PROMO58 adalah harga spesial peluncuran untuk 58 pengguna pertama (Founder). Kamu bisa mendapatkan paket PRO hanya Rp 14.900/tahun (harga normal Rp 29.000/tahun) dan SUPER PRO hanya Rp 24.900/tahun (harga normal Rp 49.000/tahun) selama slot kuota 58 masih tersedia hingga 28 Februari 2027.",
+    a: "PROMO58 adalah harga spesial peluncuran untuk 58 pengguna pertama (Founder). Anda bisa mendapatkan paket PRO hanya Rp 14.900/tahun (harga normal Rp 29.000/tahun) dan SUPER PRO hanya Rp 24.900/tahun (harga normal Rp 49.000/tahun) selama slot kuota 58 masih tersedia hingga 28 Februari 2027.",
   },
   {
     q: "Apakah harga PRO dan SUPER PRO dibayar per bulan atau per tahun?",
@@ -102,7 +102,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Apa bedanya QR Code biasa dengan QR Code Khusus yang Bisa Diubah Isinya Kapan Saja?",
-    a: "QR Code Khusus yang Bisa Diubah Isinya Kapan Saja hanya ada di paket SUPER PRO. QR ini mengarah ke link permanen kartumu (kartubisnisku.my.id/k/namabisnis). Artinya, jika suatu saat kamu mengganti nomor WA, foto, atau desain kartu di halaman Kelola Akun, QR Code yang sudah terlanjur dicetak di kemasan atau spanduk tidak perlu diganti. Paket PRO mendapat tombol link, 9 template, galeri 3 foto, dan warna tombol, tanpa QR.",
+    a: "QR Code Khusus yang Bisa Diubah Isinya Kapan Saja hanya ada di paket SUPER PRO. QR ini mengarah ke link permanen kartu Anda (kartubisnisku.my.id/k/namabisnis). Artinya, jika suatu saat Anda mengganti nomor WA, foto, atau desain kartu di halaman Kelola Akun, QR Code yang sudah terlanjur dicetak di kemasan atau spanduk tidak perlu diganti. Paket PRO mendapat tombol link, 9 template, galeri 3 foto, dan warna tombol, tanpa QR.",
   },
   {
     q: "Apakah pilihan template kartu akan bertambah di masa depan?",
@@ -133,20 +133,21 @@ function Index() {
             Kartu Nama Digital untuk UMKM, Bisnis, dan Jasa Freelance Indonesia.
           </p>
           <h1 className="mt-6 text-balance text-[26px] font-extrabold leading-snug tracking-tight text-foreground sm:text-3xl">
-            Kartu Nama Digital <span className="text-primary">asli Indonesia</span> dengan Link in
-            Bio dan QR Code.
+            Kartu Nama Digital <span className="text-primary">asli Indonesia</span> dengan{" "}
+            <span className="font-bold text-[#800020]">Link in Bio</span> dan{" "}
+            <span className="font-bold text-[#800020]">QR Code</span>.
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
             Ganti kartu nama kertas dengan KartuBisnisKu.
             <br />
-            Pelanggan bisa langsung Chat WA, Lihat Katalog, Lihat Lokasi, dan Simpan Kontakmu dalam
+            Pelanggan bisa langsung Chat WA, Lihat Katalog, Lihat Lokasi, dan Simpan Kontak Anda dalam
             1 klik.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link
               to="/buat"
               search={{ tier: "free" }}
-              className={cn(CTA_DARK, "w-full max-w-xs px-6 text-base sm:w-auto")}
+              className="inline-flex w-full max-w-xs items-center justify-center gap-2 rounded-full bg-[#800020] px-6 py-2.5 text-base font-semibold text-white shadow-md transition-all hover:bg-[#660019] active:scale-[0.98] sm:w-auto"
             >
               Buat Kartu Gratis
               <ArrowRight className="size-4" aria-hidden />
@@ -220,7 +221,7 @@ function Index() {
               id="langkah-h"
               className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
             >
-              Cara Buat Kartu dalam 3 Menit
+              Cara Buat Kartu dalam <span className="text-[#800020]">10 Menit</span>
             </h2>
           </div>
           <ol className="mt-6 grid gap-3 sm:grid-cols-3">
@@ -247,7 +248,7 @@ function Index() {
         >
           <div className="text-center">
             <h2 id="harga" className="text-2xl font-bold tracking-tight text-[#800020] sm:text-3xl">
-              Pilih Paket Sesuai Kebutuhanmu
+              Pilih Paket Sesuai Kebutuhan Anda
             </h2>
             <p className="mx-auto mt-2 max-w-2xl text-sm text-[#111827] sm:text-base">
               Kalau Anda ingin yang praktis &amp; Gratis Selamanya, pilih Paket FREE.
@@ -266,7 +267,11 @@ function Index() {
                 <p className="mt-1 text-2xl font-extrabold text-[#800020]">100% GRATIS SELAMANYA</p>
               </div>
               <p className="text-sm leading-relaxed text-[#111827]">{FREE_PERKS}</p>
-              <Link to="/buat" search={{ tier: "free" }} className={cn(CTA_SECONDARY, "mt-auto")}>
+              <Link
+                to="/buat"
+                search={{ tier: "free" }}
+                className="mt-auto inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#800020] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#660019] active:scale-[0.98]"
+              >
                 Buat Kartu Gratis
               </Link>
             </article>
@@ -335,7 +340,7 @@ function Index() {
             )}
           >
             Sekarang ada 19 template untuk semua Tier (FREE, PRO, &amp; SUPER PRO). AltavistaKreasi
-            menambah desain baru secara berkala, jadi kartumu bisa tampil makin segar.
+            menambah desain baru secara berkala, jadi kartu Anda bisa tampil makin segar.
           </p>
         </section>
 
@@ -365,7 +370,7 @@ function Index() {
               Kontak Kami
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Tim AltavistaKreasi siap membantu pertanyaan soal paket, pembayaran, atau kartu kamu.
+              Tim AltavistaKreasi siap membantu pertanyaan soal paket, pembayaran, atau kartu Anda.
             </p>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               <a href={`mailto:${BRAND_EMAIL}`} className={cn(CTA_SECONDARY, "min-h-[44px]")}>
@@ -387,11 +392,11 @@ function Index() {
       </main>
 
       <footer className="border-t border-border/70 px-5 py-8 text-center">
-        <p className="text-sm font-semibold text-foreground">{BRAND_SLOGAN}</p>
+        <p className="text-sm font-semibold text-[#800020]">{BRAND_SLOGAN}</p>
         <p className="mt-2 text-sm text-muted-foreground">
           KartuBisnisKu oleh <span className="font-semibold text-foreground">AltavistaKreasi</span>
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-xs font-bold text-[#800020]">
           {PLAN_DURATION} per paket berbayar &middot; PROMO58 berlaku sampai 28 Februari 2027
         </p>
       </footer>

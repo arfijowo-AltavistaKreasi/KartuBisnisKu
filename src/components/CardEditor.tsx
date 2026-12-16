@@ -275,7 +275,7 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
       <div>
         <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">Edit Kartu</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Perubahan langsung berlaku di link kartumu setelah disimpan.
+          Perubahan langsung berlaku di link kartu Anda setelah disimpan.
         </p>
       </div>
 
@@ -289,7 +289,7 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
           </span>
         </div>
         <p className="text-sm text-muted-foreground">
-          Pilih desain lain, lalu tekan Simpan Perubahan. Link kartu kamu tidak berubah.
+          Pilih desain lain, lalu tekan Simpan Perubahan. Link kartu Anda tidak berubah.
         </p>
         <div className="flex gap-2.5 overflow-x-auto pb-2 pt-1 snap-x">
           {templatesFor(tier).map((template) => (
@@ -437,7 +437,7 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
           )}
           {slugStatus?.locked && slugStatus.nextAvailableAt && (
             <p className="text-xs text-destructive">
-              Batas perubahan nama &amp; link (3x dalam 30 hari) telah tercapai. Kamu bisa
+              Batas perubahan nama &amp; link (3x dalam 30 hari) telah tercapai. Anda bisa
               mengubahnya lagi pada{" "}
               {new Date(slugStatus.nextAvailableAt).toLocaleDateString("id-ID")}.
             </p>
@@ -578,7 +578,7 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
               <input
                 type="color"
                 aria-label="Warna tombol"
-                value={card.buttonColor || "#6B0F2A"}
+                value={card.buttonColor || "#800020"}
                 onChange={(event) => update({ buttonColor: event.target.value })}
                 className="h-12 w-20 cursor-pointer rounded-md border border-input bg-background p-1"
               />
@@ -661,7 +661,7 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
                     />
                   ) : (
                     <p className="flex min-h-12 items-center text-sm text-muted-foreground">
-                      Pelanggan bisa menyimpan kontakmu ke HP.
+                      Pelanggan bisa menyimpan kontak Anda ke HP.
                     </p>
                   )}
                 </div>

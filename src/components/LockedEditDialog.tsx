@@ -20,7 +20,7 @@ export function LockedEditDialog({ open, onClose }: { open: boolean; onClose: ()
           </span>
           <DialogTitle className="text-xl">Mau edit kartu? Upgrade ke PRO dulu yuk.</DialogTitle>
           <DialogDescription>
-            Kartu FREE langsung jadi dan terkunci. Dengan PRO, kamu bisa edit data dan ganti
+            Kartu FREE langsung jadi dan terkunci. Dengan PRO, Anda bisa edit data dan ganti
             template kapan saja.
           </DialogDescription>
         </DialogHeader>

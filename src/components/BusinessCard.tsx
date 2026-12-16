@@ -403,7 +403,7 @@ export function BusinessCard({
           >
             <Megaphone className="size-4 shrink-0" aria-hidden />
             <span className="min-w-0 text-pretty">
-              {card.promo || "Teks promo kamu tampil di sini"}
+              {card.promo || "Teks promo Anda tampil di sini"}
             </span>
           </p>
         )}

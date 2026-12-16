@@ -145,13 +145,13 @@ function NotFoundCard() {
       <div className="max-w-sm text-center">
         <h1 className="text-2xl font-bold text-foreground">Kartu tidak ditemukan</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Alamat kartu ini belum terdaftar. Yuk buat kartu bisnismu sendiri.
+          Alamat kartu ini belum terdaftar. Yuk buat kartu bisnis Anda sendiri.
         </p>
         <Link
           to="/buat"
           className="mt-6 inline-flex h-14 w-full items-center justify-center rounded-full bg-primary px-6 text-base font-bold text-primary-foreground"
         >
-          Buat Kartu Bisnismu Gratis
+          Buat Kartu Bisnis Anda Gratis
         </Link>
       </div>
     </div>

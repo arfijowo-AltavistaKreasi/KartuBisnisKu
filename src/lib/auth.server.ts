@@ -318,7 +318,7 @@ export async function registerUser(
   await enforceRateLimit(db, `register:ip:${clientIp(request)}`, 10, 600);
   await assertNotBlocked(db, email);
   if (await findByEmail(db, email)) {
-    throw new HttpError("Email sudah terdaftar. Masuk dengan password kamu.", 409);
+    throw new HttpError("Email sudah terdaftar. Masuk dengan password Anda.", 409);
   }
 
   const record = await createPasswordRecord(password);

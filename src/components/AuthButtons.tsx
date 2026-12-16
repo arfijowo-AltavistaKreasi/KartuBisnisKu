@@ -42,7 +42,7 @@ export function AuthButtons({ onBeforeSignIn }: Props) {
         await queryClient.invalidateQueries({ queryKey: accountKey });
         await queryClient.invalidateQueries({ queryKey: ["founder-slots"] });
         await router.invalidate();
-        toast.success(mode === "login" ? "Kamu sudah masuk." : "Akun dibuat. Kamu sudah masuk.");
+        toast.success(mode === "login" ? "Anda sudah masuk." : "Akun dibuat. Anda sudah masuk.");
         setPassword("");
       })
       .catch((caught: unknown) => {

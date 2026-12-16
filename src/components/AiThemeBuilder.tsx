@@ -25,7 +25,7 @@ const QUICK_PROMPTS: { label: string; prompt: string }[] = [
 ];
 
 export const AI_THEME_EMPTY_BRIEF_MESSAGE =
-  "Tuliskan suasana atau warna yang kamu inginkan, contoh: 'Elegan hitam emas untuk bengkel motor' atau 'Pastel cerah untuk toko kue'.";
+  "Tuliskan suasana atau warna yang Anda inginkan, contoh: 'Elegan hitam emas untuk bengkel motor' atau 'Pastel cerah untuk toko kue'.";
 
 interface Props {
   /** The user's active plan; only SUPER PRO may generate. */
@@ -151,7 +151,7 @@ export function AiThemeBuilder({
         <div className="grid gap-2 rounded-2xl bg-muted p-3">
           <p className="text-xs leading-relaxed text-muted-foreground">
             Khusus paket SUPER PRO. AI membuat warna, pita gradien, bentuk tombol, dan font kartu
-            dari deskripsimu.
+            dari deskripsi Anda.
           </p>
           <button
             type="button"
@@ -166,7 +166,7 @@ export function AiThemeBuilder({
       {unlocked && open && (
         <div className="grid gap-2 rounded-2xl border border-black/[0.06] bg-white p-3">
           <label htmlFor="ai-theme-prompt" className="text-sm font-semibold text-foreground">
-            Gaya desain impianmu
+            Gaya desain impian Anda
           </label>
           <textarea
             id="ai-theme-prompt"

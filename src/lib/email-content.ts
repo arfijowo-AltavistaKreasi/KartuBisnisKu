@@ -23,7 +23,7 @@ function build(
   );
   const p = (line: string) =>
     `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:#1a1a1a">${esc(line)}</p>`;
-  const html = `<!doctype html><html lang="id"><body style="margin:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif"><div style="max-width:520px;margin:0 auto;padding:28px 24px"><p style="margin:0 0 24px;font-size:20px;font-weight:bold;color:#6B0F2A">KartuBisnisKu</p>${paragraphs.map(p).join("")}${p(cta.intro)}<p style="margin:0 0 24px"><a href="${esc(cta.url)}" style="display:inline-block;background:#6B0F2A;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 24px;border-radius:999px">${esc(cta.label)}</a></p>${closing ? p(closing) : ""}</div></body></html>`;
+  const html = `<!doctype html><html lang="id"><body style="margin:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif"><div style="max-width:520px;margin:0 auto;padding:28px 24px"><p style="margin:0 0 24px;font-size:20px;font-weight:bold;color:#800020">KartuBisnisKu</p>${paragraphs.map(p).join("")}${p(cta.intro)}<p style="margin:0 0 24px"><a href="${esc(cta.url)}" style="display:inline-block;background:#800020;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:14px 24px;border-radius:999px">${esc(cta.label)}</a></p>${closing ? p(closing) : ""}</div></body></html>`;
   return { subject, text, html };
 }
 

@@ -52,7 +52,7 @@ import { PLAN_DURATION, PLANS, tierAllows, TIER_RULES, type PaidTier } from "@/l
 
 const TITLE = "Akun Saya - KartuBisnisKu";
 const DESCRIPTION =
-  "Lihat paket KartuBisnisKu kamu, masa aktifnya, dan upgrade ke PRO atau SUPER PRO.";
+  "Lihat paket KartuBisnisKu Anda, masa aktifnya, dan upgrade ke PRO atau SUPER PRO.";
 
 export const Route = createFileRoute("/akun")({
   validateSearch: (search: Record<string, unknown>) => {
@@ -202,7 +202,7 @@ function AkunPage() {
             role="alert"
             className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm"
           >
-            <p className="font-semibold text-foreground">Kamu belum berhasil masuk.</p>
+            <p className="font-semibold text-foreground">Anda belum berhasil masuk.</p>
             {search.error_description && (
               <p className="mt-1 text-muted-foreground">{search.error_description}</p>
             )}
@@ -213,7 +213,7 @@ function AkunPage() {
         {!user ? (
           <section className="grid gap-4 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
             <p className="text-sm text-muted-foreground">
-              Masuk untuk melihat paketmu dan upgrade ke PRO atau SUPER PRO. Paket FREE tetap bisa
+              Masuk untuk melihat paket Anda dan upgrade ke PRO atau SUPER PRO. Paket FREE tetap bisa
               dipakai tanpa akun.
             </p>
             <AuthButtons returnTo="/akun" />
@@ -236,7 +236,7 @@ function AkunPage() {
               </div>
 
               <div className="rounded-2xl bg-muted p-4">
-                <p className="text-sm text-muted-foreground">Paket kamu</p>
+                <p className="text-sm text-muted-foreground">Paket Anda</p>
                 <p className="text-2xl font-extrabold tracking-wide text-primary">
                   {membership.isLoading ? "..." : TIER_RULES[tier].label}
                   {tier !== "free" && m?.isFounder ? " Founder" : ""}
@@ -253,7 +253,7 @@ function AkunPage() {
                 )}
                 {expired && m?.expiresAt && (
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Paket {TIER_RULES[m.tier].label} kamu berakhir {formatDate(m.expiresAt)}.
+                    Paket {TIER_RULES[m.tier].label} Anda berakhir {formatDate(m.expiresAt)}.
                   </p>
                 )}
                 {membership.isError && (
@@ -296,7 +296,7 @@ function AkunPage() {
 
               {myCards.data && myCards.data.length > 0 && (
                 <div className="grid gap-2">
-                  <p className="text-sm font-semibold text-foreground">Kartu kamu</p>
+                  <p className="text-sm font-semibold text-foreground">Kartu Anda</p>
                   {myCards.data.map((card) => (
                     <div key={card.slug} className="flex flex-wrap items-center gap-2">
                       <button
@@ -362,7 +362,7 @@ function AkunPage() {
 
             {myCards.isLoading && (
               <p className="rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)] text-sm text-muted-foreground">
-                Memuat kartu kamu...
+                Memuat kartu Anda...
               </p>
             )}
 
@@ -391,7 +391,7 @@ function AkunPage() {
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  QR ini menuju link permanen kartumu. Cetak sekali, tetap berlaku walau data kartu
+                  QR ini menuju link permanen kartu Anda. Cetak sekali, tetap berlaku walau data kartu
                   berubah.
                 </p>
                 <p className="break-all rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
@@ -641,7 +641,7 @@ function AkunPage() {
                     .then(async () => {
                       await queryClient.invalidateQueries({ queryKey: accountKey });
                       await router.invalidate();
-                      toast.success("Kamu sudah keluar.");
+                      toast.success("Anda sudah keluar.");
                     })
                     .catch(() => toast.error("Belum berhasil keluar. Coba lagi."));
                 }}

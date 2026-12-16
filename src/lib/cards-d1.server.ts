@@ -243,7 +243,7 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
   let plan: Tier = "free";
   if (user) {
     if (user.status === "pending" && card.tier !== "free") {
-      throw new HttpError("Pembayaranmu masih menunggu verifikasi admin.", 403);
+      throw new HttpError("Pembayaran Anda masih menunggu verifikasi admin.", 403);
     }
     plan = planOf(user);
     if (card.tier !== "free" && !tierAllows(plan, card.tier)) {
@@ -335,7 +335,7 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
             ? new Date(status.nextAvailableAt).toLocaleDateString("id-ID")
             : "";
           throw new HttpError(
-            `Batas perubahan nama & link (3x dalam 30 hari) telah tercapai. Kamu bisa mengubahnya lagi pada ${date}.`,
+            `Batas perubahan nama & link (3x dalam 30 hari) telah tercapai. Anda bisa mengubahnya lagi pada ${date}.`,
             403,
           );
         }
@@ -482,7 +482,7 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
 
 const FROZEN_STATUSES = new Set(["frozen", "blocked"]);
 const CARD_FROZEN_MESSAGE =
-  "Kartu ini telah dibekukan atau dinonaktifkan karena melanggar ketentuan layanan. Hubungi admin bila kamu pemiliknya.";
+  "Kartu ini telah dibekukan atau dinonaktifkan karena melanggar ketentuan layanan. Hubungi admin bila Anda pemiliknya.";
 
 interface PublicCardRow {
   data: string;

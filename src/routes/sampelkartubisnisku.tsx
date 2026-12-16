@@ -50,8 +50,8 @@ function SampelKartuBisnisKu() {
             lokasi Maps, cek katalog, dan menyimpan kontak bisnis tanpa perlu install aplikasi.
           </p>
           <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
-            Pilih template yang sesuai dengan karakter bisnismu, lalu buat kartumu sendiri dalam
-            hitungan menit. Semua contoh di bawah ini bisa kamu buka untuk melihat tampilan kartu
+            Pilih template yang sesuai dengan karakter bisnis Anda, lalu buat kartu Anda sendiri dalam
+            hitungan menit. Semua contoh di bawah ini bisa Anda buka untuk melihat tampilan kartu
             aslinya.
           </p>
         </section>

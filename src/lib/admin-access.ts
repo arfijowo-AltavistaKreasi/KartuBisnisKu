@@ -152,7 +152,7 @@ export async function handleCustomAdminAuthRoute(
       });
     }
 
-    const notice = url.searchParams.get("logout") ? "Kamu sudah keluar dari dashboard admin." : "";
+    const notice = url.searchParams.get("logout") ? "Anda sudah keluar dari dashboard admin." : "";
     return loginPage("", redirectTarget, 200, notice);
   }
 

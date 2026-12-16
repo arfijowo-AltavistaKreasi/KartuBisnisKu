@@ -76,7 +76,7 @@ import { cardUrl } from "@/lib/brand";
 
 const TITLE = "Buat Kartu Gratis - KartuBisnisKu";
 const DESCRIPTION =
-  "Pilih template, isi data bisnismu, dan terbitkan kartu nama digitalmu dalam kurang dari 10 menit.";
+  "Pilih template, isi data bisnis Anda, dan terbitkan kartu nama digital Anda dalam kurang dari 10 menit.";
 
 export const Route = createFileRoute("/buat")({
   // "Pilih PRO" on the home page lands here with ?tier=pro.
@@ -364,7 +364,7 @@ function BuatPage() {
         // ignore
       }
       setPublishedSlug(saved.slug);
-      toast.success("Kartu kamu sudah terbit!");
+      toast.success("Kartu Anda sudah terbit!");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Kartu gagal disimpan. Coba lagi.");
     } finally {
@@ -430,10 +430,10 @@ function BuatPage() {
       <SiteHeader />
       <main className="mx-auto max-w-3xl px-4 pb-28 pt-6 sm:px-6 sm:pt-10">
         <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
-          Buat Kartu Bisnismu
+          Buat Kartu Bisnis Anda
         </h1>
         <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-          Pilih paket dan template, isi datamu, lalu terbitkan. Preview berubah langsung saat kamu
+          Pilih paket dan template, isi data Anda, lalu terbitkan. Preview berubah langsung saat Anda
           mengetik.
         </p>
 
@@ -566,10 +566,10 @@ function BuatPage() {
                 {card.tier !== "free" && (
                   <p className="mt-3 text-sm text-muted-foreground">
                     {tierAllows(myTier, card.tier)
-                      ? `Paket ${rules.label} kamu aktif. Kartu ini bisa langsung diterbitkan.`
+                      ? `Paket ${rules.label} Anda aktif. Kartu ini bisa langsung diterbitkan.`
                       : membership.data?.status === "pending"
-                        ? "Pembayaranmu sedang Menunggu Verifikasi admin (max 1x24 jam)."
-                        : `Kamu bisa mencoba paket ${rules.label} di sini. Bayar 1x untuk 1 tahun saat menerbitkan.`}
+                        ? "Pembayaran Anda sedang Menunggu Verifikasi admin (max 1x24 jam)."
+                        : `Anda bisa mencoba paket ${rules.label} di sini. Bayar 1x untuk 1 tahun saat menerbitkan.`}
                   </p>
                 )}
               </section>
@@ -605,7 +605,7 @@ function BuatPage() {
                           {card.photo ? "Ganti foto" : "Pilih foto dari galeri"}
                         </span>
                         <span className="block text-muted-foreground">
-                          JPG atau PNG, wajah atau logo bisnismu.
+                          JPG atau PNG, wajah atau logo bisnis Anda.
                         </span>
                       </span>
                     </label>
@@ -664,7 +664,7 @@ function BuatPage() {
                       onChange={(e) =>
                         update({ description: e.target.value.slice(0, DESCRIPTION_MAX) })
                       }
-                      placeholder="Ceritakan bisnismu dalam 1-2 kalimat."
+                      placeholder="Ceritakan bisnis Anda dalam 1-2 kalimat."
                       maxLength={DESCRIPTION_MAX}
                       rows={3}
                       className="text-base"
@@ -730,7 +730,7 @@ function BuatPage() {
                     className="h-12 text-base"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Cara salin link: buka Google Maps, pilih lokasi usahamu, tekan Bagikan, lalu
+                    Cara salin link: buka Google Maps, pilih lokasi usaha Anda, tekan Bagikan, lalu
                     Salin link.
                   </p>
                 </div>
@@ -809,7 +809,7 @@ function BuatPage() {
                                       />
                                     ) : (
                                       <p className="flex min-h-12 items-center text-sm text-muted-foreground">
-                                        Pelanggan bisa menyimpan kontakmu ke HP.
+                                        Pelanggan bisa menyimpan kontak Anda ke HP.
                                       </p>
                                     )}
                                   </div>
@@ -864,7 +864,7 @@ function BuatPage() {
                           Tambah Tombol Custom
                         </button>
                         <p className="mt-2 text-xs text-muted-foreground">
-                          Tombol custom memakai nama dan link tujuanmu sendiri. Paket FREE tidak
+                          Tombol custom memakai nama dan link tujuan Anda sendiri. Paket FREE tidak
                           bisa memakai tombol custom. Gunakan tombol ↑ dan ↓ untuk mengatur urutan
                           tombol di kartu.
                         </p>
@@ -1048,7 +1048,7 @@ function BuatPage() {
                           <input
                             type="color"
                             aria-label="Warna tombol"
-                            value={card.buttonColor || "#6B0F2A"}
+                            value={card.buttonColor || "#800020"}
                             onChange={(e) => update({ buttonColor: e.target.value })}
                             className="h-12 w-20 cursor-pointer rounded-md border border-input bg-background p-1"
                           />
@@ -1206,9 +1206,9 @@ function BuatPage() {
       <Dialog open={!!publishedSlug} onOpenChange={(open) => !open && setPublishedSlug(null)}>
         <DialogContent className="max-w-md rounded-2xl">
           <DialogHeader className="text-left">
-            <DialogTitle className="text-xl">Selamat! Kartu Bisnismu Sudah Aktif</DialogTitle>
+            <DialogTitle className="text-xl">Selamat! Kartu Bisnis Anda Sudah Aktif</DialogTitle>
             <DialogDescription>
-              Bagikan link kartumu ke pelanggan. Taruh link di bio WhatsApp atau Instagram.
+              Bagikan link kartu Anda ke pelanggan. Taruh link di bio WhatsApp atau Instagram.
             </DialogDescription>
           </DialogHeader>
           {publishedSlug && (
@@ -1355,7 +1355,7 @@ function BuatPage() {
           <DialogHeader className="text-left">
             <DialogTitle className="text-xl">Kartu FREE akan terkunci</DialogTitle>
             <DialogDescription>
-              Setelah terbit, kartu paket FREE tidak bisa diedit lagi. Kamu hanya bisa mengubahnya
+              Setelah terbit, kartu paket FREE tidak bisa diedit lagi. Anda hanya bisa mengubahnya
               setelah upgrade ke PRO atau SUPER PRO.
             </DialogDescription>
           </DialogHeader>

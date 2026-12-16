@@ -16,7 +16,7 @@ const GAYA_BAHASA: Record<Tone, "santai" | "profesional" | "promosi"> = {
 };
 
 export const AI_COPY_EMPTY_MESSAGE =
-  "Lengkapi minimal Nama Usaha atau Pekerjaan/Jenis Usaha terlebih dahulu agar AI bisa meracik deskripsi yang pas untukmu.";
+  "Lengkapi minimal Nama Usaha atau Pekerjaan/Jenis Usaha terlebih dahulu agar AI bisa meracik deskripsi yang pas untuk Anda.";
 
 export interface AiCopy {
   bio: string;
@@ -86,7 +86,7 @@ export function AiCopyBlock({
       });
       onApply({ bio: copy.bio, promo: copy.promo });
       const successMessage =
-        "Deskripsi AI berhasil dibuat dan sudah diisi. Kamu masih bisa mengeditnya.";
+        "Deskripsi AI berhasil dibuat dan sudah diisi. Anda masih bisa mengeditnya.";
       setMessage(successMessage);
       toast.success("Deskripsi AI berhasil dibuat!");
     } catch (error) {

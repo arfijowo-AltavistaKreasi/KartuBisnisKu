@@ -229,42 +229,42 @@ export const LINK_TYPES: Record<LinkType, LinkTypeInfo> = {
     inputMode: "url",
   },
   contact: { label: "Simpan Kontak" },
-  ig: { label: "Instagram", field: "Username IG", placeholder: "@usahakamu" },
-  tiktok: { label: "TikTok", field: "Username TikTok", placeholder: "@usahakamu" },
+  ig: { label: "Instagram", field: "Username IG", placeholder: "@usahaanda" },
+  tiktok: { label: "TikTok", field: "Username TikTok", placeholder: "@usahaanda" },
   shopee: {
     label: "Shopee",
     field: "Link Shopee",
-    placeholder: "shopee.co.id/tokokamu",
+    placeholder: "shopee.co.id/tokoanda",
     inputMode: "url",
   },
   website: {
     label: "Website",
     field: "Link Website",
-    placeholder: "usahakamu.com",
+    placeholder: "usahaanda.com",
     inputMode: "url",
   },
   portfolio: {
     label: "Portfolio",
     field: "Link Portfolio",
-    placeholder: "behance.net/kamu",
+    placeholder: "behance.net/Anda",
     inputMode: "url",
   },
   linkedin: {
     label: "LinkedIn",
     field: "Link LinkedIn",
-    placeholder: "linkedin.com/in/kamu",
+    placeholder: "linkedin.com/in/Anda",
     inputMode: "url",
   },
   email: {
     label: "Email",
     field: "Alamat Email",
-    placeholder: "halo@usahakamu.com",
+    placeholder: "halo@usahaanda.com",
     inputMode: "email",
   },
   custom: {
     label: "Tombol Custom",
     field: "Link Tujuan",
-    placeholder: "tokokamu.com/katalog",
+    placeholder: "tokoanda.com/katalog",
     inputMode: "url",
   },
 };
@@ -541,7 +541,7 @@ export function rememberFreeCard(slug: string): void {
   try {
     window.localStorage.setItem(FREE_KEY, JSON.stringify([...new Set([...myFreeCards(), slug])]));
   } catch {
-    // Storage unavailable: the card is still published, only the "ini kartu kamu" bar is lost.
+    // Storage unavailable: the card is still published, only the "ini kartu Anda" bar is lost.
   }
 }
 

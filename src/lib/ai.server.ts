@@ -64,7 +64,7 @@ const PAID_DAILY_LIMIT = 30;
 const PROMO_MAX = 80;
 
 const SYSTEM_INSTRUCTION = [
-  "Kamu adalah copywriter landing page untuk bisnis UMKM Indonesia.",
+  "Anda adalah copywriter landing page untuk bisnis UMKM Indonesia.",
   "Tulis dalam bahasa Indonesia yang natural dan mudah dibaca, tanpa kata asing yang tidak perlu.",
   "Balas HANYA dengan JSON valid, tanpa markdown dan tanpa penjelasan tambahan.",
   'Bentuk JSON: {"bio": "...", "promo": "..."}',
@@ -462,7 +462,7 @@ function readText(body: Record<string, unknown>, key: string): string {
 }
 
 const THEME_SYSTEM_INSTRUCTION = [
-  "Kamu adalah desainer visual untuk kartu nama digital UMKM Indonesia.",
+  "Anda adalah desainer visual untuk kartu nama digital UMKM Indonesia.",
   "Gaya acuan: Bento.me yang hangat, minimalis, bersih, dan mudah dibaca.",
   "Balas HANYA dengan JSON valid, tanpa markdown dan tanpa penjelasan tambahan.",
   'Bentuk JSON: {"themeName": "...", "cardBg": "...", "bannerBg": "...", "textPrimary": "...", "textSecondary": "...", "buttonBg": "...", "buttonText": "...", "buttonRadius": "...", "fontFamily": "..."}',
@@ -604,7 +604,7 @@ export async function generateCustomTemplate(
   const deskripsi = readText(body, "deskripsiSaatIni").slice(0, DESCRIPTION_MAX);
   if (style.length < 3) {
     throw new HttpError(
-      "Tuliskan suasana atau warna yang kamu inginkan, contoh: 'Elegan hitam emas untuk bengkel motor' atau 'Pastel cerah untuk toko kue'.",
+      "Tuliskan suasana atau warna yang Anda inginkan, contoh: 'Elegan hitam emas untuk bengkel motor' atau 'Pastel cerah untuk toko kue'.",
       400,
     );
   }
@@ -675,7 +675,7 @@ export async function generateCopy(
   const tone = normalizeTone(readAnyText(body, ["gayaBahasa", "tone"]));
   if (!namaProfil && !business && !field) {
     throw new HttpError(
-      "Lengkapi minimal Nama Usaha atau Pekerjaan/Jenis Usaha terlebih dahulu agar AI bisa meracik deskripsi yang pas untukmu.",
+      "Lengkapi minimal Nama Usaha atau Pekerjaan/Jenis Usaha terlebih dahulu agar AI bisa meracik deskripsi yang pas untuk Anda.",
       400,
     );
   }

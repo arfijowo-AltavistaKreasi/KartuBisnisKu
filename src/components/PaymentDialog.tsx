@@ -138,7 +138,7 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn, cardSlu
             {!user ? (
               <div className="grid gap-3">
                 <p className="text-sm text-muted-foreground">
-                  Masuk dulu supaya paketmu tercatat atas nama dan emailmu.
+                  Masuk dulu supaya paket Anda tercatat atas nama dan email Anda.
                 </p>
                 <AuthButtons returnTo={returnTo} {...(onBeforeSignIn ? { onBeforeSignIn } : {})} />
               </div>
@@ -148,7 +148,7 @@ export function PaymentDialog({ tier, onClose, returnTo, onBeforeSignIn, cardSlu
                   <p className="flex items-start gap-2 rounded-xl bg-gold/20 p-3 text-sm font-medium text-gold-foreground">
                     <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
                     <span className="min-w-0">
-                      Status kamu: Menunggu Verifikasi. Sudah transfer? Tidak perlu bayar lagi.
+                      Status Anda: Menunggu Verifikasi. Sudah transfer? Tidak perlu bayar lagi.
                     </span>
                   </p>
                 )}

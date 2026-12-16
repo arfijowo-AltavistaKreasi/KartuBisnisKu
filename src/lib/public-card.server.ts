@@ -541,7 +541,7 @@ function messagePage(heading: string, message: string): string {
     `<meta name="robots" content="noindex"><title>${esc(heading)} | KartuBisnisKu</title>` +
     `<style>${NOT_FOUND_CSS}</style></head><body><div class="wrap"><div class="box">` +
     `<h1>${esc(heading)}</h1><p>${esc(message)}</p>` +
-    `<a class="btn" href="/buat">Buat Kartu Bisnismu Gratis</a>` +
+    `<a class="btn" href="/buat">Buat Kartu Bisnis Anda Gratis</a>` +
     `</div></div></body></html>`
   );
 }
@@ -613,7 +613,7 @@ export async function handlePublicCardRequest(request: Request): Promise<Respons
     return htmlResponse(
       messagePage(
         "Kartu tidak ditemukan",
-        "Alamat kartu ini belum terdaftar. Yuk buat kartu bisnismu sendiri.",
+        "Alamat kartu ini belum terdaftar. Yuk buat kartu bisnis Anda sendiri.",
       ),
       404,
       head,
