@@ -292,7 +292,7 @@ function Index() {
                 <h3 className="text-base font-extrabold uppercase tracking-wide text-foreground">
                   • FREE •
                 </h3>
-                <p className="mt-1 text-2xl font-extrabold text-[#800020]">100% GRATIS SELAMANYA</p>
+                <p className="mt-1 text-2xl font-extrabold text-[#6B0F2A]">100% GRATIS SELAMANYA</p>
               </div>
               <p className="text-sm leading-relaxed text-muted-foreground">{FREE_PERKS}</p>
               <Link to="/buat" search={{ tier: "free" }} className={cn(CTA_SECONDARY, "mt-auto")}>
@@ -317,7 +317,7 @@ function Index() {
                       <h3 className="text-base font-extrabold uppercase tracking-wide text-foreground">
                         • {PLANS[tier].label} •
                       </h3>
-                      <span className="rounded-full bg-[#800020] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+                      <span className="rounded-full bg-[#6B0F2A] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
                         {badgeLabel}
                       </span>
                     </div>
@@ -327,12 +327,12 @@ function Index() {
                         <s className="text-sm font-medium text-muted-foreground">
                           {formatRupiah(PLANS[tier].normalPrice)}
                         </s>
-                        <span className="inline-flex shrink-0 items-center rounded-md bg-[#800020] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
+                        <span className="inline-flex shrink-0 items-center rounded-md bg-[#6B0F2A] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
                           PROMO58
                         </span>
                       </div>
                       <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                        <span className="text-2xl font-extrabold tabular-nums leading-none text-[#800020]">
+                        <span className="text-2xl font-extrabold tabular-nums leading-none text-[#6B0F2A]">
                           {formatRupiah(PLANS[tier].founderPrice)}
                         </span>
                         <span className="text-sm font-semibold text-muted-foreground">
