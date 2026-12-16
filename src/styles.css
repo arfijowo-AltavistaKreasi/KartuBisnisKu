@@ -176,10 +176,13 @@
     scroll-behavior: smooth;
   }
 
-  /* Skala setara zoom 80% pada layar HP tanpa mengubah zoom browser. */
+  /* Skala per kelompok halaman pada layar HP. */
   @media (max-width: 639px) {
-    html {
-      zoom: 0.8;
+    html[data-scale-group="app"] {
+      zoom: 1.04;
+    }
+    html[data-scale-group="card"] {
+      zoom: 0.72;
     }
   }
 

@@ -193,7 +193,7 @@ function AkunPage() {
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <main className="mx-auto grid max-w-xl gap-5 px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
-        <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+        <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
           Akun Saya
         </h1>
 
@@ -226,11 +226,11 @@ function AkunPage() {
                   {(user.name || user.email || "K").charAt(0).toUpperCase()}
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-base font-bold text-foreground">
+                  <p className="truncate text-sm font-bold text-foreground">
                     {user.name || user.email}
                   </p>
                   {user.name && (
-                    <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+                    <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                   )}
                 </div>
               </div>

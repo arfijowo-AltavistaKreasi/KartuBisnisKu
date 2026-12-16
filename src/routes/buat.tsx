@@ -429,7 +429,7 @@ function BuatPage() {
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <main className="mx-auto max-w-3xl px-4 pb-28 pt-6 sm:px-6 sm:pt-10">
-        <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+        <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
           Buat Kartu Bisnismu
         </h1>
         <p className="mt-1 text-sm text-muted-foreground sm:text-base">
@@ -448,7 +448,7 @@ function BuatPage() {
                 <li
                   key={label}
                   className={cn(
-                    "rounded-xl border px-2 py-2 text-center text-xs font-semibold sm:text-sm",
+                    "rounded-xl border px-2 py-2 text-center text-[11px] font-semibold sm:text-xs",
                     active
                       ? "border-primary bg-primary text-white"
                       : done

@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -151,6 +152,9 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname.replace(/\/+$/, "") || "/",
+  });
   useEffect(() => {
     const unsubscribe = router.subscribe("onResolved", () => {
       window.scrollTo(0, 0);
@@ -159,6 +163,10 @@ function RootComponent() {
       unsubscribe();
     };
   }, [router]);
+  useEffect(() => {
+    const appRoutes = new Set(["/", "/buat", "/sampelkartubisnisku", "/akun"]);
+    document.documentElement.dataset["scaleGroup"] = appRoutes.has(pathname) ? "app" : "card";
+  }, [pathname]);
 
   return (
     <QueryClientProvider client={queryClient}>
