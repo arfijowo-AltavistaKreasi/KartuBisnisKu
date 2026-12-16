@@ -437,7 +437,7 @@ function DashboardPage() {
       <main className="grid gap-5 pb-16">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
+            <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
               Dashboard Admin
             </h1>
             <p className="text-sm text-muted-foreground">

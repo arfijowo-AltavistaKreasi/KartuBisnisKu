@@ -316,7 +316,7 @@ function MasterPage() {
       <main className="grid gap-5 pb-16">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-extrabold">Master Key</h1>
+            <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">Master Key</h1>
             <p className="text-sm text-muted-foreground">
               Mengakses metadata D1 saja; tidak membuka akun live pengguna.
             </p>

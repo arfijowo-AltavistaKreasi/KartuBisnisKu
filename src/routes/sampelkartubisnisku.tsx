@@ -38,18 +38,18 @@ function SampelKartuBisnisKu() {
           <h1 className="text-balance text-2xl font-extrabold leading-tight tracking-tight text-foreground sm:text-3xl">
             Contoh Kartu Nama Digital Profesional &amp; UMKM
           </h1>
-          <p className="mt-4 text-[13px] leading-relaxed text-muted-foreground sm:text-sm">
+          <p className="mt-4 text-sm leading-relaxed text-muted-foreground sm:text-sm">
             Temukan inspirasi desain kartu nama digital yang rapi, modern, dan siap dipakai untuk
             bisnis Anda. Setiap contoh menunjukkan bagaimana informasi penting—nama, nomor WhatsApp,
             lokasi, katalog, hingga galeri foto—ditampilkan dalam satu tampilan yang mudah
             dibagikan.
           </p>
-          <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             KartuBisnisKu membantu pelaku UMKM, pebisnis, dan profesional di Indonesia tampil lebih
             meyakinkan di mata pelanggan. Dengan satu link, pelanggan bisa langsung chat WA, lihat
             lokasi Maps, cek katalog, dan menyimpan kontak bisnis tanpa perlu install aplikasi.
           </p>
-          <p className="mt-3 text-[13px] leading-relaxed text-muted-foreground">
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
             Pilih template yang sesuai dengan karakter bisnis Anda, lalu buat kartu Anda sendiri dalam
             hitungan menit. Semua contoh di bawah ini bisa Anda buka untuk melihat tampilan kartu
             aslinya.

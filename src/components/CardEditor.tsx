@@ -121,7 +121,7 @@ export function TemplateTile({
         )}
       </span>
       <span className="flex min-w-0 flex-col gap-0.5 px-2.5 py-2">
-        <span className="truncate text-[13px] font-semibold leading-tight text-foreground">
+        <span className="truncate text-sm font-semibold leading-tight text-foreground">
           {template.name}
         </span>
         <span className="text-[10px] font-bold uppercase leading-tight text-muted-foreground">

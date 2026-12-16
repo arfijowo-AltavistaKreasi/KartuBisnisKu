@@ -132,7 +132,7 @@ function Index() {
             <span className="size-2 rounded-full bg-primary" aria-hidden />
             Kartu Nama Digital untuk UMKM, Bisnis, dan Jasa Freelance Indonesia.
           </p>
-          <h1 className="mt-6 text-balance text-[26px] font-extrabold leading-snug tracking-tight text-foreground sm:text-3xl">
+          <h1 className="mt-6 text-balance text-2xl font-extrabold leading-snug tracking-tight text-foreground sm:text-3xl">
             Kartu Nama Digital <span className="text-primary">asli Indonesia</span> dengan{" "}
             <span className="font-bold text-[#800020]">Link in Bio</span> dan{" "}
             <span className="font-bold text-[#800020]">QR Code</span>.
