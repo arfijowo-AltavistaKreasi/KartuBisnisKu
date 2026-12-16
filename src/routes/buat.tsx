@@ -344,11 +344,14 @@ function BuatPage() {
 
   useEffect(() => {
     if (!hydrated) return;
-    try {
-      window.localStorage.setItem(DRAFT_KEY, JSON.stringify(card));
-    } catch {
-      // Too large to keep (many photos): the user re-enters the card after refresh.
-    }
+    const id = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(DRAFT_KEY, JSON.stringify(card));
+      } catch {
+        // Too large to keep (many photos): the user re-enters the card after refresh.
+      }
+    }, 400);
+    return () => window.clearTimeout(id);
   }, [card, hydrated]);
   const saveDraft = () => {
     try {
