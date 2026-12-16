@@ -17,6 +17,7 @@ import { Route as BuatRouteImport } from './routes/buat'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as MasterRouteImport } from './routes/master'
+import { Route as SampelkartubisniskuRouteImport } from './routes/sampelkartubisnisku'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as ApiOrdersRouteImport } from './routes/api/orders'
 import { Route as KSlugRouteImport } from './routes/k.$slug'
@@ -75,6 +76,11 @@ const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
 const MasterRoute = MasterRouteImport.update({
   id: '/master',
   path: '/master',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SampelkartubisniskuRoute = SampelkartubisniskuRouteImport.update({
+  id: '/sampelkartubisnisku',
+  path: '/sampelkartubisnisku',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -183,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/master': typeof MasterRoute
+  '/sampelkartubisnisku': typeof SampelkartubisniskuRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/orders': typeof ApiOrdersRoute
   '/k/$slug': typeof KSlugRoute
@@ -212,6 +219,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/master': typeof MasterRoute
+  '/sampelkartubisnisku': typeof SampelkartubisniskuRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/orders': typeof ApiOrdersRoute
   '/k/$slug': typeof KSlugRoute
@@ -242,6 +250,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/master': typeof MasterRoute
+  '/sampelkartubisnisku': typeof SampelkartubisniskuRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/api/orders': typeof ApiOrdersRoute
   '/k/$slug': typeof KSlugRoute
@@ -273,6 +282,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/llms.txt'
     | '/master'
+    | '/sampelkartubisnisku'
     | '/sitemap.xml'
     | '/api/orders'
     | '/k/$slug'
@@ -302,6 +312,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/llms.txt'
     | '/master'
+    | '/sampelkartubisnisku'
     | '/sitemap.xml'
     | '/api/orders'
     | '/k/$slug'
@@ -331,6 +342,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/llms.txt'
     | '/master'
+    | '/sampelkartubisnisku'
     | '/sitemap.xml'
     | '/api/orders'
     | '/k/$slug'
@@ -361,6 +373,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   MasterRoute: typeof MasterRoute
+  SampelkartubisniskuRoute: typeof SampelkartubisniskuRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiOrdersRoute: typeof ApiOrdersRoute
   KSlugRoute: typeof KSlugRoute
@@ -437,6 +450,13 @@ declare module '@tanstack/react-router' {
       path: '/master'
       fullPath: '/master'
       preLoaderRoute: typeof MasterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sampelkartubisnisku': {
+      id: '/sampelkartubisnisku'
+      path: '/sampelkartubisnisku'
+      fullPath: '/sampelkartubisnisku'
+      preLoaderRoute: typeof SampelkartubisniskuRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -596,6 +616,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   MasterRoute: MasterRoute,
+  SampelkartubisniskuRoute: SampelkartubisniskuRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiOrdersRoute: ApiOrdersRoute,
   KSlugRoute: KSlugRoute,

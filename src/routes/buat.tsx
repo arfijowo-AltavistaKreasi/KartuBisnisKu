@@ -427,7 +427,7 @@ function BuatPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <SiteHeader showCta={false} />
+      <SiteHeader />
       <main className="mx-auto max-w-3xl px-4 pb-28 pt-6 sm:px-6 sm:pt-10">
         <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
           Buat Kartu Bisnismu

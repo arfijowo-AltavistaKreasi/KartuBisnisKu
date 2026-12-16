@@ -11,7 +11,6 @@ import {
   ShoppingBag,
   Store,
 } from "lucide-react";
-import { BusinessCard } from "@/components/BusinessCard";
 import { SiteHeader } from "@/components/SiteHeader";
 import {
   Accordion,
@@ -23,7 +22,6 @@ import { Promo58Badge, PromoCountdown, PromoTerms } from "@/components/Promo";
 import { formatRupiah } from "@/lib/pricing";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import { BRAND_EMAIL, BRAND_SLOGAN, BRAND_WA_LABEL, BRAND_WA_NUMBER } from "@/lib/brand";
-import { DEMO_CARDS } from "@/lib/cards";
 import { FREE_PERKS, PLAN_DURATION, PLANS } from "@/lib/templates";
 import { cn } from "@/lib/utils";
 
@@ -153,12 +151,12 @@ function Index() {
               Buat Kartu Gratis
               <ArrowRight className="size-4" aria-hidden />
             </Link>
-            <a
-              href="#contoh"
+            <Link
+              to="/sampelkartubisnisku"
               className={cn(CTA_SECONDARY, "w-full max-w-xs px-6 text-base sm:w-auto")}
             >
               Lihat Contoh Kartu
-            </a>
+            </Link>
           </div>
           <p className="mt-3 text-sm text-muted-foreground">
             GRATIS, kurang dari 10 menit langsung jadi, tanpa ribet!
@@ -244,45 +242,14 @@ function Index() {
         </section>
 
         <section
-          id="contoh"
-          className="mx-auto max-w-6xl px-4 pb-16 sm:px-6"
-          aria-labelledby="contoh-h"
+          className="mx-auto max-w-6xl rounded-3xl bg-gradient-to-b from-[#800020]/30 via-[#f3e4e8] to-white px-4 py-12 sm:px-6 sm:py-16"
+          aria-labelledby="harga"
         >
           <div className="text-center">
-            <h2
-              id="contoh-h"
-              className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
-            >
-              Contoh Kartu
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground sm:text-base">
-              Ketuk salah satu untuk melihat kartu aslinya.
-            </p>
-          </div>
-          <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
-            {DEMO_CARDS.map((card) => (
-              <Link
-                key={card.slug}
-                to="/$slug"
-                params={{ slug: card.slug }}
-                aria-label={`Lihat kartu ${card.businessName}`}
-                className="group mx-auto block w-full max-w-sm overflow-hidden rounded-3xl border border-black/[0.06] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(0,0,0,0.06)]"
-              >
-                <BusinessCard card={card} mode="preview" size="compact" className="h-full" />
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6" aria-labelledby="harga">
-          <div className="text-center">
-            <h2
-              id="harga"
-              className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
-            >
+            <h2 id="harga" className="text-2xl font-bold tracking-tight text-[#800020] sm:text-3xl">
               Pilih Paket Sesuai Kebutuhanmu
             </h2>
-            <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
+            <p className="mx-auto mt-2 max-w-2xl text-sm text-[#111827] sm:text-base">
               Kalau Anda ingin yang praktis &amp; Gratis Selamanya, pilih Paket FREE.
               <br />
               Kalau Anda butuh Kartu Nama Digital yang lebih komplit dan fleksibel, bisa upgrade
@@ -291,14 +258,14 @@ function Index() {
           </div>
 
           <div className="mx-auto mt-8 grid max-w-md grid-cols-1 gap-5 md:max-w-none md:grid-cols-3">
-            <article className={cn(SURFACE, "flex flex-col gap-4 p-5")}>
+            <article className={cn(SURFACE, "flex flex-col gap-5 p-5")}>
               <div>
-                <h3 className="text-base font-extrabold uppercase tracking-wide text-foreground">
+                <h3 className="text-base font-extrabold uppercase tracking-wide text-[#800020]">
                   • FREE •
                 </h3>
-                <p className="mt-1 text-2xl font-extrabold text-primary">100% GRATIS SELAMANYA</p>
+                <p className="mt-1 text-2xl font-extrabold text-[#800020]">100% GRATIS SELAMANYA</p>
               </div>
-              <p className="text-sm leading-relaxed text-muted-foreground">{FREE_PERKS}</p>
+              <p className="text-sm leading-relaxed text-[#111827]">{FREE_PERKS}</p>
               <Link to="/buat" search={{ tier: "free" }} className={cn(CTA_SECONDARY, "mt-auto")}>
                 Buat Kartu Gratis
               </Link>
@@ -318,7 +285,7 @@ function Index() {
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-extrabold uppercase tracking-wide text-foreground">
+                      <h3 className="text-base font-extrabold uppercase tracking-wide text-[#800020]">
                         • {PLANS[tier].label} •
                       </h3>
                       <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
@@ -327,8 +294,8 @@ function Index() {
                     </div>
                     <div className="mt-2">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="text-sm font-medium text-muted-foreground">Reguler</span>
-                        <s className="text-sm font-medium text-muted-foreground">
+                        <span className="text-sm font-medium text-[#111827]">Reguler</span>
+                        <s className="text-sm font-medium text-[#111827]">
                           {formatRupiah(PLANS[tier].normalPrice)}
                         </s>
                         <span className="inline-flex shrink-0 items-center rounded-md bg-primary px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
@@ -336,21 +303,19 @@ function Index() {
                         </span>
                       </div>
                       <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                        <span className="text-2xl font-extrabold tabular-nums leading-none text-primary">
+                        <span className="text-2xl font-extrabold tabular-nums leading-none text-[#800020]">
                           {formatRupiah(PLANS[tier].founderPrice)}
                         </span>
-                        <span className="text-sm font-semibold text-muted-foreground">
+                        <span className="text-sm font-semibold text-[#111827]">
                           / {PLAN_DURATION}
                         </span>
                       </p>
                     </div>
-                    <p className="mt-1 text-xs font-semibold text-primary">
+                    <p className="mt-1 text-xs font-semibold text-[#800020]">
                       Promo Khusus 58 Pengguna Pertama
                     </p>
                   </div>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    {PLANS[tier].perks}
-                  </p>
+                  <p className="text-sm leading-relaxed text-[#111827]">{PLANS[tier].perks}</p>
                   <Link
                     to="/buat"
                     search={{ tier }}
@@ -366,7 +331,7 @@ function Index() {
           <p
             className={cn(
               SURFACE,
-              "mx-auto mt-6 max-w-3xl p-4 text-sm leading-relaxed text-muted-foreground",
+              "mx-auto mt-6 max-w-3xl p-4 text-sm leading-relaxed text-[#111827]",
             )}
           >
             Sekarang ada 19 template untuk semua Tier (FREE, PRO, &amp; SUPER PRO). AltavistaKreasi

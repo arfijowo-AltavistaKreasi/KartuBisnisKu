@@ -7,7 +7,7 @@ import { Logo } from "./Logo";
 const PILL =
   "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-all active:scale-[0.98]";
 
-export function SiteHeader({ showCta = true }: { showCta?: boolean }) {
+export function SiteHeader() {
   const user = useSessionUser();
   const pathname = useRouterState({
     select: (state) => state.location.pathname.replace(/\/+$/, "") || "/",
@@ -36,6 +36,24 @@ export function SiteHeader({ showCta = true }: { showCta?: boolean }) {
           ) : (
             <>
               <Link
+                to="/sampelkartubisnisku"
+                className={cn(
+                  PILL,
+                  "border border-border bg-white text-foreground shadow-xs hover:bg-muted",
+                )}
+              >
+                Contoh Kartu
+              </Link>
+              <Link
+                to="/buat"
+                className={cn(
+                  PILL,
+                  "bg-primary text-primary-foreground shadow-md hover:bg-primary/90",
+                )}
+              >
+                Buat Kartu
+              </Link>
+              <Link
                 to="/akun"
                 className={cn(
                   PILL,
@@ -45,17 +63,6 @@ export function SiteHeader({ showCta = true }: { showCta?: boolean }) {
                 <UserRound className="size-4" aria-hidden />
                 {user ? "Akun" : "Masuk"}
               </Link>
-              {showCta && (
-                <Link
-                  to="/buat"
-                  className={cn(
-                    PILL,
-                    "bg-primary text-primary-foreground shadow-md hover:bg-primary/90",
-                  )}
-                >
-                  Buat Kartu
-                </Link>
-              )}
             </>
           )}
         </div>

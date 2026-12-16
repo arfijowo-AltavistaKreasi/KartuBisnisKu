@@ -424,7 +424,7 @@ function MasterPage() {
 function AdminShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-muted/40">
-      <SiteHeader showCta={false} />
+      <SiteHeader />
       <div className="mx-auto max-w-5xl px-4 pb-10 pt-6 sm:px-6">{children}</div>
     </div>
   );
