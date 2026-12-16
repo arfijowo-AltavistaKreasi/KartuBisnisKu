@@ -128,7 +128,7 @@ export function BusinessCard({
     "flex w-full items-center gap-2.5 border font-semibold transition-transform active:scale-[0.98] card-btn",
     t.buttonChevron ? "justify-start" : "justify-center",
     publicView
-      ? "min-h-[42px] rounded-xl px-4 py-2.5 text-sm"
+      ? "min-h-[44px] rounded-xl px-4 py-2.5 text-sm"
       : compact
         ? "min-h-10 px-3 text-[13px]"
         : "min-h-14 px-5 text-base",

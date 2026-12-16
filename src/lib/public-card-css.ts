@@ -81,7 +81,7 @@ button{font:inherit;background:none;border:0;padding:0;color:inherit}
 .pc-promo svg{width:14px;height:14px;flex:none}
 .pc-promo span{min-width:0;text-wrap:pretty}
 .pc-actions{margin-top:1.125rem;display:flex;width:100%;flex-direction:column;gap:.625rem}
-.pc-btn{display:flex;width:100%;align-items:center;gap:.5rem;border:1px solid;font-weight:600;min-height:2.625rem;padding:.625rem 1rem;font-size:.875rem;line-height:1.25;text-decoration:none;transition:transform .12s ease;cursor:pointer}
+.pc-btn{display:flex;width:100%;align-items:center;gap:.5rem;border:1px solid;font-weight:600;min-height:2.75rem;padding:.625rem 1rem;font-size:.875rem;line-height:1.25;text-decoration:none;transition:transform .12s ease;cursor:pointer}
 .pc-btn:active{transform:scale(.98)}
 .pc-btn-center{justify-content:center}
 .pc-btn-start{justify-content:flex-start}
@@ -114,7 +114,7 @@ button{font:inherit;background:none;border:0;padding:0;color:inherit}
 .pc-brand-icons{display:flex;align-items:center;gap:.375rem}
 .pc-icon-link{display:flex;width:2.25rem;height:2.25rem;align-items:center;justify-content:center;border-radius:9999px;border:1px solid;text-decoration:none}
 .pc-icon-link svg{width:1rem;height:1rem}
-.pc-back{position:fixed;left:.75rem;top:.75rem;z-index:50;display:inline-flex;align-items:center;gap:.25rem;border-radius:9999px;background:rgba(255,255,255,.9);padding:.375rem .75rem;font-size:.6875rem;font-weight:600;color:#18181b;text-decoration:none;box-shadow:0 4px 6px -1px rgba(0,0,0,.1);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.pc-back{position:fixed;left:max(.75rem,env(safe-area-inset-left));top:max(.75rem,env(safe-area-inset-top));z-index:50;display:inline-flex;align-items:center;gap:.25rem;border-radius:9999px;background:rgba(255,255,255,.9);padding:.375rem .75rem;font-size:.6875rem;font-weight:600;color:#18181b;text-decoration:none;box-shadow:0 4px 6px -1px rgba(0,0,0,.1);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 `;
 
 export const PUBLIC_CARD_CSS = `${TEMPLATE_CSS}${LAYOUT_CSS}`;
