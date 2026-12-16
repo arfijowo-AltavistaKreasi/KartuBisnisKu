@@ -171,6 +171,30 @@ export function normalizeWhatsApp(input: string): string {
   return digits;
 }
 
+export function validateCardLinks(card: CardData): string | null {
+  const urlTypes = new Set(["maps", "shopee", "website", "portfolio", "linkedin", "custom"]);
+  for (const link of card.links) {
+    const value = link.value.trim();
+    if (!value) continue;
+    if (link.type === "wa") {
+      if (!normalizeWhatsApp(value)) return "Nomor WhatsApp belum valid.";
+    } else if (link.type === "email") {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "Email pada tombol belum valid.";
+    } else if (urlTypes.has(link.type)) {
+      const candidate = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+      try {
+        new URL(candidate);
+      } catch {
+        return `Link pada tombol ${LINK_TYPES[link.type].label} belum valid.`;
+      }
+    }
+    if (link.type === "custom" && !link.label?.trim()) {
+      return "Nama tombol custom wajib diisi.";
+    }
+  }
+  return null;
+}
+
 function cleanHandle(input: string): string {
   const trimmed = input.trim();
   const fromUrl = trimmed.match(/(?:instagram\.com|tiktok\.com)\/@?([^/?#]+)/i);

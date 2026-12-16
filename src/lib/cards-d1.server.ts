@@ -680,6 +680,16 @@ function buttonKey(body: Record<string, unknown>): string | null {
   return label ? `custom:${label}` : "custom";
 }
 
+/** Builds the per-visitor hash used to dedupe one card view per day. */
+export async function cardViewDedupKey(
+  slug: string,
+  ip: string,
+  ua: string,
+  day: string,
+): Promise<string> {
+  return sha256Hex(`${slug}:${ip}:${ua}:${day}`);
+}
+
 /** Counts a visit, a button tap or a QR scan for the owner's statistics; never blocks the visitor. */
 export async function trackCardEvent(request: Request): Promise<Response> {
   const body = await readJsonBody(request);
@@ -708,7 +718,7 @@ export async function trackCardEvent(request: Request): Promise<Response> {
       "unknown";
     const ua = request.headers.get("User-Agent") ?? "";
     const day = nowIso().slice(0, 10);
-    const viewer = await sha256Hex(`${slug}:${ip}:${ua}:${day}`);
+    const viewer = await cardViewDedupKey(slug, ip, ua, day);
     const seen = await db
       .prepare("SELECT 1 FROM card_view_dedup WHERE slug = ? AND viewer = ? AND day = ?")
       .bind(slug, viewer, day)

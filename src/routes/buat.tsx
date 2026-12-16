@@ -50,6 +50,7 @@ import {
   LINK_TYPE_ORDER,
   LINK_TYPES,
   normalizeWhatsApp,
+  validateCardLinks,
   type CardData,
   type LinkType,
   type QrTarget,
@@ -109,105 +110,6 @@ const TIER_PERKS: Record<Tier, string> = {
   pro: PLANS.pro.perks,
   superpro: PLANS.superpro.perks,
 };
-
-/** Crops the photo to a square and shrinks it so it fits comfortably in browser storage. */
-function resizePhoto(file: File, size = 360, quality = 0.82): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d");
-      const side = Math.min(img.naturalWidth, img.naturalHeight);
-      ctx?.drawImage(
-        img,
-        (img.naturalWidth - side) / 2,
-        (img.naturalHeight - side) / 2,
-        side,
-        side,
-        0,
-        0,
-        size,
-        size,
-      );
-      URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL("image/jpeg", quality));
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Foto tidak bisa dibaca"));
-    };
-    img.src = url;
-  });
-}
-
-/** Crops a gallery photo to 3:1 and shrinks it, so a wide photo stays small. */
-function resizeWidePhoto(file: File, width = 960, quality = 0.72): Promise<string> {
-  const height = Math.round(width / 3);
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      const target = 3;
-      let sw = img.naturalWidth;
-      let sh = Math.round(sw / target);
-      if (sh > img.naturalHeight) {
-        sh = img.naturalHeight;
-        sw = Math.round(sh * target);
-      }
-      ctx?.drawImage(
-        img,
-        (img.naturalWidth - sw) / 2,
-        (img.naturalHeight - sh) / 2,
-        sw,
-        sh,
-        0,
-        0,
-        width,
-        height,
-      );
-      URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL("image/jpeg", quality));
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Foto tidak bisa dibaca"));
-    };
-    img.src = url;
-  });
-}
-
-function validateCardLinks(card: CardData): string | null {
-  const urlTypes = new Set(["maps", "shopee", "website", "portfolio", "linkedin", "custom"]);
-  for (const link of card.links) {
-    const value = link.value.trim();
-    if (!value) continue;
-    if (link.type === "wa") {
-      if (!normalizeWhatsApp(value)) return "Nomor WhatsApp belum valid.";
-    } else if (link.type === "email") {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "Email pada tombol belum valid.";
-    } else if (urlTypes.has(link.type)) {
-      const candidate = /^https?:\/\//i.test(value) ? value : `https://${value}`;
-      try {
-        new URL(candidate);
-      } catch {
-        return `Link pada tombol ${LINK_TYPES[link.type].label} belum valid.`;
-      }
-    } else if (link.type === "custom" && !link.label?.trim()) {
-      return "Nama tombol custom wajib diisi.";
-    }
-    if (link.type === "custom" && !link.label?.trim()) {
-      return "Nama tombol custom wajib diisi.";
-    }
-  }
-  return null;
-}
 
 function saveContactFile(card: CardData) {
   const blob = new Blob([buildVCard(card)], { type: "text/vcard;charset=utf-8" });

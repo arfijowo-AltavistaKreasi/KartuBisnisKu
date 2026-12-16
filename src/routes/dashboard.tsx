@@ -99,6 +99,8 @@ function DashboardPage() {
   const [userSearch, setUserSearch] = useState("");
   const [userTier, setUserTier] = useState<TierFilter>("all");
   const [cardSearch, setCardSearch] = useState("");
+  const [userPage, setUserPage] = useState(1);
+  const [cardPage, setCardPage] = useState(1);
   const [tierDraft, setTierDraft] = useState<Record<string, TierChoice>>({});
   const [userForm, setUserForm] = useState<UserForm>({
     name: "",
@@ -171,6 +173,25 @@ function DashboardPage() {
         (card.email ?? "").toLowerCase().includes(search),
     );
   }, [cardSearch, database.publicCards]);
+
+  useEffect(() => {
+    setUserPage(1);
+  }, [userSearch, userTier]);
+  useEffect(() => {
+    setCardPage(1);
+  }, [cardSearch]);
+
+  const ADMIN_PAGE_SIZE = 25;
+  const pagedUsers = useMemo(() => {
+    const start = (userPage - 1) * ADMIN_PAGE_SIZE;
+    return filteredUsers.slice(start, start + ADMIN_PAGE_SIZE);
+  }, [filteredUsers, userPage]);
+  const pagedCards = useMemo(() => {
+    const start = (cardPage - 1) * ADMIN_PAGE_SIZE;
+    return filteredCards.slice(start, start + ADMIN_PAGE_SIZE);
+  }, [filteredCards, cardPage]);
+  const userTotalPages = Math.max(1, Math.ceil(filteredUsers.length / ADMIN_PAGE_SIZE));
+  const cardTotalPages = Math.max(1, Math.ceil(filteredCards.length / ADMIN_PAGE_SIZE));
 
   const flaggedUsers = useMemo(
     () =>
@@ -752,7 +773,7 @@ function DashboardPage() {
               <EmptyMessage text="Belum ada akun pengguna yang cocok." />
             ) : (
               <div className="grid gap-2">
-                {filteredUsers.map((user) => (
+                {pagedUsers.map((user) => (
                   <UserRow
                     key={user.id}
                     user={user}
@@ -764,6 +785,27 @@ function DashboardPage() {
                     }
                   />
                 ))}
+              </div>
+            )}
+            {filteredUsers.length > ADMIN_PAGE_SIZE && (
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <Button
+                  variant="outline"
+                  disabled={userPage <= 1}
+                  onClick={() => setUserPage((page) => Math.max(1, page - 1))}
+                >
+                  Sebelumnya
+                </Button>
+                <span className="text-muted-foreground">
+                  Halaman {userPage} dari {userTotalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  disabled={userPage >= userTotalPages}
+                  onClick={() => setUserPage((page) => Math.min(userTotalPages, page + 1))}
+                >
+                  Berikutnya
+                </Button>
               </div>
             )}
             <details className="rounded-lg border border-border p-3">
@@ -840,7 +882,7 @@ function DashboardPage() {
               <EmptyMessage text="Belum ada kartu publik yang cocok." />
             ) : (
               <div className="grid gap-2">
-                {filteredCards.map((card) => (
+                {pagedCards.map((card) => (
                   <article
                     key={card.slug}
                     className={`grid gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_auto] ${
@@ -919,6 +961,27 @@ function DashboardPage() {
                     </div>
                   </article>
                 ))}
+              </div>
+            )}
+            {filteredCards.length > ADMIN_PAGE_SIZE && (
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <Button
+                  variant="outline"
+                  disabled={cardPage <= 1}
+                  onClick={() => setCardPage((page) => Math.max(1, page - 1))}
+                >
+                  Sebelumnya
+                </Button>
+                <span className="text-muted-foreground">
+                  Halaman {cardPage} dari {cardTotalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  disabled={cardPage >= cardTotalPages}
+                  onClick={() => setCardPage((page) => Math.min(cardTotalPages, page + 1))}
+                >
+                  Berikutnya
+                </Button>
               </div>
             )}
             <section className="grid gap-2">

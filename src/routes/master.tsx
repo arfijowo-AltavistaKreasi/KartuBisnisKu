@@ -29,6 +29,7 @@ function MasterPage() {
   const [openReason, setOpenReason] = useState("");
   const [openUserId, setOpenUserId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [userPage, setUserPage] = useState(1);
   const [busy, setBusy] = useState(false);
 
   const loadDatabase = useCallback(async (): Promise<void> => {
@@ -62,6 +63,17 @@ function MasterPage() {
       );
     });
   }, [search, users]);
+
+  useEffect(() => {
+    setUserPage(1);
+  }, [search]);
+
+  const USERS_PER_PAGE = 25;
+  const pagedUsers = useMemo(() => {
+    const start = (userPage - 1) * USERS_PER_PAGE;
+    return filteredUsers.slice(start, start + USERS_PER_PAGE);
+  }, [filteredUsers, userPage]);
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / USERS_PER_PAGE));
 
   const selectedUser = users.find((user) => user.id === openUserId) ?? null;
   const selectedOrders = useMemo(
@@ -340,7 +352,7 @@ function MasterPage() {
               Belum ada metadata pengguna yang cocok.
             </p>
           ) : (
-            filteredUsers.map((user) => (
+            pagedUsers.map((user) => (
               <article
                 key={user.id}
                 className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-[1fr_auto]"
@@ -362,6 +374,27 @@ function MasterPage() {
                 </Button>
               </article>
             ))
+          )}
+          {filteredUsers.length > USERS_PER_PAGE && (
+            <div className="flex items-center justify-between gap-2 text-sm">
+              <Button
+                variant="outline"
+                disabled={userPage <= 1}
+                onClick={() => setUserPage((page) => Math.max(1, page - 1))}
+              >
+                Sebelumnya
+              </Button>
+              <span className="text-muted-foreground">
+                Halaman {userPage} dari {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                disabled={userPage >= totalPages}
+                onClick={() => setUserPage((page) => Math.min(totalPages, page + 1))}
+              >
+                Berikutnya
+              </Button>
+            </div>
           )}
         </section>
 
