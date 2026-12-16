@@ -122,7 +122,7 @@ export function AuthButtons({ onBeforeSignIn }: Props) {
       </div>
       <Button
         type="submit"
-        className="h-12 rounded-full bg-zinc-900 text-sm font-semibold text-white shadow-md transition-all hover:bg-zinc-800 active:scale-[0.98]"
+        className="h-12 rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow-md transition-all hover:bg-primary/90 active:scale-[0.98]"
         disabled={busy}
       >
         <LogIn className="size-4" aria-hidden />
@@ -131,7 +131,7 @@ export function AuthButtons({ onBeforeSignIn }: Props) {
       <Button
         type="button"
         variant="outline"
-        className="h-12 rounded-full border-zinc-200/90 bg-white text-sm font-semibold text-zinc-800 shadow-xs transition-all hover:bg-zinc-50 active:scale-[0.98]"
+        className="h-12 rounded-full border-border bg-white text-sm font-semibold text-foreground shadow-xs transition-all hover:bg-muted active:scale-[0.98]"
         disabled={busy}
         onClick={() => {
           setMode(mode === "login" ? "register" : "login");

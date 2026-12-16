@@ -117,9 +117,7 @@ export function AiThemeBuilder({
         aria-expanded={open}
         className={cn(
           "flex w-full items-center gap-3 rounded-2xl border bg-white p-3 text-left transition-all active:scale-[0.98]",
-          selected
-            ? "border-zinc-900 ring-2 ring-zinc-900"
-            : "border-black/[0.06] hover:border-zinc-300",
+          selected ? "border-border ring-2 ring-ring" : "border-black/[0.06] hover:border-border",
         )}
       >
         <span
@@ -129,36 +127,36 @@ export function AiThemeBuilder({
         />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-1.5">
-            <span className="text-sm font-semibold leading-tight text-zinc-900">
+            <span className="text-sm font-semibold leading-tight text-foreground">
               ✨ Buat Template Kreasiku (AI)
             </span>
-            <span className="rounded-full bg-zinc-900 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+            <span className="rounded-full bg-black px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
               SUPER PRO
             </span>
           </span>
-          <span className="mt-0.5 block truncate text-xs text-zinc-500">
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
             {selected
               ? `Tema aktif: ${theme.themeName}`
               : "1 slot tema AI, bisa dibuat ulang kapan saja."}
           </span>
         </span>
         {unlocked ? (
-          <Sparkles className="size-4 shrink-0 text-emerald-700" aria-hidden />
+          <Sparkles className="size-4 shrink-0 text-primary" aria-hidden />
         ) : (
-          <Lock className="size-4 shrink-0 text-zinc-400" aria-hidden />
+          <Lock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         )}
       </button>
 
       {!unlocked && (
-        <div className="grid gap-2 rounded-2xl bg-zinc-50 p-3">
-          <p className="text-xs leading-relaxed text-zinc-600">
+        <div className="grid gap-2 rounded-2xl bg-muted p-3">
+          <p className="text-xs leading-relaxed text-muted-foreground">
             Khusus paket SUPER PRO. AI membuat warna, pita gradien, bentuk tombol, dan font kartu
             dari deskripsimu.
           </p>
           <button
             type="button"
             onClick={onUpgrade}
-            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-zinc-800 active:scale-[0.98]"
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full bg-black px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-black active:scale-[0.98]"
           >
             Upgrade ke SUPER PRO
           </button>
@@ -167,7 +165,7 @@ export function AiThemeBuilder({
 
       {unlocked && open && (
         <div className="grid gap-2 rounded-2xl border border-black/[0.06] bg-white p-3">
-          <label htmlFor="ai-theme-prompt" className="text-sm font-semibold text-zinc-900">
+          <label htmlFor="ai-theme-prompt" className="text-sm font-semibold text-foreground">
             Gaya desain impianmu
           </label>
           <textarea
@@ -176,7 +174,7 @@ export function AiThemeBuilder({
             onChange={(event) => setPrompt(event.target.value.slice(0, 400))}
             rows={3}
             placeholder="Contoh: toko roti hangat, warna krem dan cokelat, tombol membulat penuh."
-            className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-zinc-900/20"
+            className="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/20"
           />
           <div className="flex flex-wrap gap-1.5">
             {QUICK_PROMPTS.map((item) => (
@@ -184,14 +182,14 @@ export function AiThemeBuilder({
                 key={item.label}
                 type="button"
                 onClick={() => setPrompt(item.prompt)}
-                className="min-h-[32px] rounded-full border border-zinc-200/90 bg-white px-3 text-xs font-semibold text-zinc-700 transition-colors hover:bg-zinc-50"
+                className="min-h-[32px] rounded-full border border-border/90 bg-white px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted"
               >
                 {item.label}
               </button>
             ))}
           </div>
           {aiOff && (
-            <p className="rounded-lg bg-zinc-100 p-2 text-xs text-zinc-600">
+            <p className="rounded-lg bg-muted p-2 text-xs text-muted-foreground">
               Fitur AI belum aktif di server. Minta admin menambah secret GEMINI_API_KEY di Worker.
             </p>
           )}
@@ -199,7 +197,7 @@ export function AiThemeBuilder({
             type="button"
             onClick={() => void generate()}
             disabled={loading || aiOff}
-            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-60"
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-primary active:scale-[0.98] disabled:opacity-60"
           >
             <Sparkles className={cn("size-4", loading && "animate-pulse")} aria-hidden />
             {loading ? "Merancang desain..." : "Generate Desain"}
@@ -214,12 +212,12 @@ export function AiThemeBuilder({
                 />
               ),
             )}
-            <span className="text-[11px] text-zinc-500">
+            <span className="text-[11px] text-muted-foreground">
               Bentuk tombol:{" "}
               {BUTTON_RADII.indexOf(theme.buttonRadius) >= 0 ? theme.buttonRadius : "-"}
             </span>
           </div>
-          <p className="text-[11px] leading-relaxed text-zinc-500">
+          <p className="text-[11px] leading-relaxed text-muted-foreground">
             Satu slot tema per akun. Generate ulang akan menimpa tema tersimpan. Kuota AI mengikuti
             batas harian paket SUPER PRO (30x/hari, dibagi dengan Racik Bio &amp; Promo AI).
           </p>
@@ -228,7 +226,7 @@ export function AiThemeBuilder({
               role={isError ? "alert" : "status"}
               className={cn(
                 "rounded-lg px-2 py-1.5 text-xs font-medium",
-                isError ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700",
+                isError ? "bg-destructive/10 text-destructive" : "bg-accent text-primary",
               )}
             >
               {message}

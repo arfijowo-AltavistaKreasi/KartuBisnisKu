@@ -141,11 +141,11 @@ export function PromoTerms({ className }: { className?: string }) {
   return (
     <p
       className={cn(
-        "rounded-2xl border border-black/[0.06] bg-white px-4 py-3 text-xs leading-relaxed text-zinc-500 shadow-[0_2px_12px_rgba(0,0,0,0.04)]",
+        "rounded-2xl border border-border bg-white px-4 py-3 text-xs leading-relaxed text-muted-foreground shadow-[0_2px_12px_rgba(0,0,0,0.04)]",
         className,
       )}
     >
-      <span className="block font-semibold text-zinc-900">
+      <span className="block font-semibold text-foreground">
         *Syarat &amp; Ketentuan {PROMO58_NAME} berlaku.
       </span>
       <span className="block">

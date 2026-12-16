@@ -156,7 +156,7 @@ export function AiCopyBlock({
           role={isError ? "alert" : "status"}
           className={cn(
             "mt-2 rounded-lg px-2 py-1.5 text-xs font-medium",
-            isError ? "bg-destructive/10 text-destructive" : "bg-emerald-50 text-emerald-700",
+            isError ? "bg-destructive/10 text-destructive" : "bg-accent text-primary",
           )}
         >
           {message}

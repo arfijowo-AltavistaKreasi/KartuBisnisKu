@@ -20,7 +20,7 @@ export function ScrollToTopButton({ className }: { className?: string }) {
       tabIndex={visible ? 0 : -1}
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       className={cn(
-        "fixed z-40 rounded-full border border-zinc-200 bg-white/95 p-2.5 text-zinc-800 shadow-md backdrop-blur-xs transition-all duration-300 active:scale-[0.95]",
+        "fixed z-40 rounded-full border border-border bg-white/95 p-2.5 text-foreground shadow-md backdrop-blur-xs transition-all duration-300 active:scale-[0.95]",
         visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-3 opacity-0",
         className,
       )}

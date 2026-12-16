@@ -238,7 +238,7 @@ function PublicCardPage() {
       {demo && (
         <Link
           to="/"
-          className="fixed left-3 top-3 z-50 inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-zinc-900 shadow-md backdrop-blur"
+          className="fixed left-3 top-3 z-50 inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-foreground shadow-md backdrop-blur"
         >
           ← Kembali ke Halaman Utama
         </Link>

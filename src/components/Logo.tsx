@@ -18,7 +18,7 @@ export function Logo({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-2 font-bold tracking-tight text-zinc-900",
+        "inline-flex items-center gap-2 font-bold tracking-tight text-foreground",
         className,
       )}
     >

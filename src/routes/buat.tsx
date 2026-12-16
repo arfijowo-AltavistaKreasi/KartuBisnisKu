@@ -282,13 +282,13 @@ function TemplateTile({
 
 const SECTION =
   "rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]";
-const HEADING = "text-sm font-bold uppercase tracking-wider text-zinc-900";
+const HEADING = "text-sm font-bold uppercase tracking-wider text-foreground";
 const PILL_PRIMARY =
-  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-60";
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-black px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-black active:scale-[0.98] disabled:opacity-60";
 const PILL_EMERALD =
-  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-60";
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-primary active:scale-[0.98] disabled:opacity-60";
 const PILL_SECONDARY =
-  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-zinc-200/90 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-800 shadow-xs transition-all hover:bg-zinc-50 active:scale-[0.98]";
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-border/90 bg-white px-5 py-2.5 text-sm font-semibold text-foreground shadow-xs transition-all hover:bg-muted active:scale-[0.98]";
 const SELECT =
   "h-12 w-full rounded-md border border-input bg-background px-3 text-base text-foreground focus-visible:outline-hidden focus-visible:ring-3 focus-visible:ring-ring/40";
 
@@ -524,13 +524,13 @@ function BuatPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F7F7F5]">
+    <div className="min-h-screen bg-background">
       <SiteHeader showCta={false} />
       <main className="mx-auto max-w-3xl px-4 pb-28 pt-6 sm:px-6 sm:pt-10">
-        <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">
+        <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
           Buat Kartu Bisnismu
         </h1>
-        <p className="mt-1 text-sm text-zinc-500 sm:text-base">
+        <p className="mt-1 text-sm text-muted-foreground sm:text-base">
           Pilih paket dan template, isi datamu, lalu terbitkan. Preview berubah langsung saat kamu
           mengetik.
         </p>
@@ -548,10 +548,10 @@ function BuatPage() {
                   className={cn(
                     "rounded-xl border px-2 py-2 text-center text-xs font-semibold sm:text-sm",
                     active
-                      ? "border-emerald-700 bg-emerald-700 text-white"
+                      ? "border-primary bg-primary text-white"
                       : done
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                        : "border-zinc-200 bg-white text-zinc-500",
+                        ? "border-primary bg-accent text-primary"
+                        : "border-border bg-white text-muted-foreground",
                   )}
                 >
                   {label}
@@ -626,25 +626,27 @@ function BuatPage() {
                         className={cn(
                           "flex flex-col gap-2 rounded-2xl border-2 p-4 text-left transition-all active:scale-[0.98]",
                           active
-                            ? "border-emerald-700 bg-emerald-50 shadow-card"
-                            : "border-border bg-white hover:border-emerald-300",
+                            ? "border-primary bg-accent shadow-card"
+                            : "border-border bg-white hover:border-primary",
                         )}
                       >
-                        <span className="text-base font-extrabold text-zinc-900">{pkg.name}</span>
+                        <span className="text-base font-extrabold text-foreground">{pkg.name}</span>
                         {"regular" in pkg && pkg.regular && (
                           <span className="text-xs text-muted-foreground">
                             Reguler <s>{pkg.regular}</s>
                           </span>
                         )}
-                        <span className="text-sm font-semibold text-emerald-700">{pkg.price}</span>
+                        <span className="text-sm font-semibold text-primary">{pkg.price}</span>
                         {"promo" in pkg && pkg.promo && (
-                          <span className="text-[11px] font-bold text-amber-700">{pkg.promo}</span>
+                          <span className="text-[11px] font-bold text-gold-foreground">
+                            {pkg.promo}
+                          </span>
                         )}
-                        <ul className="mt-1 grid gap-1 text-xs text-zinc-600">
+                        <ul className="mt-1 grid gap-1 text-xs text-muted-foreground">
                           {pkg.quota.map((q) => (
                             <li key={q} className="flex items-start gap-1.5">
                               <Check
-                                className="mt-0.5 size-3.5 shrink-0 text-emerald-700"
+                                className="mt-0.5 size-3.5 shrink-0 text-primary"
                                 aria-hidden
                               />
                               <span>{q}</span>
@@ -1224,7 +1226,7 @@ function BuatPage() {
       </main>
 
       {/* Sticky bottom bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200/70 bg-white/95 px-4 py-3 backdrop-blur-md">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-white/95 px-4 py-3 backdrop-blur-md">
         <div className="mx-auto flex max-w-3xl items-center gap-2">
           {step === 1 && (
             <>

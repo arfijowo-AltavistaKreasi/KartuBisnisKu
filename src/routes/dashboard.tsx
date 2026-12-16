@@ -21,7 +21,7 @@ export const Route = createFileRoute("/dashboard")({
         content: "Kelola data administrasi KartuBisnisKu di Cloudflare D1.",
       },
       { name: "robots", content: "noindex" },
-      { name: "theme-color", content: "#0f172a" },
+      { name: "theme-color", content: "#6B0F2A" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Admin KBK" },

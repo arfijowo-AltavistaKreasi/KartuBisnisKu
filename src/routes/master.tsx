@@ -170,7 +170,7 @@ function MasterPage() {
     return (
       <AdminShell>
         <main className="grid gap-4 pb-16">
-          <section className="rounded-2xl bg-red-700 p-5 text-center text-white">
+          <section className="rounded-2xl bg-destructive p-5 text-center text-white">
             <h1 className="text-xl font-extrabold">
               MODE MASTER KEY AKTIF - Anda sedang membuka akun {selectedUser.name}
             </h1>

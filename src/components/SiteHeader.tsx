@@ -19,14 +19,17 @@ export function SiteHeader({ showCta = true }: { showCta?: boolean }) {
     pathname.startsWith("/admin/");
 
   return (
-    <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-[#F7F7F5]/85 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
         <Link to="/" className="min-w-0" aria-label="KartuBisnisKu - Halaman Utama">
           <Logo />
         </Link>
         <div className="flex shrink-0 items-center gap-2">
           {isAdminRoute ? (
-            <a href="/admin/logout" className={cn(PILL, "bg-red-600 text-white hover:bg-red-700")}>
+            <a
+              href="/admin/logout"
+              className={cn(PILL, "bg-primary text-primary-foreground hover:bg-primary/90")}
+            >
               <LogOut className="size-4" aria-hidden />
               Keluar
             </a>
@@ -36,7 +39,7 @@ export function SiteHeader({ showCta = true }: { showCta?: boolean }) {
                 to="/akun"
                 className={cn(
                   PILL,
-                  "border border-zinc-200/90 bg-white text-zinc-800 shadow-xs hover:bg-zinc-50",
+                  "border border-border bg-white text-foreground shadow-xs hover:bg-muted",
                 )}
               >
                 <UserRound className="size-4" aria-hidden />
@@ -45,7 +48,10 @@ export function SiteHeader({ showCta = true }: { showCta?: boolean }) {
               {showCta && (
                 <Link
                   to="/buat"
-                  className={cn(PILL, "bg-emerald-700 text-white shadow-md hover:bg-emerald-800")}
+                  className={cn(
+                    PILL,
+                    "bg-primary text-primary-foreground shadow-md hover:bg-primary/90",
+                  )}
                 >
                   Buat Kartu
                 </Link>

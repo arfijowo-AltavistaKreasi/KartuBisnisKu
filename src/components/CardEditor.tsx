@@ -81,8 +81,8 @@ export function TemplateTile({
       aria-label={`Template ${template.name}, paket ${TIER_RULES[template.tier].label}${locked ? ", terkunci" : ""}`}
       className={cn(
         "group relative flex flex-col overflow-hidden rounded-2xl border bg-white text-left transition-all active:scale-[0.98]",
-        selected ? "border-zinc-900 ring-2 ring-zinc-900" : "border-black/[0.06]",
-        locked ? "cursor-not-allowed" : "hover:border-zinc-300",
+        selected ? "border-border ring-2 ring-ring" : "border-black/[0.06]",
+        locked ? "cursor-not-allowed" : "hover:border-border",
       )}
     >
       <span
@@ -109,21 +109,21 @@ export function TemplateTile({
           }}
         />
         {selected && (
-          <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-zinc-900 text-white">
+          <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-black text-white">
             <Check className="size-3.5" aria-hidden />
           </span>
         )}
         {locked && (
           <span className="absolute inset-0 flex items-center justify-center bg-white/60">
-            <Lock className="size-5 text-zinc-700" aria-hidden />
+            <Lock className="size-5 text-foreground" aria-hidden />
           </span>
         )}
       </span>
       <span className="flex min-w-0 flex-col gap-0.5 px-2.5 py-2">
-        <span className="truncate text-[13px] font-semibold leading-tight text-zinc-900">
+        <span className="truncate text-[13px] font-semibold leading-tight text-foreground">
           {template.name}
         </span>
-        <span className="text-[10px] font-bold uppercase leading-tight text-zinc-500">
+        <span className="text-[10px] font-bold uppercase leading-tight text-muted-foreground">
           {TIER_RULES[template.tier].label}
         </span>
       </span>
@@ -273,7 +273,7 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
   return (
     <section className="grid gap-5 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
       <div>
-        <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-900">Edit Kartu</h2>
+        <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">Edit Kartu</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Perubahan langsung berlaku di link kartumu setelah disimpan.
         </p>
@@ -281,10 +281,10 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
 
       <div className="grid gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-sm font-bold uppercase tracking-wider text-zinc-900">
+          <p className="text-sm font-bold uppercase tracking-wider text-foreground">
             Ganti Desain Template
           </p>
-          <span className="text-xs font-semibold text-zinc-500">
+          <span className="text-xs font-semibold text-muted-foreground">
             {templatesFor(tier).length} template
           </span>
         </div>
@@ -745,7 +745,7 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
       <button
         type="button"
         onClick={() => setPreviewOpen(true)}
-        className="fixed bottom-6 right-6 z-40 inline-flex h-12 items-center gap-2 rounded-full bg-zinc-900 px-5 text-sm font-semibold text-white shadow-lg transition-all hover:bg-zinc-800 active:scale-[0.98]"
+        className="fixed bottom-6 right-6 z-40 inline-flex h-12 items-center gap-2 rounded-full bg-black px-5 text-sm font-semibold text-white shadow-lg transition-all hover:bg-black active:scale-[0.98]"
         aria-label="Preview Kartu"
       >
         <Eye className="size-4" aria-hidden /> Preview Kartu

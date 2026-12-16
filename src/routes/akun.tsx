@@ -81,9 +81,9 @@ const PAID: PaidTier[] = ["pro", "superpro"];
 const SURFACE =
   "rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]";
 const BTN_DARK =
-  "h-12 rounded-full bg-zinc-900 text-sm font-semibold text-white shadow-md transition-all hover:bg-zinc-800 active:scale-[0.98]";
+  "h-12 rounded-full bg-black text-sm font-semibold text-white shadow-md transition-all hover:bg-black active:scale-[0.98]";
 const BTN_OUTLINE =
-  "h-12 rounded-full border border-zinc-200/90 bg-white text-sm font-semibold text-zinc-800 shadow-xs transition-all hover:bg-zinc-50 active:scale-[0.98]";
+  "h-12 rounded-full border border-border/90 bg-white text-sm font-semibold text-foreground shadow-xs transition-all hover:bg-muted active:scale-[0.98]";
 
 /** A click key from card_analytics as a readable button name. */
 function buttonName(key: string): string {
@@ -190,10 +190,10 @@ function AkunPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F7F5]">
+    <div className="min-h-screen bg-background">
       <SiteHeader />
       <main className="mx-auto grid max-w-xl gap-5 px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
-        <h1 className="text-2xl font-extrabold tracking-tight text-zinc-900 sm:text-3xl">
+        <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
           Akun Saya
         </h1>
 
@@ -235,9 +235,9 @@ function AkunPage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-zinc-50 p-4">
-                <p className="text-sm text-zinc-500">Paket kamu</p>
-                <p className="text-2xl font-extrabold tracking-wide text-emerald-700">
+              <div className="rounded-2xl bg-muted p-4">
+                <p className="text-sm text-muted-foreground">Paket kamu</p>
+                <p className="text-2xl font-extrabold tracking-wide text-primary">
                   {membership.isLoading ? "..." : TIER_RULES[tier].label}
                   {tier !== "free" && m?.isFounder ? " Founder" : ""}
                 </p>
@@ -296,7 +296,7 @@ function AkunPage() {
 
               {myCards.data && myCards.data.length > 0 && (
                 <div className="grid gap-2">
-                  <p className="text-sm font-semibold text-zinc-700">Kartu kamu</p>
+                  <p className="text-sm font-semibold text-foreground">Kartu kamu</p>
                   {myCards.data.map((card) => (
                     <div key={card.slug} className="flex flex-wrap items-center gap-2">
                       <button
@@ -305,19 +305,19 @@ function AkunPage() {
                         className={`min-w-[140px] flex-1 rounded-xl border px-3 py-2 text-left text-sm transition ${
                           selectedSlug === card.slug
                             ? "border-primary bg-primary/5"
-                            : "border-zinc-200 bg-zinc-50 hover:bg-zinc-100"
+                            : "border-border bg-muted hover:bg-muted"
                         }`}
                       >
-                        <span className="block truncate font-medium text-zinc-900">
+                        <span className="block truncate font-medium text-foreground">
                           {card.businessName || card.fullName}
                         </span>
-                        <span className="text-xs text-zinc-500">/{card.slug}</span>
+                        <span className="text-xs text-muted-foreground">/{card.slug}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => openEditor(card.slug)}
                         aria-label={`Edit kartu ${card.businessName || card.fullName}`}
-                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-primary bg-accent px-2.5 text-xs font-semibold text-primary transition hover:bg-accent"
                       >
                         <Pencil className="size-3.5" aria-hidden />
                         Edit
@@ -334,7 +334,7 @@ function AkunPage() {
                         type="button"
                         onClick={() => setCardToDelete(card)}
                         aria-label={`Hapus kartu ${card.businessName || card.fullName}`}
-                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-destructive bg-destructive/10 px-2.5 text-xs font-semibold text-destructive transition hover:bg-destructive/10"
                       >
                         <Trash2 className="size-3.5" aria-hidden />
                         Hapus
@@ -347,8 +347,8 @@ function AkunPage() {
                 </div>
               )}
               {myCards.data && myCards.data.length === 0 && !myCards.isLoading && (
-                <div className="grid gap-3 rounded-2xl border border-dashed border-zinc-200 bg-zinc-50 p-4 text-center">
-                  <p className="text-sm text-zinc-600">
+                <div className="grid gap-3 rounded-2xl border border-dashed border-border bg-muted p-4 text-center">
+                  <p className="text-sm text-muted-foreground">
                     Belum ada kartu. Buat kartu baru untuk mulai.
                   </p>
                   <Button asChild className={BTN_OUTLINE}>
@@ -386,7 +386,7 @@ function AkunPage() {
                   <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
                     QR Evergreen
                   </h2>
-                  <span className="rounded-full bg-zinc-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                  <span className="rounded-full bg-black px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                     SUPER PRO
                   </span>
                 </div>
@@ -394,7 +394,7 @@ function AkunPage() {
                   QR ini menuju link permanen kartumu. Cetak sekali, tetap berlaku walau data kartu
                   berubah.
                 </p>
-                <p className="break-all rounded-xl bg-zinc-50 px-3 py-2 text-xs text-muted-foreground">
+                <p className="break-all rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
                   {cardUrl(selectedCard.slug)}?src=qr
                 </p>
                 <Button
@@ -418,8 +418,8 @@ function AkunPage() {
 
             {tier !== "free" && (
               <section className={cn(SURFACE, "grid gap-3")}>
-                <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-zinc-900">
-                  <BarChart3 className="size-4 shrink-0 text-emerald-700" aria-hidden />
+                <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-foreground">
+                  <BarChart3 className="size-4 shrink-0 text-primary" aria-hidden />
                   Statistik Kartu
                 </h2>
                 {stats.isError ? (
@@ -433,18 +433,18 @@ function AkunPage() {
                         { label: "Scan QR Evergreen", value: stats.data?.qrScans ?? 0 },
                         { label: "Klik WhatsApp", value: stats.data?.clicks["wa"] ?? 0 },
                       ].map((item) => (
-                        <div key={item.label} className="rounded-2xl bg-zinc-50 px-3 py-2">
-                          <dt className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                        <div key={item.label} className="rounded-2xl bg-muted px-3 py-2">
+                          <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                             {item.label}
                           </dt>
-                          <dd className="text-xl font-extrabold tabular-nums text-emerald-700">
+                          <dd className="text-xl font-extrabold tabular-nums text-primary">
                             {item.value}
                           </dd>
                         </div>
                       ))}
                     </dl>
-                    <div className="grid gap-2 rounded-2xl bg-zinc-50 p-3">
-                      <p className="text-sm font-semibold text-zinc-900">7 hari terakhir</p>
+                    <div className="grid gap-2 rounded-2xl bg-muted p-3">
+                      <p className="text-sm font-semibold text-foreground">7 hari terakhir</p>
                       <div
                         className="grid grid-cols-7 gap-1.5"
                         role="img"
@@ -454,40 +454,40 @@ function AkunPage() {
                           <div key={row.date} className="grid justify-items-center gap-1">
                             <div className="flex h-24 w-full items-end justify-center gap-0.5">
                               <div
-                                className="w-1/2 rounded-t bg-emerald-600"
+                                className="w-1/2 rounded-t bg-primary"
                                 style={{ height: `${Math.round((row.views / dailyPeak) * 100)}%` }}
                               />
                               <div
-                                className="w-1/2 rounded-t bg-zinc-900/70"
+                                className="w-1/2 rounded-t bg-black/70"
                                 style={{
                                   height: `${Math.round((row.qrScans / dailyPeak) * 100)}%`,
                                 }}
                               />
                             </div>
-                            <span className="text-[10px] font-semibold text-zinc-500">
+                            <span className="text-[10px] font-semibold text-muted-foreground">
                               {dayLabel(row.date)}
                             </span>
                           </div>
                         ))}
                       </div>
-                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-600">
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
                         <span className="inline-flex items-center gap-1">
-                          <span className="size-2 rounded-full bg-emerald-600" aria-hidden />
+                          <span className="size-2 rounded-full bg-primary" aria-hidden />
                           Kunjungan
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <span className="size-2 rounded-full bg-zinc-900/70" aria-hidden />
+                          <span className="size-2 rounded-full bg-black/70" aria-hidden />
                           Scan QR
                         </span>
                       </div>
-                      <p className="text-xs text-zinc-500">
+                      <p className="text-xs text-muted-foreground">
                         Total kunjungan {stats.data?.viewsTotal ?? 0} &middot; 7 hari:{" "}
                         {stats.data?.viewsWeek ?? 0} kunjungan, {stats.data?.qrScansWeek ?? 0} scan
                         QR, {weekClicks} klik tombol.
                       </p>
                     </div>
                     <div className="grid gap-2">
-                      <p className="text-sm font-semibold text-zinc-900">
+                      <p className="text-sm font-semibold text-foreground">
                         Klik per tombol (7 hari)
                       </p>
                       {clickRows.length === 0 ? (
@@ -497,12 +497,12 @@ function AkunPage() {
                           {clickRows.map(([key, count]) => (
                             <li
                               key={key}
-                              className="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 px-3 py-2 text-sm"
+                              className="flex items-center justify-between gap-3 rounded-xl bg-muted px-3 py-2 text-sm"
                             >
-                              <span className="min-w-0 truncate text-zinc-700">
+                              <span className="min-w-0 truncate text-foreground">
                                 {buttonName(key)}
                               </span>
-                              <span className="font-semibold tabular-nums text-zinc-900">
+                              <span className="font-semibold tabular-nums text-foreground">
                                 {count}
                               </span>
                             </li>
@@ -517,11 +517,11 @@ function AkunPage() {
                       { label: "Total Kunjungan", value: stats.data?.viewsTotal ?? 0 },
                       { label: "Klik WhatsApp", value: stats.data?.clicks["wa"] ?? 0 },
                     ].map((item) => (
-                      <div key={item.label} className="rounded-2xl bg-zinc-50 px-3 py-2">
-                        <dt className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                      <div key={item.label} className="rounded-2xl bg-muted px-3 py-2">
+                        <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                           {item.label}
                         </dt>
-                        <dd className="text-xl font-extrabold tabular-nums text-emerald-700">
+                        <dd className="text-xl font-extrabold tabular-nums text-primary">
                           {item.value}
                         </dd>
                       </div>
@@ -569,7 +569,7 @@ function AkunPage() {
               id="bundle-section"
               className="grid gap-3 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]"
             >
-              <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-900">
+              <h2 className="text-sm font-bold uppercase tracking-wider text-foreground">
                 Pesan Paket Bundling
               </h2>
               <form className="grid gap-3" onSubmit={submitBundle}>
@@ -635,7 +635,7 @@ function AkunPage() {
               )}
               <Button
                 variant="ghost"
-                className="h-12 rounded-full text-sm font-semibold text-zinc-600 hover:bg-zinc-100"
+                className="h-12 rounded-full text-sm font-semibold text-muted-foreground hover:bg-muted"
                 onClick={() => {
                   void signOut()
                     .then(async () => {
@@ -674,7 +674,7 @@ function AkunPage() {
             </Button>
             <Button
               type="button"
-              className="h-12 rounded-full bg-red-600 text-sm font-semibold text-white shadow-md transition-all hover:bg-red-700 active:scale-[0.98] disabled:opacity-60"
+              className="h-12 rounded-full bg-destructive text-sm font-semibold text-white shadow-md transition-all hover:bg-destructive active:scale-[0.98] disabled:opacity-60"
               onClick={() => void handleDeleteCard()}
               disabled={deletingCard}
             >

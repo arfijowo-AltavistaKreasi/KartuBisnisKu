@@ -51,37 +51,37 @@ const BENEFITS = [
     icon: MessageCircle,
     label: "Chat WA",
     note: "Pelanggan langsung tersambung.",
-    tone: "bg-emerald-50 text-emerald-700",
+    tone: "bg-accent text-primary",
   },
   {
     icon: ShoppingBag,
     label: "Lihat Katalog",
     note: "Pamerkan produk tanpa ribet.",
-    tone: "bg-amber-50 text-amber-700",
+    tone: "bg-accent text-gold-foreground",
   },
   {
     icon: MapPin,
     label: "Lihat Lokasi",
     note: "Maps terbuka dalam 1 ketukan.",
-    tone: "bg-sky-50 text-sky-700",
+    tone: "bg-muted text-primary",
   },
   {
     icon: Contact,
     label: "Simpan Kontak",
     note: "Nomor masuk ke HP pelanggan.",
-    tone: "bg-violet-50 text-violet-700",
+    tone: "bg-muted text-primary",
   },
   {
     icon: Images,
     label: "Galeri Foto",
     note: "Pamerkan sampai 6 foto produk.",
-    tone: "bg-rose-50 text-rose-700",
+    tone: "bg-muted text-primary",
   },
   {
     icon: QrCode,
     label: "QR Code",
     note: "Scan kartu, profilmu langsung terbuka.",
-    tone: "bg-zinc-100 text-zinc-700",
+    tone: "bg-muted text-foreground",
   },
 ];
 
@@ -117,28 +117,28 @@ const FAQ: { q: string; a: string }[] = [
 ];
 
 const CTA_DARK =
-  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-zinc-900 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-zinc-800 active:scale-[0.98]";
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-black px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-black active:scale-[0.98]";
 const CTA_SECONDARY =
-  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-zinc-200/90 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-800 shadow-xs transition-all hover:bg-zinc-50 active:scale-[0.98]";
+  "inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-border/90 bg-white px-5 py-2.5 text-sm font-semibold text-foreground shadow-xs transition-all hover:bg-muted active:scale-[0.98]";
 const SURFACE =
   "rounded-3xl border border-black/[0.06] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)]";
 
 function Index() {
   const [showPromoTerms, setShowPromoTerms] = useState(false);
   return (
-    <div className="min-h-screen bg-[#F7F7F5] text-zinc-900">
+    <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
       <main>
         <section className="mx-auto max-w-3xl px-5 pb-12 pt-12 text-center sm:pt-16">
-          <p className="mx-auto inline-flex min-h-[36px] items-center gap-2 rounded-full border border-black/[0.06] bg-white px-4 py-1.5 text-xs font-semibold text-zinc-600 shadow-xs min-[390px]:min-h-[23px] sm:min-h-[27px] lg:min-h-[30px]">
-            <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
+          <p className="mx-auto inline-flex min-h-[36px] items-center gap-2 rounded-full border border-black/[0.06] bg-white px-4 py-1.5 text-xs font-semibold text-muted-foreground shadow-xs min-[390px]:min-h-[23px] sm:min-h-[27px] lg:min-h-[30px]">
+            <span className="size-2 rounded-full bg-primary" aria-hidden />
             Kartu Nama Digital untuk UMKM, Bisnis, dan Jasa Freelance Indonesia.
           </p>
-          <h1 className="mt-6 min-h-[122px] text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-zinc-900 min-[360px]:min-h-[91px] sm:min-h-[141px] lg:min-h-[156px]">
-            Kartu Nama Digital <span className="text-emerald-700">asli Indonesia</span> dengan Link
-            in Bio dan QR Code.
+          <h1 className="mt-6 min-h-[122px] text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-foreground min-[360px]:min-h-[91px] sm:min-h-[141px] lg:min-h-[156px]">
+            Kartu Nama Digital <span className="text-primary">asli Indonesia</span> dengan Link in
+            Bio dan QR Code.
           </h1>
-          <p className="mx-auto mt-5 min-h-[61px] max-w-xl text-pretty text-base leading-relaxed text-zinc-500 sm:min-h-[80px] sm:text-lg lg:min-h-[88px]">
+          <p className="mx-auto mt-5 min-h-[61px] max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:min-h-[80px] sm:text-lg lg:min-h-[88px]">
             Ganti kartu nama kertas dengan KartuBisnisKu.
             <br />
             Pelanggan bisa langsung Chat WA, Lihat Katalog, Lihat Lokasi, dan Simpan Kontakmu dalam
@@ -160,7 +160,7 @@ function Index() {
               Lihat Contoh Kartu
             </a>
           </div>
-          <p className="mt-3 text-sm text-zinc-500">
+          <p className="mt-3 text-sm text-muted-foreground">
             GRATIS, kurang dari 10 menit langsung jadi, tanpa ribet!
             <br />
             Tidak perlu install aplikasi.
@@ -170,16 +170,16 @@ function Index() {
         <section className="mx-auto max-w-3xl px-5 pb-8" aria-label="Promo PROMO58">
           <div className="grid gap-3">
             <PromoCountdown className="rounded-3xl" />
-            <div className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
+            <div className="rounded-2xl bg-accent px-4 py-3 text-sm font-semibold text-gold-foreground">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Promo58Badge />
-                <span className="text-sm font-bold text-amber-900">
+                <span className="text-sm font-bold text-gold-foreground">
                   PRO Rp 14.900/tahun &middot; SUPER PRO Rp 24.900/tahun
                 </span>
                 <Link
                   to="/buat"
                   search={{ tier: "pro" }}
-                  className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#0F172A] px-4 py-1.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-[#1e293b] active:scale-[0.98]"
+                  className="inline-flex shrink-0 items-center justify-center rounded-full bg-black px-4 py-1.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-black/80 active:scale-[0.98]"
                 >
                   Klaim Promo
                   <ArrowRight className="size-3.5" aria-hidden />
@@ -188,7 +188,7 @@ function Index() {
               <button
                 type="button"
                 onClick={() => setShowPromoTerms((v) => !v)}
-                className="mt-2 text-xs font-semibold text-amber-900 underline underline-offset-2"
+                className="mt-2 text-xs font-semibold text-gold-foreground underline underline-offset-2"
               >
                 Lihat Syarat Promo
               </button>
@@ -209,8 +209,8 @@ function Index() {
                 >
                   <Icon className="size-5" aria-hidden />
                 </span>
-                <p className="mt-3 text-sm font-semibold text-zinc-900">{label}</p>
-                <p className="mt-1 text-xs leading-relaxed text-zinc-500">{note}</p>
+                <p className="mt-3 text-sm font-semibold text-foreground">{label}</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{note}</p>
               </div>
             ))}
           </div>
@@ -220,23 +220,25 @@ function Index() {
           <div className="text-center">
             <h2
               id="langkah-h"
-              className="text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl"
+              className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
             >
               Cara Buat Kartu dalam 3 Menit
             </h2>
           </div>
           <ol className="mt-6 grid gap-3 sm:grid-cols-3">
             <li className="rounded-2xl border border-black/[0.06] bg-white p-4 text-center shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-              <span className="text-2xl font-extrabold text-emerald-700">1</span>
-              <p className="mt-1 text-sm font-semibold text-zinc-900">Isi Nama &amp; Nomor WA</p>
+              <span className="text-2xl font-extrabold text-primary">1</span>
+              <p className="mt-1 text-sm font-semibold text-foreground">Isi Nama &amp; Nomor WA</p>
             </li>
             <li className="rounded-2xl border border-black/[0.06] bg-white p-4 text-center shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-              <span className="text-2xl font-extrabold text-emerald-700">2</span>
-              <p className="mt-1 text-sm font-semibold text-zinc-900">Pilih Desain</p>
+              <span className="text-2xl font-extrabold text-primary">2</span>
+              <p className="mt-1 text-sm font-semibold text-foreground">Pilih Desain</p>
             </li>
             <li className="rounded-2xl border border-black/[0.06] bg-white p-4 text-center shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
-              <span className="text-2xl font-extrabold text-emerald-700">3</span>
-              <p className="mt-1 text-sm font-semibold text-zinc-900">Bagikan Link ke Pelanggan</p>
+              <span className="text-2xl font-extrabold text-primary">3</span>
+              <p className="mt-1 text-sm font-semibold text-foreground">
+                Bagikan Link ke Pelanggan
+              </p>
             </li>
           </ol>
         </section>
@@ -245,11 +247,11 @@ function Index() {
           <div className="text-center">
             <h2
               id="contoh-h"
-              className="text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl"
+              className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
             >
               Contoh Kartu
             </h2>
-            <p className="mt-2 text-sm text-zinc-500 sm:text-base">
+            <p className="mt-2 text-sm text-muted-foreground sm:text-base">
               Ketuk salah satu untuk melihat kartu aslinya.
             </p>
           </div>
@@ -270,10 +272,13 @@ function Index() {
 
         <section className="mx-auto max-w-6xl px-5 pb-16" aria-labelledby="harga">
           <div className="text-center">
-            <h2 id="harga" className="text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl">
+            <h2
+              id="harga"
+              className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
+            >
               Pilih Paket Sesuai Kebutuhanmu
             </h2>
-            <p className="mx-auto mt-2 max-w-2xl text-sm text-zinc-500 sm:text-base">
+            <p className="mx-auto mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
               Kalau Anda ingin yang praktis &amp; Gratis Selamanya, pilih Paket FREE.
               <br />
               Kalau Anda butuh Kartu Nama Digital yang lebih komplit dan fleksibel, bisa upgrade
@@ -284,12 +289,12 @@ function Index() {
           <div className="mx-auto mt-8 grid max-w-md grid-cols-1 gap-5 md:max-w-none md:grid-cols-3">
             <article className={cn(SURFACE, "flex flex-col gap-4 p-5")}>
               <div>
-                <h3 className="text-base font-extrabold uppercase tracking-wide text-zinc-900">
+                <h3 className="text-base font-extrabold uppercase tracking-wide text-foreground">
                   • FREE •
                 </h3>
                 <p className="mt-1 text-2xl font-extrabold text-[#800020]">100% GRATIS SELAMANYA</p>
               </div>
-              <p className="text-sm leading-relaxed text-zinc-500">{FREE_PERKS}</p>
+              <p className="text-sm leading-relaxed text-muted-foreground">{FREE_PERKS}</p>
               <Link to="/buat" search={{ tier: "free" }} className={cn(CTA_SECONDARY, "mt-auto")}>
                 Buat Kartu Gratis
               </Link>
@@ -304,12 +309,12 @@ function Index() {
                   className={cn(
                     SURFACE,
                     "relative flex flex-col gap-4 p-5",
-                    featured && "ring-2 ring-zinc-900",
+                    featured && "ring-2 ring-ring",
                   )}
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-extrabold uppercase tracking-wide text-zinc-900">
+                      <h3 className="text-base font-extrabold uppercase tracking-wide text-foreground">
                         • {PLANS[tier].label} •
                       </h3>
                       <span className="rounded-full bg-[#800020] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
@@ -335,11 +340,13 @@ function Index() {
                         </span>
                       </p>
                     </div>
-                    <p className="mt-1 text-xs font-semibold text-[#1E3A8A]">
+                    <p className="mt-1 text-xs font-semibold text-primary">
                       Promo Khusus 58 Pengguna Pertama
                     </p>
                   </div>
-                  <p className="text-sm leading-relaxed text-zinc-500">{PLANS[tier].perks}</p>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {PLANS[tier].perks}
+                  </p>
                   <Link
                     to="/buat"
                     search={{ tier }}
@@ -355,7 +362,7 @@ function Index() {
           <p
             className={cn(
               SURFACE,
-              "mx-auto mt-6 max-w-3xl p-4 text-sm leading-relaxed text-zinc-500",
+              "mx-auto mt-6 max-w-3xl p-4 text-sm leading-relaxed text-muted-foreground",
             )}
           >
             Sekarang ada 19 template untuk semua Tier (FREE, PRO, &amp; SUPER PRO). AltavistaKreasi
@@ -366,17 +373,17 @@ function Index() {
         <section className="mx-auto max-w-3xl px-5 pb-16" aria-labelledby="faq">
           <h2
             id="faq"
-            className="text-center text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl"
+            className="text-center text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
           >
             Pertanyaan yang Sering Ditanyakan
           </h2>
           <Accordion type="single" collapsible className={cn(SURFACE, "mt-6 px-4")}>
             {FAQ.map((item, index) => (
               <AccordionItem key={item.q} value={`faq-${index}`} className="last:border-b-0">
-                <AccordionTrigger className="text-left text-base font-semibold text-zinc-900">
+                <AccordionTrigger className="text-left text-base font-semibold text-foreground">
                   {item.q}
                 </AccordionTrigger>
-                <AccordionContent className="text-sm leading-relaxed text-zinc-500">
+                <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
                   {item.a}
                 </AccordionContent>
               </AccordionItem>
@@ -384,11 +391,11 @@ function Index() {
           </Accordion>
 
           <div className={cn(SURFACE, "mt-8 p-5")} aria-labelledby="kontak">
-            <h2 id="kontak" className="flex items-center gap-2 text-lg font-bold text-zinc-900">
-              <Store className="size-5 shrink-0 text-emerald-700" aria-hidden />
+            <h2 id="kontak" className="flex items-center gap-2 text-lg font-bold text-foreground">
+              <Store className="size-5 shrink-0 text-primary" aria-hidden />
               Kontak Kami
             </h2>
-            <p className="mt-1 text-sm text-zinc-500">
+            <p className="mt-1 text-sm text-muted-foreground">
               Tim AltavistaKreasi siap membantu pertanyaan soal paket, pembayaran, atau kartu kamu.
             </p>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -410,12 +417,12 @@ function Index() {
         </section>
       </main>
 
-      <footer className="border-t border-zinc-200/70 px-5 py-8 text-center">
-        <p className="text-sm font-semibold text-zinc-900">{BRAND_SLOGAN}</p>
-        <p className="mt-2 text-sm text-zinc-500">
-          KartuBisnisKu oleh <span className="font-semibold text-zinc-900">AltavistaKreasi</span>
+      <footer className="border-t border-border/70 px-5 py-8 text-center">
+        <p className="text-sm font-semibold text-foreground">{BRAND_SLOGAN}</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          KartuBisnisKu oleh <span className="font-semibold text-foreground">AltavistaKreasi</span>
         </p>
-        <p className="mt-1 text-xs text-zinc-500">
+        <p className="mt-1 text-xs text-muted-foreground">
           {PLAN_DURATION} per paket berbayar &middot; PROMO58 berlaku sampai 28 Februari 2027
         </p>
       </footer>
