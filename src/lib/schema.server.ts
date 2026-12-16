@@ -206,7 +206,14 @@ const SCHEMA_STATEMENTS: string[] = [
     new_slug TEXT NOT NULL,
     changed_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS kbk_name_changes_user_idx ON kbk_name_changes(user_id, changed_at)`,
-];
+
+  `CREATE TABLE IF NOT EXISTS card_versions (
+    id TEXT PRIMARY KEY NOT NULL,
+    slug TEXT NOT NULL,
+    owner_id TEXT,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS card_versions_slug_idx ON card_versions(slug, created_at)`,];
 
 /**
  * Columns an older database may lack. CREATE TABLE IF NOT EXISTS leaves an old table

@@ -9,6 +9,7 @@ import {
   ImagePlus,
   Lock,
   Plus,
+  History,
   Save,
   Trash2,
 } from "lucide-react";
@@ -147,6 +148,30 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
     nextAvailableAt: string | null;
   } | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const canVersion = tier === "pro" || tier === "superpro";
+  const [versions, setVersions] = useState<{ id: string; createdAt: string; label: string }[]>([]);
+  const [loadingVersions, setLoadingVersions] = useState(false);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+
+  const fetchVersions = async () => {
+    if (!canVersion) return;
+    setLoadingVersions(true);
+    try {
+      const data = await apiRequest<{ versions: { id: string; createdAt: string; label: string }[] }>(
+        `/api/user/card-versions?slug=${encodeURIComponent(initial.slug)}`,
+      );
+      setVersions(data.versions ?? []);
+    } catch {
+      setVersions([]);
+    } finally {
+      setLoadingVersions(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchVersions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial.slug, canVersion]);
 
   useEffect(() => {
     setCard(applyTierRules({ ...initial, tier }));
@@ -262,11 +287,27 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
         newSlug: slugInput,
       });
       onSaved(payload);
+      void fetchVersions();
       toast.success("Perubahan kartu tersimpan.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Kartu gagal disimpan. Coba lagi.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const restoreVersion = async (versionId: string) => {
+    setRestoringId(versionId);
+    try {
+      await postJson("/api/user/card-versions", { slug: card.slug, versionId });
+      const updated = await apiRequest<{ card: CardData }>(`/api/cards/${encodeURIComponent(card.slug)}`);
+      onSaved(updated.card);
+      void fetchVersions();
+      toast.success("Versi lama dipulihkan.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal memulihkan versi.");
+    } finally {
+      setRestoringId(null);
     }
   };
 
@@ -718,6 +759,45 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
           </button>
         </div>
       </div>
+
+      {canVersion && (
+        <div className="grid gap-2 rounded-2xl border border-border p-3">
+          <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+            <History className="size-4" aria-hidden />
+            Riwayat versi
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Pulihkan tampilan kartu sebelumnya jika perubahan terakhir tidak sesuai.
+          </p>
+          {loadingVersions ? (
+            <p className="text-xs text-muted-foreground">Memuat riwayat...</p>
+          ) : versions.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Belum ada riwayat versi.</p>
+          ) : (
+            <ul className="grid gap-2">
+              {versions.map((version) => (
+                <li
+                  key={version.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2"
+                >
+                  <span className="min-w-0 text-xs text-foreground">
+                    {version.label} · {new Date(version.createdAt).toLocaleString("id-ID")}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={restoringId === version.id}
+                    onClick={() => void restoreVersion(version.id)}
+                  >
+                    {restoringId === version.id ? "Memulihkan..." : "Pulihkan"}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-2 sm:grid-cols-2">
         <Button

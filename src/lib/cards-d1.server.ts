@@ -282,6 +282,40 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
     existingExpires = info?.expires_at ?? null;
   }
 
+  // Save the current card as a version before a paid card is overwritten.
+  if (existing && user && plan !== "free") {
+    try {
+      const currentRow = await db
+        .prepare("SELECT data, tier, expires_at FROM public_cards WHERE slug = ?")
+        .bind(existing.slug)
+        .first<{ data: string; tier: string | null; expires_at: string | null }>();
+      if (currentRow?.data) {
+        const raw = JSON.parse(currentRow.data) as Record<string, unknown>;
+        const images = await readImages(db, existing.slug);
+        const currentCard = parseStoredCard({
+          ...raw,
+          ...images,
+          slug: existing.slug,
+          tier: (currentRow.tier as Tier) ?? existingTier,
+        });
+        await db
+          .prepare(
+            "INSERT INTO card_versions (id, slug, owner_id, data, created_at) VALUES (?, ?, ?, ?, ?)",
+          )
+          .bind(crypto.randomUUID(), existing.slug, user.id, JSON.stringify(currentCard), nowIso())
+          .run();
+        await db
+          .prepare(
+            "DELETE FROM card_versions WHERE slug = ? AND id NOT IN (SELECT id FROM card_versions WHERE slug = ? ORDER BY created_at DESC LIMIT 20)",
+          )
+          .bind(existing.slug, existing.slug)
+          .run();
+      }
+    } catch (error) {
+      console.warn("Card version snapshot skipped:", error);
+    }
+  }
+
   // The owner's active plan decides the card tier, so an upgraded account edits and
   // publishes its old FREE card as PRO/SUPER PRO with the full template, buttons and gallery.
   const requestedTier: Tier = user ? plan : "free";
@@ -385,6 +419,10 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
           await db
             .prepare("UPDATE admin_cards SET card_link = ? WHERE card_link = ? OR card_link = ?")
             .bind(`/${nextSlug}`, `/k/${oldSlug}`, `/${oldSlug}`)
+            .run();
+          await db
+            .prepare("UPDATE card_versions SET slug = ? WHERE slug = ?")
+            .bind(nextSlug, oldSlug)
             .run();
 
           // Remember the old address so visitors and QR codes keep working.
@@ -605,6 +643,7 @@ export async function deleteMyCard(user: AppUser, slug: string): Promise<void> {
   }
   await db.batch([
     db.prepare("DELETE FROM card_images WHERE slug = ?").bind(cleanSlug),
+    db.prepare("DELETE FROM card_versions WHERE slug = ?").bind(cleanSlug),
     db.prepare("DELETE FROM card_media WHERE card_id = ?").bind(cleanSlug),
     db.prepare("DELETE FROM card_analytics WHERE slug = ?").bind(cleanSlug),
     db

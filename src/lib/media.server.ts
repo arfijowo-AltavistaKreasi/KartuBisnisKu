@@ -115,11 +115,33 @@ export async function pruneCardMedia(
   cardId: string,
   keepIds: Set<string>,
 ): Promise<void> {
+  const preserved = new Set(keepIds);
+  // Keep media still referenced by saved card versions so rollback stays intact.
+  try {
+    const versionRows = await db
+      .prepare("SELECT data FROM card_versions WHERE slug = ?")
+      .bind(cardId)
+      .all<{ data: string }>();
+    for (const row of versionRows.results ?? []) {
+      try {
+        const parsed = JSON.parse(row.data) as { photo?: string; gallery?: string[] };
+        const paths = [parsed.photo, ...(Array.isArray(parsed.gallery) ? parsed.gallery : [])];
+        for (const path of paths) {
+          const id = mediaIdFromPath(String(path ?? ""));
+          if (id) preserved.add(id);
+        }
+      } catch {
+        // Ignore unreadable version rows.
+      }
+    }
+  } catch {
+    // card_versions may not exist yet; keep the normal behaviour.
+  }
   const rows = await db
     .prepare("SELECT id FROM card_media WHERE card_id = ?")
     .bind(cardId)
     .all<{ id: string }>();
-  const stale = (rows.results ?? []).map((row) => row.id).filter((id) => !keepIds.has(id));
+  const stale = (rows.results ?? []).map((row) => row.id).filter((id) => !preserved.has(id));
   if (stale.length === 0) return;
   await db.batch(stale.map((id) => db.prepare("DELETE FROM card_media WHERE id = ?").bind(id)));
 }
