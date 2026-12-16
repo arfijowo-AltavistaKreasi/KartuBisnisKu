@@ -34,12 +34,12 @@ export function PlanPrice({ tier }: { tier: PaidTier }) {
         <s className="text-sm font-medium text-muted-foreground">
           {formatRupiah(plan.normalPrice)}
         </s>
-        <span className="inline-flex shrink-0 items-center rounded-md bg-[#6B0F2A] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
+        <span className="inline-flex shrink-0 items-center rounded-md bg-primary px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
           {PROMO58_NAME}
         </span>
       </div>
       <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-        <span className="text-2xl font-extrabold tabular-nums leading-none text-[#6B0F2A]">
+        <span className="text-2xl font-extrabold tabular-nums leading-none text-primary">
           {formatRupiah(plan.founderPrice)}
         </span>
         <span className="text-sm font-semibold text-muted-foreground">/ {PLAN_DURATION}</span>

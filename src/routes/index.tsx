@@ -129,16 +129,16 @@ function Index() {
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
       <main>
-        <section className="mx-auto max-w-3xl px-5 pb-12 pt-12 text-center sm:pt-16">
-          <p className="mx-auto inline-flex min-h-[36px] items-center gap-2 rounded-full border border-black/[0.06] bg-white px-4 py-1.5 text-xs font-semibold text-muted-foreground shadow-xs min-[390px]:min-h-[23px] sm:min-h-[27px] lg:min-h-[30px]">
+        <section className="mx-auto max-w-3xl px-4 pb-10 pt-6 text-center sm:px-6 sm:pt-10">
+          <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-black/[0.06] bg-white px-4 py-1.5 text-xs font-semibold text-muted-foreground shadow-xs">
             <span className="size-2 rounded-full bg-primary" aria-hidden />
             Kartu Nama Digital untuk UMKM, Bisnis, dan Jasa Freelance Indonesia.
           </p>
-          <h1 className="mt-6 min-h-[122px] text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-foreground min-[360px]:min-h-[91px] sm:min-h-[141px] lg:min-h-[156px]">
+          <h1 className="mt-6 text-balance text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-4xl">
             Kartu Nama Digital <span className="text-primary">asli Indonesia</span> dengan Link in
             Bio dan QR Code.
           </h1>
-          <p className="mx-auto mt-5 min-h-[61px] max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:min-h-[80px] sm:text-lg lg:min-h-[88px]">
+          <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
             Ganti kartu nama kertas dengan KartuBisnisKu.
             <br />
             Pelanggan bisa langsung Chat WA, Lihat Katalog, Lihat Lokasi, dan Simpan Kontakmu dalam
@@ -167,7 +167,7 @@ function Index() {
           </p>
         </section>
 
-        <section className="mx-auto max-w-3xl px-5 pb-8" aria-label="Promo PROMO58">
+        <section className="mx-auto max-w-3xl px-4 pb-8 sm:px-6" aria-label="Promo PROMO58">
           <div className="grid gap-3">
             <PromoCountdown className="rounded-3xl" />
             <div className="rounded-2xl bg-accent px-4 py-3 text-sm font-semibold text-gold-foreground">
@@ -197,7 +197,7 @@ function Index() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-3xl px-5 pb-16" aria-label="Fitur utama">
+        <section className="mx-auto max-w-3xl px-4 pb-12 sm:px-6" aria-label="Fitur utama">
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
             {BENEFITS.map(({ icon: Icon, label, note, tone }) => (
               <div key={label} className={cn(SURFACE, "p-4 sm:p-5")}>
@@ -216,7 +216,7 @@ function Index() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-3xl px-5 pb-12" aria-labelledby="langkah-h">
+        <section className="mx-auto max-w-3xl px-4 pb-12 sm:px-6" aria-labelledby="langkah-h">
           <div className="text-center">
             <h2
               id="langkah-h"
@@ -243,7 +243,11 @@ function Index() {
           </ol>
         </section>
 
-        <section id="contoh" className="mx-auto max-w-6xl px-5 pb-16" aria-labelledby="contoh-h">
+        <section
+          id="contoh"
+          className="mx-auto max-w-6xl px-4 pb-16 sm:px-6"
+          aria-labelledby="contoh-h"
+        >
           <div className="text-center">
             <h2
               id="contoh-h"
@@ -270,7 +274,7 @@ function Index() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-5 pb-16" aria-labelledby="harga">
+        <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6" aria-labelledby="harga">
           <div className="text-center">
             <h2
               id="harga"
@@ -292,7 +296,7 @@ function Index() {
                 <h3 className="text-base font-extrabold uppercase tracking-wide text-foreground">
                   • FREE •
                 </h3>
-                <p className="mt-1 text-2xl font-extrabold text-[#6B0F2A]">100% GRATIS SELAMANYA</p>
+                <p className="mt-1 text-2xl font-extrabold text-primary">100% GRATIS SELAMANYA</p>
               </div>
               <p className="text-sm leading-relaxed text-muted-foreground">{FREE_PERKS}</p>
               <Link to="/buat" search={{ tier: "free" }} className={cn(CTA_SECONDARY, "mt-auto")}>
@@ -317,7 +321,7 @@ function Index() {
                       <h3 className="text-base font-extrabold uppercase tracking-wide text-foreground">
                         • {PLANS[tier].label} •
                       </h3>
-                      <span className="rounded-full bg-[#6B0F2A] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
+                      <span className="rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
                         {badgeLabel}
                       </span>
                     </div>
@@ -327,12 +331,12 @@ function Index() {
                         <s className="text-sm font-medium text-muted-foreground">
                           {formatRupiah(PLANS[tier].normalPrice)}
                         </s>
-                        <span className="inline-flex shrink-0 items-center rounded-md bg-[#6B0F2A] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
+                        <span className="inline-flex shrink-0 items-center rounded-md bg-primary px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-white">
                           PROMO58
                         </span>
                       </div>
                       <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                        <span className="text-2xl font-extrabold tabular-nums leading-none text-[#6B0F2A]">
+                        <span className="text-2xl font-extrabold tabular-nums leading-none text-primary">
                           {formatRupiah(PLANS[tier].founderPrice)}
                         </span>
                         <span className="text-sm font-semibold text-muted-foreground">
@@ -370,7 +374,7 @@ function Index() {
           </p>
         </section>
 
-        <section className="mx-auto max-w-3xl px-5 pb-16" aria-labelledby="faq">
+        <section className="mx-auto max-w-3xl px-4 pb-16 sm:px-6" aria-labelledby="faq">
           <h2
             id="faq"
             className="text-center text-2xl font-bold tracking-tight text-foreground sm:text-3xl"
