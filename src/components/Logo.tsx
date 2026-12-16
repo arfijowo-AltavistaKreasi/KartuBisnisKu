@@ -4,7 +4,7 @@ export function LogoMark({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "size-9 shrink-0 rounded-[22%] flex items-center justify-center bg-primary text-gold font-bold text-xl font-serif leading-none",
+        "size-8 shrink-0 rounded-[22%] flex items-center justify-center bg-primary text-gold font-bold text-lg font-serif leading-none sm:size-9 sm:text-xl",
         className,
       )}
       aria-hidden
@@ -23,7 +23,7 @@ export function Logo({ className }: { className?: string }) {
       )}
     >
       <LogoMark />
-      <span className="text-lg">
+      <span className="text-sm sm:text-lg">
         KartuBisnis<span className="text-primary">Ku</span>
       </span>
     </span>

@@ -150,6 +150,15 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+  useEffect(() => {
+    const unsubscribe = router.subscribe("onResolved", () => {
+      window.scrollTo(0, 0);
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, [router]);
 
   return (
     <QueryClientProvider client={queryClient}>
