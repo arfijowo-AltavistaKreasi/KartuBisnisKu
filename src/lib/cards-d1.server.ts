@@ -16,6 +16,7 @@ import { activeTier } from "./pricing";
 import {
   attachMediaToCard,
   isDataImage,
+  isSupportedDataImage,
   migrateLegacyCardData,
   pruneCardMedia,
   storeCardMedia,
@@ -41,6 +42,12 @@ function assertCardMedia(card: CardData, planTier: Tier): void {
     if (src) photos.push([`Foto galeri ${index + 1}`, src]);
   });
   for (const [label, src] of photos) {
+    if (isDataImage(src) && !isSupportedDataImage(src)) {
+      throw new HttpError(
+        `${label} memakai format gambar yang tidak didukung. Gunakan JPG, PNG, WebP, GIF atau AVIF.`,
+        400,
+      );
+    }
     if (photoBytes(src) > MAX_PHOTO_BYTES) {
       throw new HttpError(
         `${label} terlalu besar. Maksimal 350 KB per foto setelah dikompresi. Perkecil fotonya lalu coba lagi.`,
@@ -293,6 +300,9 @@ export async function publishCardFromRequest(request: Request): Promise<{ slug: 
     mediaIds,
     keptIds,
   } = await storeCardMedia(db, finalCard, existing?.slug ?? null);
+  if (isDataImage(mediaCard.photo) || mediaCard.gallery.some((src) => isDataImage(src))) {
+    throw new HttpError("Foto belum tersimpan dengan benar. Coba lagi.", 500);
+  }
   const { data, images } = splitImages(mediaCard);
 
   const ownerHasCard =

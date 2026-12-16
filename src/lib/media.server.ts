@@ -22,6 +22,11 @@ export function isDataImage(value: string): boolean {
   return /^data:image\/[a-z0-9.+-]+;base64,/i.test(String(value ?? "").trim());
 }
 
+/** True when a data URL uses a supported MIME type and has a valid base64 payload. */
+export function isSupportedDataImage(value: string): boolean {
+  return parseDataImage(String(value ?? "").trim()) !== null;
+}
+
 export function mediaIdFromPath(value: string): string | null {
   const match = MEDIA_PATH_RE.exec(String(value ?? "").trim());
   return match?.[1] ?? null;
