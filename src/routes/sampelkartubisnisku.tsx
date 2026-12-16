@@ -5,20 +5,26 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { DEMO_CARDS } from "@/lib/cards";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 
-const TITLE = "Contoh Kartu Bisnis Digital - KartuBisnisKu";
+const TITLE = "Contoh Kartu Nama Digital Profesional & UMKM | KartuBisnisKu";
 const DESCRIPTION =
-  "Lihat contoh kartu nama digital profesional KartuBisnisKu. Inspirasi desain untuk UMKM, pebisnis, dan profesional Indonesia, dengan fitur Chat WA, Maps, katalog, dan simpan kontak dalam satu klik.";
+  "Lihat berbagai contoh desain kartu nama digital profesional untuk UMKM, bisnis, dan personal branding di KartuBisnisKu. Praktis dibagikan via WhatsApp dan QR Code.";
+const CANONICAL = "https://kartubisnisku.my.id/sampelkartubisnisku";
 
 export const Route = createFileRoute("/sampelkartubisnisku")({
   head: () => ({
     meta: [
       { title: TITLE },
       { name: "description", content: DESCRIPTION },
+      { name: "robots", content: "index, follow" },
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
+      { property: "og:url", content: CANONICAL },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: TITLE },
+      { name: "twitter:description", content: DESCRIPTION },
     ],
+    links: [{ rel: "canonical", href: CANONICAL }],
   }),
   component: SampelKartuBisnisKu,
 });
@@ -27,10 +33,10 @@ function SampelKartuBisnisKu() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
-      <main>
+      <main id="main-content">
         <section className="mx-auto max-w-3xl px-4 pb-8 pt-6 sm:px-6 sm:pt-10">
           <h1 className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-4xl">
-            Contoh Kartu Bisnis Digital Profesional
+            Contoh Kartu Nama Digital Profesional &amp; UMKM
           </h1>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
             Temukan inspirasi desain kartu nama digital yang rapi, modern, dan siap dipakai untuk

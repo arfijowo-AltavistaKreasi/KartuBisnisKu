@@ -6,6 +6,7 @@ import { getDB } from "@/lib/d1";
 const STATIC_PAGES: { path: string; priority: string }[] = [
   { path: "/", priority: "1.0" },
   { path: "/buat", priority: "0.9" },
+  { path: "/sampelkartubisnisku", priority: "0.9" },
 ];
 
 function escapeXml(value: string): string {

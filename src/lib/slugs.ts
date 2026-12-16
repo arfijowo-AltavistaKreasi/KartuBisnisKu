@@ -17,6 +17,7 @@ export const RESERVED_SLUGS = new Set<string>([
   "logout",
   "master",
   "robots.txt",
+  "sampelkartubisnisku",
   "sitemap.xml",
   "static",
 ]);
