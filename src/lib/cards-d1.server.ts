@@ -11,7 +11,7 @@ import {
 import { cardInput, MAX_PHOTO_BYTES, photoBytes } from "./card-schema";
 import { type AppUser, readSessionUser, requireSessionUser } from "./auth.server";
 import { isReservedSlug, sanitizeSlug, SLUG_PATTERN } from "./slugs";
-import { getDB, HttpError, jsonResponse, nowIso, readJsonBody } from "./d1";
+import { getDB, HttpError, jsonResponse, nowIso, readJsonBody, sha256Hex } from "./d1";
 import { activeTier } from "./pricing";
 import {
   attachMediaToCard,
@@ -699,6 +699,34 @@ export async function trackCardEvent(request: Request): Promise<Response> {
     .bind(slug)
     .first<{ slug: string }>();
   if (!card) return jsonResponse({ ok: false }, 404);
+
+  // One view per visitor per day keeps the counters from being inflated by refreshes.
+  if (kind === "view") {
+    const ip =
+      request.headers.get("CF-Connecting-IP") ||
+      (request.headers.get("X-Forwarded-For") ?? "").split(",")[0]?.trim() ||
+      "unknown";
+    const ua = request.headers.get("User-Agent") ?? "";
+    const day = nowIso().slice(0, 10);
+    const viewer = await sha256Hex(`${slug}:${ip}:${ua}:${day}`);
+    const seen = await db
+      .prepare("SELECT 1 FROM card_view_dedup WHERE slug = ? AND viewer = ? AND day = ?")
+      .bind(slug, viewer, day)
+      .first();
+    if (seen) return jsonResponse({ ok: true, deduped: true });
+    await db.batch([
+      db
+        .prepare("INSERT OR IGNORE INTO card_view_dedup (slug, viewer, day) VALUES (?, ?, ?)")
+        .bind(slug, viewer, day),
+      db
+        .prepare(
+          "INSERT INTO card_analytics (id, slug, kind, button, created_at) VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(crypto.randomUUID(), slug, storedKind, button, nowIso()),
+    ]);
+    return jsonResponse({ ok: true });
+  }
+
   await db
     .prepare(
       "INSERT INTO card_analytics (id, slug, kind, button, created_at) VALUES (?, ?, ?, ?, ?)",

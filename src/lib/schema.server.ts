@@ -70,6 +70,12 @@ const SCHEMA_STATEMENTS: string[] = [
     created_at TEXT NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS card_analytics_slug_idx ON card_analytics(slug, created_at)`,
 
+  `CREATE TABLE IF NOT EXISTS card_view_dedup (
+    slug TEXT NOT NULL,
+    viewer TEXT NOT NULL,
+    day TEXT NOT NULL,
+    PRIMARY KEY (slug, viewer, day))`,
+
   `CREATE TABLE IF NOT EXISTS card_upgrades (
     id TEXT PRIMARY KEY NOT NULL,
     user_id TEXT NOT NULL,
