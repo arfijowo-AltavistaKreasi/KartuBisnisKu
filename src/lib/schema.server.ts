@@ -89,6 +89,11 @@ const SCHEMA_STATEMENTS: string[] = [
     updated_at TEXT NOT NULL,
     PRIMARY KEY (key, day))`,
 
+  `CREATE TABLE IF NOT EXISTS auth_rate_limits (
+    key TEXT PRIMARY KEY NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    reset_at TEXT NOT NULL)`,
+
   // One row per paid-plan order, with the ID the buyer sends to WhatsApp.
   `CREATE TABLE IF NOT EXISTS orders (
     id TEXT PRIMARY KEY NOT NULL,

@@ -61,6 +61,42 @@ const USER_COLUMNS = `id, email, name, business, tier, status, requested_tier,
 
 const KBK_APP_CODE = "KARTUBISNISKU";
 
+function clientIp(request: Request | null): string {
+  if (!request) return "unknown";
+  const forwarded = request.headers.get("X-Forwarded-For");
+  const fromForwarded = forwarded ? forwarded.split(",")[0]?.trim() : "";
+  return request.headers.get("CF-Connecting-IP") || fromForwarded || "unknown";
+}
+
+async function enforceRateLimit(
+  db: D1Database,
+  key: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<void> {
+  const now = Date.now();
+  const resetAt = new Date(
+    Math.ceil(now / (windowSeconds * 1000)) * windowSeconds * 1000,
+  ).toISOString();
+  const row = await db
+    .prepare("SELECT count, reset_at FROM auth_rate_limits WHERE key = ?")
+    .bind(key)
+    .first<{ count: number; reset_at: string }>();
+  if (!row || new Date(row.reset_at).getTime() <= now) {
+    await db
+      .prepare(
+        "INSERT INTO auth_rate_limits (key, count, reset_at) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = 1, reset_at = ?",
+      )
+      .bind(key, resetAt, resetAt)
+      .run();
+    return;
+  }
+  if (row.count >= limit) {
+    throw new HttpError("Terlalu banyak percobaan. Coba lagi beberapa menit lagi.", 429);
+  }
+  await db.prepare("UPDATE auth_rate_limits SET count = count + 1 WHERE key = ?").bind(key).run();
+}
+
 function mapSubscriptionTier(value: string): Tier {
   const upper = String(value ?? "").toUpperCase();
   if (upper === "SUPER_PRO") return "superpro";
@@ -262,7 +298,12 @@ async function findByEmail(db: D1Database, email: string) {
     .first<AppUserRow & { password_hash: string; password_salt: string }>();
 }
 
-export async function registerUser(body: Record<string, unknown>): Promise<Response> {
+export async function registerUser(
+  requestOrBody: Request | Record<string, unknown>,
+  maybeBody?: Record<string, unknown>,
+): Promise<Response> {
+  const request = requestOrBody instanceof Request ? requestOrBody : null;
+  const body = request ? (maybeBody ?? {}) : (requestOrBody as Record<string, unknown>);
   const email = readString(body, "email").toLowerCase();
   const password = readString(body, "password");
   const name = readString(body, "name").slice(0, 120);
@@ -274,6 +315,7 @@ export async function registerUser(body: Record<string, unknown>): Promise<Respo
   }
 
   const db = await getDB();
+  await enforceRateLimit(db, `register:ip:${clientIp(request)}`, 10, 600);
   await assertNotBlocked(db, email);
   if (await findByEmail(db, email)) {
     throw new HttpError("Email sudah terdaftar. Masuk dengan password kamu.", 409);
@@ -328,12 +370,19 @@ export async function registerUser(body: Record<string, unknown>): Promise<Respo
   );
 }
 
-export async function loginUser(body: Record<string, unknown>): Promise<Response> {
+export async function loginUser(
+  requestOrBody: Request | Record<string, unknown>,
+  maybeBody?: Record<string, unknown>,
+): Promise<Response> {
+  const request = requestOrBody instanceof Request ? requestOrBody : null;
+  const body = request ? (maybeBody ?? {}) : (requestOrBody as Record<string, unknown>);
   const email = readString(body, "email").toLowerCase();
   const password = readString(body, "password");
   validateEmail(email);
 
   const db = await getDB();
+  await enforceRateLimit(db, `login:ip:${clientIp(request)}`, 30, 600);
+  await enforceRateLimit(db, `login:email:${email}`, 8, 600);
   await assertNotBlocked(db, email);
   const row = await findByEmail(db, email);
   if (!row) {

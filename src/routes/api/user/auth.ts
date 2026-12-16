@@ -18,8 +18,8 @@ export const Route = createFileRoute("/api/user/auth")({
         try {
           const body = await readJsonBody(request);
           const action = body["action"];
-          if (action === "register") return await registerUser(body);
-          if (action === "login") return await loginUser(body);
+          if (action === "register") return await registerUser(request, body);
+          if (action === "login") return await loginUser(request, body);
           if (action === "logout") return await logoutUser(request);
           throw new HttpError("Aksi tidak dikenal.", 400);
         } catch (error) {
