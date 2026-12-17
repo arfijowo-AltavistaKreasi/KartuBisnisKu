@@ -166,8 +166,10 @@ export interface CardTemplate {
   tier: Tier;
   /** CSS background (colour, gradient or layered gradients) of the card. */
   background: string;
-  /** Template image shown as the card background, over the base background. */
+  /** Template image shown at 20% opacity as the card background, over the base background. */
   backgroundImage?: string;
+  /** Small WebP copy of the background image for template tiles and compact previews. */
+  backgroundImageThumb?: string;
   /** Scrim over the photo background so text, buttons, gallery and QR stay readable. */
   overlay?: string;
   text: string;
@@ -978,8 +980,10 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wayang",
     background: "linear-gradient(180deg, #FFE6DC 0%, #F7C1B4 55%, #E39AA0 100%)",
-    backgroundImage: "/images/templates/rama-shinta.png",
-    overlay: "linear-gradient(180deg, rgba(255,246,241,0.55) 0%, rgba(255,235,228,0.62) 45%, rgba(255,222,216,0.72) 100%)",
+    backgroundImage: "/images/templates/rama-shinta.webp",
+    backgroundImageThumb: "/images/templates/rama-shinta-thumb.webp",
+    overlay:
+      "linear-gradient(180deg, rgba(255,246,241,0.55) 0%, rgba(255,235,228,0.62) 45%, rgba(255,222,216,0.72) 100%)",
     text: "#4A1626",
     muted: "#6E2D3C",
     ring: "#B03A5B",
@@ -1012,8 +1016,10 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wayang",
     background: "linear-gradient(180deg, #0E1B36 0%, #16294D 55%, #0A1428 100%)",
-    backgroundImage: "/images/templates/arjuna.png",
-    overlay: "linear-gradient(180deg, rgba(8,18,40,0.5) 0%, rgba(10,22,46,0.55) 55%, rgba(6,14,32,0.62) 100%)",
+    backgroundImage: "/images/templates/arjuna.webp",
+    backgroundImageThumb: "/images/templates/arjuna-thumb.webp",
+    overlay:
+      "linear-gradient(180deg, rgba(8,18,40,0.5) 0%, rgba(10,22,46,0.55) 55%, rgba(6,14,32,0.62) 100%)",
     text: "#F7EED7",
     muted: "#E3D4AE",
     ring: "#D9B45A",
@@ -1047,8 +1053,10 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wayang",
     background: "#FFF8EC",
-    backgroundImage: "/images/templates/bima-hanoman.png",
-    overlay: "linear-gradient(180deg, rgba(255,248,236,0.08) 0%, rgba(255,248,236,0.5) 26%, rgba(255,248,236,0.86) 52%, rgba(248,234,208,0.94) 100%)",
+    backgroundImage: "/images/templates/bima-hanoman.webp",
+    backgroundImageThumb: "/images/templates/bima-hanoman-thumb.webp",
+    overlay:
+      "linear-gradient(180deg, rgba(255,248,236,0.08) 0%, rgba(255,248,236,0.56) 26%, rgba(255,248,236,0.88) 52%, rgba(248,234,208,0.94) 100%)",
     text: "#3A2410",
     muted: "#6B4A2A",
     ring: "#B8792B",
@@ -1081,8 +1089,10 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wayang",
     background: "linear-gradient(180deg, #2B1A0F 0%, #402714 55%, #221209 100%)",
-    backgroundImage: "/images/templates/gatotkaca.png",
-    overlay: "linear-gradient(180deg, rgba(24,13,6,0.48) 0%, rgba(30,17,8,0.55) 55%, rgba(18,9,4,0.65) 100%)",
+    backgroundImage: "/images/templates/gatotkaca.webp",
+    backgroundImageThumb: "/images/templates/gatotkaca-thumb.webp",
+    overlay:
+      "linear-gradient(180deg, rgba(24,13,6,0.48) 0%, rgba(30,17,8,0.55) 55%, rgba(18,9,4,0.65) 100%)",
     text: "#F9EFD9",
     muted: "#E2CCA4",
     ring: "#D4A84B",
@@ -1116,7 +1126,8 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wayang",
     background: "linear-gradient(180deg, #FBF2E2 0%, #F2E2C8 100%)",
-    backgroundImage: "/images/templates/semar.png",
+    backgroundImage: "/images/templates/semar.webp",
+    backgroundImageThumb: "/images/templates/semar-thumb.webp",
     overlay: "linear-gradient(180deg, rgba(255,250,240,0.52) 0%, rgba(246,235,216,0.72) 100%)",
     text: "#33251A",
     muted: "#5F4A36",
@@ -1151,8 +1162,10 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wisata",
     background: "linear-gradient(180deg, #F9DEC0 0%, #EFC49A 50%, #D9A47D 100%)",
-    backgroundImage: "/images/templates/borobudur.png",
-    overlay: "linear-gradient(180deg, rgba(255,246,234,0.55) 0%, rgba(255,240,224,0.62) 50%, rgba(255,235,216,0.7) 100%)",
+    backgroundImage: "/images/templates/borobudur.webp",
+    backgroundImageThumb: "/images/templates/borobudur-thumb.webp",
+    overlay:
+      "linear-gradient(180deg, rgba(255,246,234,0.6) 0%, rgba(255,240,224,0.68) 50%, rgba(255,235,216,0.76) 100%)",
     text: "#3A2414",
     muted: "#5C3C22",
     ring: "#B5651D",
@@ -1185,8 +1198,10 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wisata",
     background: "linear-gradient(180deg, #DCE8F0 0%, #A9C4D6 50%, #6F93AB 100%)",
-    backgroundImage: "/images/templates/danau-toba.png",
-    overlay: "linear-gradient(180deg, rgba(240,247,252,0.55) 0%, rgba(235,245,251,0.62) 50%, rgba(228,241,249,0.72) 100%)",
+    backgroundImage: "/images/templates/danau-toba.webp",
+    backgroundImageThumb: "/images/templates/danau-toba-thumb.webp",
+    overlay:
+      "linear-gradient(180deg, rgba(240,247,252,0.58) 0%, rgba(235,245,251,0.65) 50%, rgba(228,241,249,0.75) 100%)",
     text: "#10293A",
     muted: "#2F4E63",
     ring: "#1F6E8C",
@@ -1219,8 +1234,10 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wisata",
     background: "linear-gradient(180deg, #D7E3EE 0%, #F2E2D2 55%, #D3C4BA 100%)",
-    backgroundImage: "/images/templates/bromo.png",
-    overlay: "linear-gradient(180deg, rgba(248,251,254,0.55) 0%, rgba(255,245,235,0.62) 55%, rgba(255,245,236,0.72) 100%)",
+    backgroundImage: "/images/templates/bromo.webp",
+    backgroundImageThumb: "/images/templates/bromo-thumb.webp",
+    overlay:
+      "linear-gradient(180deg, rgba(248,251,254,0.58) 0%, rgba(255,245,235,0.66) 55%, rgba(255,245,236,0.76) 100%)",
     text: "#22303F",
     muted: "#4A5563",
     ring: "#B5653A",
@@ -1253,8 +1270,10 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wisata",
     background: "linear-gradient(180deg, #E9F6F8 0%, #C2EEF0 50%, #8FD9DD 100%)",
-    backgroundImage: "/images/templates/raja-ampat.png",
-    overlay: "linear-gradient(180deg, rgba(244,253,253,0.52) 0%, rgba(236,251,252,0.6) 50%, rgba(228,249,250,0.7) 100%)",
+    backgroundImage: "/images/templates/raja-ampat.webp",
+    backgroundImageThumb: "/images/templates/raja-ampat-thumb.webp",
+    overlay:
+      "linear-gradient(180deg, rgba(244,253,253,0.62) 0%, rgba(236,251,252,0.7) 50%, rgba(228,249,250,0.8) 100%)",
     text: "#123A42",
     muted: "#2D5962",
     ring: "#0E8C99",
@@ -1287,8 +1306,10 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wisata",
     background: "linear-gradient(180deg, #F8CFA6 0%, #E8A46E 55%, #C47C52 100%)",
-    backgroundImage: "/images/templates/tanah-lot.png",
-    overlay: "linear-gradient(180deg, rgba(255,244,230,0.54) 0%, rgba(255,239,222,0.62) 55%, rgba(255,236,218,0.72) 100%)",
+    backgroundImage: "/images/templates/tanah-lot.webp",
+    backgroundImageThumb: "/images/templates/tanah-lot-thumb.webp",
+    overlay:
+      "linear-gradient(180deg, rgba(255,244,230,0.58) 0%, rgba(255,239,222,0.65) 55%, rgba(255,236,218,0.75) 100%)",
     text: "#3B1F10",
     muted: "#5E3620",
     ring: "#A3461A",

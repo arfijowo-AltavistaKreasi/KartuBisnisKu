@@ -213,8 +213,8 @@ function AkunPage() {
         {!user ? (
           <section className="grid gap-4 rounded-3xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
             <p className="text-sm text-muted-foreground">
-              Masuk untuk melihat paket Anda dan upgrade ke PRO atau SUPER PRO. Paket FREE tetap bisa
-              dipakai tanpa akun.
+              Masuk untuk melihat paket Anda dan upgrade ke PRO atau SUPER PRO. Paket FREE tetap
+              bisa dipakai tanpa akun.
             </p>
             <AuthButtons returnTo="/akun" />
           </section>
@@ -391,8 +391,8 @@ function AkunPage() {
                   </span>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  QR ini menuju link permanen kartu Anda. Cetak sekali, tetap berlaku walau data kartu
-                  berubah.
+                  QR ini menuju link permanen kartu Anda. Cetak sekali, tetap berlaku walau data
+                  kartu berubah.
                 </p>
                 <p className="break-all rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
                   {cardUrl(selectedCard.slug)}?src=qr

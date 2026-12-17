@@ -420,7 +420,7 @@ function renderCardBody(card: CardData, slug: string, isDemo: boolean): string {
     : `<div class="pc-initials" style="background:${esc(t.primaryBg)};color:${esc(readableTextOn(t.primaryBg, t.primaryText))}">${esc(initials(card))}</div>`;
 
   const photoBackground = t.backgroundImage
-    ? `<div aria-hidden="true" class="pc-bg-image" style="background-image:url(${esc(t.backgroundImage)})"></div>`
+    ? `<img aria-hidden="true" alt="" class="pc-bg-image" src="${esc(safeSrc(t.backgroundImage))}" width="752" height="1392" loading="eager" decoding="async">`
     : "";
   const overlay = t.overlay
     ? `<div aria-hidden="true" class="pc-bg-overlay" style="background:${esc(t.overlay)}"></div>`

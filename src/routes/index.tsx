@@ -138,8 +138,8 @@ function Index() {
           <p className="mx-auto mt-5 max-w-xl text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
             Ganti kartu nama kertas dengan KartuBisnisKu.
             <br />
-            Pelanggan bisa langsung Chat WA, Lihat Katalog, Lihat Lokasi, dan Simpan Kontak Anda dalam
-            1 klik.
+            Pelanggan bisa langsung Chat WA, Lihat Katalog, Lihat Lokasi, dan Simpan Kontak Anda
+            dalam 1 klik.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Link

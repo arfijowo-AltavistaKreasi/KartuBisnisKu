@@ -93,29 +93,50 @@ export function TemplateTile({
         )}
         style={{ background: template.background }}
       >
-        <span
-          className="size-6 rounded-full border-2"
-          style={{ borderColor: template.ring, background: template.primaryBg }}
-        />
-        <span
-          className="h-2 w-3/4"
-          style={{ background: template.primaryBg, borderRadius: template.radius }}
-        />
-        <span
-          className="h-2 w-3/4 border"
-          style={{
-            background: template.buttonBg,
-            borderColor: template.buttonBorder,
-            borderRadius: template.radius,
-          }}
-        />
+        {template.backgroundImage && (
+          <img
+            src={template.backgroundImageThumb ?? template.backgroundImage}
+            alt=""
+            aria-hidden
+            width={360}
+            height={666}
+            loading="lazy"
+            decoding="async"
+            className="pointer-events-none absolute inset-0 size-full object-cover object-center"
+          />
+        )}
+        {template.overlay && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{ background: template.overlay }}
+          />
+        )}
+        <span className="relative z-[1] flex flex-col items-center gap-1">
+          <span
+            className="size-6 rounded-full border-2"
+            style={{ borderColor: template.ring, background: template.primaryBg }}
+          />
+          <span
+            className="h-2 w-3/4"
+            style={{ background: template.primaryBg, borderRadius: template.radius }}
+          />
+          <span
+            className="h-2 w-3/4 border"
+            style={{
+              background: template.buttonBg,
+              borderColor: template.buttonBorder,
+              borderRadius: template.radius,
+            }}
+          />
+        </span>
         {selected && (
-          <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-black text-white">
+          <span className="absolute right-1.5 top-1.5 z-[2] flex size-6 items-center justify-center rounded-full bg-black text-white">
             <Check className="size-3.5" aria-hidden />
           </span>
         )}
         {locked && (
-          <span className="absolute inset-0 flex items-center justify-center bg-white/60">
+          <span className="absolute inset-0 z-[2] flex items-center justify-center bg-white/60">
             <Lock className="size-5 text-foreground" aria-hidden />
           </span>
         )}
@@ -157,9 +178,9 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
     if (!canVersion) return;
     setLoadingVersions(true);
     try {
-      const data = await apiRequest<{ versions: { id: string; createdAt: string; label: string }[] }>(
-        `/api/user/card-versions?slug=${encodeURIComponent(initial.slug)}`,
-      );
+      const data = await apiRequest<{
+        versions: { id: string; createdAt: string; label: string }[];
+      }>(`/api/user/card-versions?slug=${encodeURIComponent(initial.slug)}`);
       setVersions(data.versions ?? []);
     } catch {
       setVersions([]);
@@ -300,7 +321,9 @@ export function CardEditor({ card: initial, tier, onSaved, onUpgrade }: Props) {
     setRestoringId(versionId);
     try {
       await postJson("/api/user/card-versions", { slug: card.slug, versionId });
-      const updated = await apiRequest<{ card: CardData }>(`/api/cards/${encodeURIComponent(card.slug)}`);
+      const updated = await apiRequest<{ card: CardData }>(
+        `/api/cards/${encodeURIComponent(card.slug)}`,
+      );
       onSaved(updated.card);
       void fetchVersions();
       toast.success("Versi lama dipulihkan.");

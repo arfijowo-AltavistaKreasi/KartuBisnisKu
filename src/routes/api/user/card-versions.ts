@@ -55,7 +55,8 @@ export const Route = createFileRoute("/api/user/card-versions")({
             .first<{ slug: string }>();
           if (!owned) throw new Error("Kartu tidak ditemukan.");
           const plan = activeTier({ tier: user.tier, expiresAt: user.expiresAt });
-          if (plan === "free") throw new Error("Riwayat versi tersedia untuk paket PRO dan SUPER PRO.");
+          if (plan === "free")
+            throw new Error("Riwayat versi tersedia untuk paket PRO dan SUPER PRO.");
           const version = await db
             .prepare("SELECT data FROM card_versions WHERE id = ? AND slug = ?")
             .bind(versionId, slug)

@@ -3,12 +3,47 @@ import { ArrowRight } from "lucide-react";
 import { BusinessCard } from "@/components/BusinessCard";
 import { SiteHeader } from "@/components/SiteHeader";
 import { DEMO_CARDS } from "@/lib/cards";
+import { cardUrl, SITE_URL } from "@/lib/brand";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 
 const TITLE = "Contoh Kartu Nama Digital Profesional & UMKM | KartuBisnisKu";
 const DESCRIPTION =
-  "Lihat berbagai contoh desain kartu nama digital profesional untuk UMKM, bisnis, dan personal branding di KartuBisnisKu. Praktis dibagikan via WhatsApp dan QR Code.";
-const CANONICAL = "https://kartubisnisku.my.id/sampelkartubisnisku";
+  "Lihat contoh desain kartu nama digital profesional untuk UMKM, bisnis, dan personal branding di KartuBisnisKu, termasuk template Wayang dan wisata Nusantara. Praktis dibagikan via WhatsApp dan QR Code.";
+const CANONICAL = `${SITE_URL}/sampelkartubisnisku`;
+const OG_IMAGE = `${SITE_URL}/images/og-sampel-kartu.jpg`;
+const OG_IMAGE_ALT =
+  "Contoh kartu nama digital KartuBisnisKu dengan template Arjuna, Borobudur, dan Raja Ampat";
+
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": `${CANONICAL}#webpage`,
+      url: CANONICAL,
+      name: TITLE,
+      description: DESCRIPTION,
+      inLanguage: "id-ID",
+      isPartOf: { "@type": "WebSite", name: "KartuBisnisKu", url: SITE_URL },
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: DEMO_CARDS.map((card, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          url: cardUrl(card.slug),
+          name: `${card.businessName} - ${card.role}`,
+        })),
+      },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Beranda", item: SITE_URL },
+        { "@type": "ListItem", position: 2, name: "Contoh Kartu", item: CANONICAL },
+      ],
+    },
+  ],
+};
 
 export const Route = createFileRoute("/sampelkartubisnisku")({
   head: () => ({
@@ -20,11 +55,19 @@ export const Route = createFileRoute("/sampelkartubisnisku")({
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
       { property: "og:url", content: CANONICAL },
+      { property: "og:image", content: OG_IMAGE },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: OG_IMAGE_ALT },
+      { property: "og:locale", content: "id_ID" },
+      { property: "og:site_name", content: "KartuBisnisKu" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: TITLE },
       { name: "twitter:description", content: DESCRIPTION },
+      { name: "twitter:image", content: OG_IMAGE },
     ],
     links: [{ rel: "canonical", href: CANONICAL }],
+    scripts: [{ type: "application/ld+json", children: JSON.stringify(JSON_LD) }],
   }),
   component: SampelKartuBisnisKu,
 });
@@ -50,9 +93,10 @@ function SampelKartuBisnisKu() {
             lokasi Maps, cek katalog, dan menyimpan kontak bisnis tanpa perlu install aplikasi.
           </p>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            Pilih template yang sesuai dengan karakter bisnis Anda, lalu buat kartu Anda sendiri dalam
-            hitungan menit. Semua contoh di bawah ini bisa Anda buka untuk melihat tampilan kartu
-            aslinya.
+            Pilih template yang sesuai dengan karakter bisnis Anda, dari gaya minimalis, koleksi
+            Wayang, hingga lokasi wisata Nusantara seperti Borobudur dan Raja Ampat. Lalu buat kartu
+            Anda sendiri dalam hitungan menit. Semua contoh di bawah ini bisa Anda buka untuk
+            melihat tampilan kartu aslinya.
           </p>
         </section>
 

@@ -150,17 +150,38 @@ function TemplateTile({
         )}
         style={{ background: t.background }}
       >
-        <span
-          className="size-6 rounded-full border-2"
-          style={{ borderColor: t.ring, background: t.primaryBg }}
-        />
-        <span className="h-2 w-3/4" style={{ background: t.primaryBg, borderRadius: t.radius }} />
-        <span
-          className="h-2 w-3/4 border"
-          style={{ background: t.buttonBg, borderColor: t.buttonBorder, borderRadius: t.radius }}
-        />
+        {t.backgroundImage && (
+          <img
+            src={t.backgroundImageThumb ?? t.backgroundImage}
+            alt=""
+            aria-hidden
+            width={360}
+            height={666}
+            loading="lazy"
+            decoding="async"
+            className="pointer-events-none absolute inset-0 size-full object-cover object-center"
+          />
+        )}
+        {t.overlay && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{ background: t.overlay }}
+          />
+        )}
+        <span className="relative z-[1] flex flex-col items-center gap-1">
+          <span
+            className="size-6 rounded-full border-2"
+            style={{ borderColor: t.ring, background: t.primaryBg }}
+          />
+          <span className="h-2 w-3/4" style={{ background: t.primaryBg, borderRadius: t.radius }} />
+          <span
+            className="h-2 w-3/4 border"
+            style={{ background: t.buttonBg, borderColor: t.buttonBorder, borderRadius: t.radius }}
+          />
+        </span>
         {selected && (
-          <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+          <span className="absolute right-1.5 top-1.5 z-[2] flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <Check className="size-4" aria-hidden />
           </span>
         )}
@@ -433,8 +454,8 @@ function BuatPage() {
           Buat Kartu Bisnis Anda
         </h1>
         <p className="mt-1 text-sm text-muted-foreground sm:text-base">
-          Pilih paket dan template, isi data Anda, lalu terbitkan. Preview berubah langsung saat Anda
-          mengetik.
+          Pilih paket dan template, isi data Anda, lalu terbitkan. Preview berubah langsung saat
+          Anda mengetik.
         </p>
 
         {/* Step indicator */}

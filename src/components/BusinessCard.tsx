@@ -188,10 +188,16 @@ export function BusinessCard({
       style={{ background: t.background, color: t.text, fontFamily: bodyFont }}
     >
       {t.backgroundImage && (
-        <div
+        <img
+          src={compact ? (t.backgroundImageThumb ?? t.backgroundImage) : t.backgroundImage}
+          alt=""
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat"
-          style={{ backgroundImage: `url(${t.backgroundImage})` }}
+          width={752}
+          height={1392}
+          loading={preview ? "lazy" : "eager"}
+          decoding="async"
+          className="pointer-events-none absolute inset-0 size-full object-cover object-center"
+          style={{ opacity: 0.2 }}
         />
       )}
       {t.overlay && (
@@ -276,6 +282,7 @@ export function BusinessCard({
               height={160}
               loading={preview ? "lazy" : "eager"}
               decoding="async"
+              fetchPriority={!preview && publicView ? "high" : undefined}
               className="size-full object-cover"
             />
           ) : (
