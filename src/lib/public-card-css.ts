@@ -56,12 +56,15 @@ button{font:inherit;background:none;border:0;padding:0;color:inherit}
 .pc-main{width:100%;max-width:420px;margin:0 auto;padding:1.25rem 1rem;overflow:hidden}
 .pc-card{position:relative;display:flex;flex-direction:column;align-items:center;overflow:hidden;text-align:center;min-height:calc(100vh - 2.5rem);min-height:calc(100dvh - 2.5rem);width:100%;isolation:isolate;border-radius:1.5rem;box-shadow:0 12px 32px rgba(0,0,0,.1)}
 .pc-bg-image{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;object-position:center center;opacity:.2;pointer-events:none}
+.pc-bg-image.pc-bg-full{opacity:1}
 .pc-bg-overlay{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .pc-banner{width:100%;flex-shrink:0;height:4.5rem}
 .pc-inner{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;min-width:0;padding:0 1rem 1.5rem;margin-top:-2.5rem}
 .pc-no-banner .pc-inner{margin-top:0;padding-top:1.25rem}
 .pc-frame{margin:.5rem;width:calc(100% - 1rem);border-radius:1.5rem;border:1px solid rgba(255,255,255,.6);box-shadow:0 12px 28px rgba(30,80,120,.16);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);background:rgba(255,255,255,.18)}
 .pc-frame.pc-no-banner .pc-inner{margin-top:.5rem}
+.pc-panel{display:flex;flex-direction:column;align-items:center;width:100%;margin-top:.75rem;border:1px solid transparent;border-radius:1.4rem;padding:1rem 1rem 1.25rem}
+.pc-text-glow{display:flex;flex-direction:column;align-items:center;width:100%;border-radius:1rem;padding:.5rem .75rem}
 .pc-top-label{margin:0 0 .75rem;font-size:.625rem;font-weight:600;text-transform:uppercase;letter-spacing:.2em;line-height:1.5}
 .pc-photo{flex-shrink:0;overflow:hidden;border-style:solid;border-width:3px}
 .pc-photo-sm{width:5.5rem;height:5.5rem}

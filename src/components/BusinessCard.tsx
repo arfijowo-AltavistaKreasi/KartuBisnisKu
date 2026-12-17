@@ -150,7 +150,10 @@ export function BusinessCard({
         index === 0 && custom
           ? readableOn(custom)
           : readableTextOn(background, index === 0 ? t.primaryText : text),
-      borderColor: index === 0 && !custom && !t.buttonBorderWidth ? "transparent" : t.buttonBorder,
+      borderColor:
+        index === 0
+          ? (t.primaryBorder ?? (custom || t.buttonBorderWidth ? t.buttonBorder : "transparent"))
+          : t.buttonBorder,
       borderWidth: buttonBorderWidth,
       borderRadius: buttonRadius,
       boxShadow: index === 0 ? t.primaryShadow : t.buttonShadow,
@@ -197,7 +200,7 @@ export function BusinessCard({
           loading={preview ? "lazy" : "eager"}
           decoding="async"
           className="pointer-events-none absolute inset-0 size-full object-cover object-center"
-          style={{ opacity: 0.2 }}
+          style={{ opacity: t.photoCard ? 1 : 0.2 }}
         />
       )}
       {t.overlay && (
@@ -301,334 +304,383 @@ export function BusinessCard({
           )}
         </div>
 
-        <h2
-          className={cn(
-            "leading-tight text-balance",
-            publicView ? "mt-3.5" : "mt-5",
-            publicView
-              ? font.headingOnly
-                ? "text-2xl"
-                : t.headingCaps
-                  ? "text-lg"
-                  : "text-xl tracking-tight"
-              : font.headingOnly
-                ? compact
-                  ? "text-3xl"
-                  : "text-5xl"
-                : compact
-                  ? t.headingCaps
-                    ? "text-lg"
-                    : "text-xl tracking-tight"
-                  : t.headingCaps
-                    ? "text-2xl"
-                    : "text-3xl tracking-tight",
-            headingTracking,
-            t.headingCaps && "w-full break-words uppercase",
-          )}
-          style={
-            {
-              fontWeight: font.headingOnly ? 400 : t.headingWeight,
-              fontFamily: headingFontFamily,
-              color: t.headingGradient ? "transparent" : t.headingColor,
-              backgroundImage: t.headingGradient,
-              backgroundClip: t.headingGradient ? "text" : undefined,
-              WebkitBackgroundClip: t.headingGradient ? "text" : undefined,
-              WebkitTextStroke: t.headingStroke
-                ? `${t.headingStroke.width}px ${t.headingStroke.color}`
-                : undefined,
-              paintOrder: t.headingStroke ? "stroke fill" : undefined,
-              textShadow: t.headingShadow,
-            } as CSSProperties
-          }
-        >
-          {card.fullName || (preview ? "Nama Profil" : "")}
-        </h2>
-        {card.businessName && (
-          <p
-            className={cn(
-              "mt-1 font-semibold",
-              publicView ? "text-xs" : compact ? "text-sm" : "text-lg",
-            )}
-            style={{ color: t.accent ?? t.ring }}
-          >
-            {card.businessName}
-          </p>
-        )}
-        {(card.role || preview) &&
-          (t.rolePill ? (
-            <p
-              className={cn(
-                "mt-2 inline-flex items-center border-2 font-bold uppercase tracking-wide",
-                publicView || compact ? "px-2.5 py-0.5 text-[11px]" : "px-4 py-1 text-sm",
-              )}
-              style={{
-                borderColor: t.headingStroke?.color ?? t.text,
-                background: t.rolePillBg ?? t.primaryBg,
-                color: t.headingStroke?.color ?? t.text,
-                borderRadius: t.radius,
-              }}
-            >
-              {card.role || "Jabatan"}
-            </p>
-          ) : (
-            <p
-              className={cn("mt-0.5", publicView || compact ? "text-xs" : "text-sm")}
-              style={{ color: t.roleColor ?? t.muted }}
-            >
-              {card.role || "Jabatan"}
-            </p>
-          ))}
-        {card.description && (
-          <p
-            className={cn(
-              "max-w-xs text-pretty",
-              publicView
-                ? "mx-auto mt-2 max-w-sm text-xs leading-relaxed"
-                : cn("mt-3", compact ? "text-xs" : "text-sm"),
-            )}
-            style={{ color: t.muted }}
-          >
-            {card.description}
-          </p>
-        )}
-        {card.hours && (
-          <p
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1",
-              publicView ? "mt-2 text-[11px]" : cn("mt-3", compact ? "text-[11px]" : "text-xs"),
-            )}
-            style={{ borderColor: t.buttonBorder, color: t.text }}
-          >
-            <Clock className="size-3.5 shrink-0" aria-hidden />
-            {card.hours}
-          </p>
-        )}
-
-        {t.promoBanner && (card.promo || (preview && showEmpty)) && (
-          <p
-            className={cn(
-              "flex w-full items-center justify-center gap-2 border-2 border-dashed font-bold",
-              publicView
-                ? "mt-3 px-3 py-2 text-xs"
-                : compact
-                  ? "mt-4 px-3 py-2 text-xs"
-                  : "mt-6 px-4 py-3 text-sm",
-              !card.promo && "opacity-50",
-            )}
-            style={{
-              borderColor: t.primaryBg,
-              color: t.accent ?? t.text,
-              borderRadius: t.radius,
-              background: "rgba(255,255,255,0.6)",
-            }}
-          >
-            <Megaphone className="size-4 shrink-0" aria-hidden />
-            <span className="min-w-0 text-pretty">
-              {card.promo || "Teks promo Anda tampil di sini"}
-            </span>
-          </p>
-        )}
-
         <div
           className={cn(
-            "flex w-full flex-col",
-            publicView ? "mt-4 gap-2.5" : compact ? "mt-5 gap-2" : "mt-7 gap-3",
+            "flex w-full flex-col items-center",
+            t.photoCard &&
+              (publicView
+                ? "mt-3 rounded-[1.4rem] border px-4 pb-5 pt-4"
+                : compact
+                  ? "mt-4 rounded-[1.5rem] border px-4 pb-6 pt-4"
+                  : "mt-5 rounded-[1.75rem] border px-6 pb-8 pt-5"),
           )}
+          style={
+            t.photoCard && t.panel
+              ? {
+                  background: t.panel.bg,
+                  borderColor: t.panel.border,
+                  boxShadow: t.panel.shadow,
+                }
+              : undefined
+          }
         >
-          {actions.map((a, i) => {
-            const Icon = ICONS[a.type];
-            const style = buttonStyle(i);
-            const content = (
-              <>
-                <Icon
-                  className={
-                    publicView
-                      ? "size-[18px] shrink-0"
-                      : compact
-                        ? "size-4 shrink-0"
-                        : "size-5 shrink-0"
-                  }
-                  style={t.buttonIconColor ? { color: ICON_COLORS[a.type] } : undefined}
-                  aria-hidden
-                />
-                <span>{a.label}</span>
-                {t.buttonChevron && (
-                  <ChevronRight
+          <h2
+            className={cn(
+              "leading-tight text-balance",
+              publicView ? "mt-3.5" : "mt-5",
+              publicView
+                ? font.headingOnly
+                  ? "text-2xl"
+                  : t.headingCaps
+                    ? "text-lg"
+                    : "text-xl tracking-tight"
+                : font.headingOnly
+                  ? compact
+                    ? "text-3xl"
+                    : "text-5xl"
+                  : compact
+                    ? t.headingCaps
+                      ? "text-lg"
+                      : "text-xl tracking-tight"
+                    : t.headingCaps
+                      ? "text-2xl"
+                      : "text-3xl tracking-tight",
+              headingTracking,
+              t.headingCaps && "w-full break-words uppercase",
+            )}
+            style={
+              {
+                fontWeight: font.headingOnly ? 400 : t.headingWeight,
+                fontFamily: headingFontFamily,
+                color: t.headingGradient ? "transparent" : t.headingColor,
+                backgroundImage: t.headingGradient,
+                backgroundClip: t.headingGradient ? "text" : undefined,
+                WebkitBackgroundClip: t.headingGradient ? "text" : undefined,
+                WebkitTextStroke: t.headingStroke
+                  ? `${t.headingStroke.width}px ${t.headingStroke.color}`
+                  : undefined,
+                paintOrder: t.headingStroke ? "stroke fill" : undefined,
+                textShadow: t.headingShadow,
+              } as CSSProperties
+            }
+          >
+            {card.fullName || (preview ? "Nama Profil" : "")}
+          </h2>
+          {card.businessName && (
+            <p
+              className={cn(
+                "mt-1 font-semibold",
+                publicView ? "text-xs" : compact ? "text-sm" : "text-lg",
+              )}
+              style={
+                {
+                  color: t.accent ?? t.ring,
+                  WebkitTextStroke: t.accentStroke
+                    ? `${t.accentStroke.width}px ${t.accentStroke.color}`
+                    : undefined,
+                  paintOrder: t.accentStroke ? "stroke fill" : undefined,
+                  textShadow: t.accentShadow,
+                } as CSSProperties
+              }
+            >
+              {card.businessName}
+            </p>
+          )}
+          {(card.role || preview || card.description) && (
+            <div
+              className={cn(
+                "flex w-full flex-col items-center",
+                t.textGlow &&
+                  (publicView || compact ? "rounded-2xl px-3 py-2" : "rounded-3xl px-4 py-2"),
+              )}
+              style={t.textGlow ? { background: t.textGlow } : undefined}
+            >
+              {(card.role || preview) &&
+                (t.rolePill ? (
+                  <p
                     className={cn(
-                      "ml-auto shrink-0",
-                      publicView ? "size-[18px]" : compact ? "size-4" : "size-5",
+                      "mt-2 inline-flex items-center border-2 font-bold uppercase tracking-wide",
+                      publicView || compact ? "px-2.5 py-0.5 text-[11px]" : "px-4 py-1 text-sm",
                     )}
+                    style={{
+                      borderColor: t.headingStroke?.color ?? t.text,
+                      background: t.rolePillBg ?? t.primaryBg,
+                      color: t.headingStroke?.color ?? t.text,
+                      borderRadius: t.radius,
+                    }}
+                  >
+                    {card.role || "Jabatan"}
+                  </p>
+                ) : (
+                  <p
+                    className={cn("mt-0.5", publicView || compact ? "text-xs" : "text-sm")}
+                    style={{ color: t.roleColor ?? t.muted }}
+                  >
+                    {card.role || "Jabatan"}
+                  </p>
+                ))}
+              {card.description && (
+                <p
+                  className={cn(
+                    "max-w-xs text-pretty",
+                    publicView
+                      ? "mx-auto mt-2 max-w-sm text-xs leading-relaxed"
+                      : cn("mt-3", compact ? "text-xs" : "text-sm"),
+                  )}
+                  style={{ color: t.muted }}
+                >
+                  {card.description}
+                </p>
+              )}
+            </div>
+          )}
+          {card.hours && (
+            <p
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1",
+                publicView ? "mt-2 text-[11px]" : cn("mt-3", compact ? "text-[11px]" : "text-xs"),
+              )}
+              style={{
+                borderColor: t.hoursStyle?.border ?? t.buttonBorder,
+                borderWidth: t.hoursStyle ? 2 : undefined,
+                background: t.hoursStyle?.bg,
+                color: t.hoursStyle?.text ?? t.text,
+              }}
+            >
+              <Clock className="size-3.5 shrink-0" aria-hidden />
+              {card.hours}
+            </p>
+          )}
+
+          {t.promoBanner && (card.promo || (preview && showEmpty)) && (
+            <p
+              className={cn(
+                "flex w-full items-center justify-center gap-2 border-2 border-dashed font-bold",
+                publicView
+                  ? "mt-3 px-3 py-2 text-xs"
+                  : compact
+                    ? "mt-4 px-3 py-2 text-xs"
+                    : "mt-6 px-4 py-3 text-sm",
+                !card.promo && "opacity-50",
+              )}
+              style={{
+                borderColor: t.primaryBg,
+                color: t.accent ?? t.text,
+                borderRadius: t.radius,
+                background: "rgba(255,255,255,0.6)",
+              }}
+            >
+              <Megaphone className="size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 text-pretty">
+                {card.promo || "Teks promo Anda tampil di sini"}
+              </span>
+            </p>
+          )}
+
+          <div
+            className={cn(
+              "flex w-full flex-col",
+              publicView ? "mt-4 gap-2.5" : compact ? "mt-5 gap-2" : "mt-7 gap-3",
+            )}
+          >
+            {actions.map((a, i) => {
+              const Icon = ICONS[a.type];
+              const style = buttonStyle(i);
+              const content = (
+                <>
+                  <Icon
+                    className={
+                      publicView
+                        ? "size-[18px] shrink-0"
+                        : compact
+                          ? "size-4 shrink-0"
+                          : "size-5 shrink-0"
+                    }
+                    style={t.buttonIconColor ? { color: ICON_COLORS[a.type] } : undefined}
                     aria-hidden
                   />
-                )}
-              </>
-            );
-            if (a.type === "contact") {
-              return preview ? (
-                <div key={a.type} className={btnBase} style={style}>
+                  <span>{a.label}</span>
+                  {t.buttonChevron && (
+                    <ChevronRight
+                      className={cn(
+                        "ml-auto shrink-0",
+                        publicView ? "size-[18px]" : compact ? "size-4" : "size-5",
+                      )}
+                      aria-hidden
+                    />
+                  )}
+                </>
+              );
+              if (a.type === "contact") {
+                return preview ? (
+                  <div key={a.type} className={btnBase} style={style}>
+                    {content}
+                  </div>
+                ) : (
+                  <button
+                    key={a.type}
+                    type="button"
+                    onClick={() => {
+                      onAction?.("contact", a.label);
+                      onSaveContact?.();
+                    }}
+                    className={cn(btnBase, "cursor-pointer")}
+                    style={style}
+                  >
+                    {content}
+                  </button>
+                );
+              }
+              return preview || !a.href ? (
+                <div key={a.type} className={cn(btnBase, !a.href && "opacity-45")} style={style}>
                   {content}
                 </div>
               ) : (
-                <button
+                <a
                   key={a.type}
-                  type="button"
-                  onClick={() => {
-                    onAction?.("contact", a.label);
-                    onSaveContact?.();
-                  }}
-                  className={cn(btnBase, "cursor-pointer")}
+                  href={a.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => onAction?.(a.type, a.label)}
+                  className={btnBase}
                   style={style}
                 >
                   {content}
-                </button>
+                </a>
               );
-            }
-            return preview || !a.href ? (
-              <div key={a.type} className={cn(btnBase, !a.href && "opacity-45")} style={style}>
-                {content}
-              </div>
-            ) : (
-              <a
-                key={a.type}
-                href={a.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => onAction?.(a.type, a.label)}
-                className={btnBase}
-                style={style}
-              >
-                {content}
-              </a>
-            );
-          })}
-        </div>
+            })}
+          </div>
 
-        {(card.gallery.length > 0 || showGalleryHint) && (
-          <section
-            className={cn("w-full", publicView ? "mt-5" : compact ? "mt-5" : "mt-8")}
-            aria-label={galleryTitle}
-          >
-            <h3
-              className={cn(
-                "font-bold uppercase tracking-wider",
-                publicView || compact ? "text-[11px]" : "text-xs",
-              )}
-              style={{ color: t.accent ?? t.ring }}
+          {(card.gallery.length > 0 || showGalleryHint) && (
+            <section
+              className={cn("w-full", publicView ? "mt-5" : compact ? "mt-5" : "mt-8")}
+              aria-label={galleryTitle}
             >
-              {galleryTitle}
-            </h3>
-            <div
-              className={cn(
-                "mt-2",
-                wideGallery
-                  ? "flex w-full flex-col gap-2"
-                  : cn("grid grid-cols-2", publicView || compact ? "gap-2" : "gap-3"),
-              )}
-            >
-              {card.gallery.map((src, i) => (
-                <img
-                  key={i}
-                  src={src}
-                  alt={`${galleryTitle} ${i + 1}`}
-                  width={wideGallery ? 1200 : 240}
-                  height={wideGallery ? 675 : 240}
-                  loading="lazy"
-                  decoding="async"
-                  className={cn(
-                    "w-full border object-cover",
-                    wideGallery ? "aspect-[16/9]" : "aspect-square",
-                  )}
-                  style={{ borderColor: t.buttonBorder, borderRadius: `min(${t.radius}, 1rem)` }}
-                />
-              ))}
-              {showGalleryHint &&
-                Array.from({
-                  length: wideGallery
-                    ? Math.min(rules.maxGalleryPhotos, 3)
-                    : rules.maxGalleryPhotos,
-                }).map((_, i) => (
-                  <div
+              <h3
+                className={cn(
+                  "font-bold uppercase tracking-wider",
+                  publicView || compact ? "text-[11px]" : "text-xs",
+                )}
+                style={{ color: t.accent ?? t.ring, textShadow: t.accentShadow }}
+              >
+                {galleryTitle}
+              </h3>
+              <div
+                className={cn(
+                  "mt-2",
+                  wideGallery
+                    ? "flex w-full flex-col gap-2"
+                    : cn("grid grid-cols-2", publicView || compact ? "gap-2" : "gap-3"),
+                )}
+              >
+                {card.gallery.map((src, i) => (
+                  <img
                     key={i}
+                    src={src}
+                    alt={`${galleryTitle} ${i + 1}`}
+                    width={wideGallery ? 1200 : 240}
+                    height={wideGallery ? 675 : 240}
+                    loading="lazy"
+                    decoding="async"
                     className={cn(
-                      "flex w-full items-center justify-center border border-dashed text-[11px] opacity-60",
+                      "w-full border object-cover",
                       wideGallery ? "aspect-[16/9]" : "aspect-square",
                     )}
                     style={{ borderColor: t.buttonBorder, borderRadius: `min(${t.radius}, 1rem)` }}
-                  >
-                    Foto {i + 1}
-                  </div>
+                  />
                 ))}
+                {showGalleryHint &&
+                  Array.from({
+                    length: wideGallery
+                      ? Math.min(rules.maxGalleryPhotos, 3)
+                      : rules.maxGalleryPhotos,
+                  }).map((_, i) => (
+                    <div
+                      key={i}
+                      className={cn(
+                        "flex w-full items-center justify-center border border-dashed text-[11px] opacity-60",
+                        wideGallery ? "aspect-[16/9]" : "aspect-square",
+                      )}
+                      style={{
+                        borderColor: t.buttonBorder,
+                        borderRadius: `min(${t.radius}, 1rem)`,
+                      }}
+                    >
+                      Foto {i + 1}
+                    </div>
+                  ))}
+              </div>
+            </section>
+          )}
+
+          {rules.qr && (
+            <div className={cn("w-full", publicView ? "mt-5" : compact ? "mt-5" : "mt-8")}>
+              <CardQr
+                value={qrValue(card, pageUrl)}
+                description={QR_TEXT[card.qrTarget]}
+                compact={compact}
+                publicView={publicView}
+                interactive={!preview}
+                fileName={`qr-${pageSlug}.png`}
+                {...(t.qrPanel ? { panel: t.qrPanel } : {})}
+                {...(t.qrLayout ? { layout: t.qrLayout } : {})}
+                {...(t.qrTitle ? { title: t.qrTitle } : {})}
+              />
             </div>
-          </section>
-        )}
+          )}
 
-        {rules.qr && (
-          <div className={cn("w-full", publicView ? "mt-5" : compact ? "mt-5" : "mt-8")}>
-            <CardQr
-              value={qrValue(card, pageUrl)}
-              description={QR_TEXT[card.qrTarget]}
-              compact={compact}
-              publicView={publicView}
-              interactive={!preview}
-              fileName={`qr-${pageSlug}.png`}
-              {...(t.qrPanel ? { panel: t.qrPanel } : {})}
-              {...(t.qrLayout ? { layout: t.qrLayout } : {})}
-              {...(t.qrTitle ? { title: t.qrTitle } : {})}
-            />
-          </div>
-        )}
+          {footer}
 
-        {footer}
-
-        {rules.brandFooter && (
-          <div
-            className={cn(
-              "flex flex-col items-center gap-2",
-              publicView ? "mt-5 gap-1.5" : compact ? "mt-6" : "mt-8",
-            )}
-            style={{ fontFamily: FONTS[DEFAULT_FONT].family }}
-          >
-            <p
-              className={publicView || compact ? "text-[11px]" : "text-xs"}
-              style={{ color: t.muted }}
-            >
-              {BRAND_FOOTER_TEXT}
-            </p>
-            <div className="flex items-center gap-2" style={{ color: t.text }}>
-              {preview ? (
-                <>
-                  <span className={iconBtn} style={{ borderColor: t.buttonBorder }}>
-                    <Instagram className="size-4" aria-hidden />
-                  </span>
-                  <span className={iconBtn} style={{ borderColor: t.buttonBorder }}>
-                    <Globe className="size-4" aria-hidden />
-                  </span>
-                </>
-              ) : (
-                <>
-                  <a
-                    href={BRAND_INSTAGRAM_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Instagram KartuBisnisKu"
-                    className={iconBtn}
-                    style={{ borderColor: t.buttonBorder }}
-                  >
-                    <Instagram className={publicView ? "size-4" : "size-5"} aria-hidden />
-                  </a>
-                  <Link
-                    to="/"
-                    aria-label="Website KartuBisnisKu"
-                    className={iconBtn}
-                    style={{ borderColor: t.buttonBorder }}
-                  >
-                    <Globe className={publicView ? "size-4" : "size-5"} aria-hidden />
-                  </Link>
-                </>
+          {rules.brandFooter && (
+            <div
+              className={cn(
+                "flex flex-col items-center gap-2",
+                publicView ? "mt-5 gap-1.5" : compact ? "mt-6" : "mt-8",
               )}
+              style={{ fontFamily: FONTS[DEFAULT_FONT].family }}
+            >
+              <p
+                className={publicView || compact ? "text-[11px]" : "text-xs"}
+                style={{ color: t.muted }}
+              >
+                {BRAND_FOOTER_TEXT}
+              </p>
+              <div className="flex items-center gap-2" style={{ color: t.text }}>
+                {preview ? (
+                  <>
+                    <span className={iconBtn} style={{ borderColor: t.buttonBorder }}>
+                      <Instagram className="size-4" aria-hidden />
+                    </span>
+                    <span className={iconBtn} style={{ borderColor: t.buttonBorder }}>
+                      <Globe className="size-4" aria-hidden />
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <a
+                      href={BRAND_INSTAGRAM_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Instagram KartuBisnisKu"
+                      className={iconBtn}
+                      style={{ borderColor: t.buttonBorder }}
+                    >
+                      <Instagram className={publicView ? "size-4" : "size-5"} aria-hidden />
+                    </a>
+                    <Link
+                      to="/"
+                      aria-label="Website KartuBisnisKu"
+                      className={iconBtn}
+                      style={{ borderColor: t.buttonBorder }}
+                    >
+                      <Globe className={publicView ? "size-4" : "size-5"} aria-hidden />
+                    </Link>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

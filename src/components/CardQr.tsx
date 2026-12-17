@@ -13,7 +13,14 @@ interface Props {
   interactive?: boolean;
   fileName?: string;
   /** Colours the template gives the QR block; white with a dark button when absent. */
-  panel?: { bg: string; text: string; buttonBg: string; buttonText: string };
+  panel?: {
+    bg: string;
+    text: string;
+    buttonBg: string;
+    buttonText: string;
+    border?: string;
+    shadow?: string;
+  };
   /** "row": code beside the text. "stack": code above the text, all centred. */
   layout?: "row" | "stack";
   /** Title above the description; "Scan QR Saya" when absent. */
@@ -111,6 +118,8 @@ export function CardQr({
       style={{
         background: panel?.bg ?? "#FFFFFF",
         color: panel?.text ?? "#1A1A1A",
+        border: panel?.border ? `3px solid ${panel.border}` : undefined,
+        boxShadow: panel?.shadow,
         fontFamily: '"Poppins", system-ui, sans-serif',
       }}
     >

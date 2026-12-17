@@ -237,7 +237,9 @@ function buttonCss(t: CardTemplate, card: CardData, index: number): string {
       ? readableOn(custom)
       : readableTextOn(background, index === 0 ? t.primaryText : text);
   const borderColor =
-    index === 0 && !custom && !t.buttonBorderWidth ? "transparent" : t.buttonBorder;
+    index === 0
+      ? (t.primaryBorder ?? (custom || t.buttonBorderWidth ? t.buttonBorder : "transparent"))
+      : t.buttonBorder;
   const parts = [
     `background:${background}`,
     `color:${color}`,
@@ -284,7 +286,7 @@ function renderGallery(card: CardData, t: CardTemplate): string {
         `<img src="${esc(item.src)}" alt="${esc(title)} ${item.index + 1}" width="240" height="240" loading="lazy" decoding="async" style="border-color:${esc(t.buttonBorder)};border-radius:${esc(radius)}">`,
     )
     .join("");
-  return `<section class="pc-gallery" aria-label="${esc(title)}"><h3 style="color:${esc(t.accent ?? t.ring)}">${esc(title)}</h3><div class="pc-grid">${cells}</div></section>`;
+  return `<section class="pc-gallery" aria-label="${esc(title)}"><h3 style="color:${esc(t.accent ?? t.ring)}${t.accentShadow ? `;text-shadow:${esc(t.accentShadow)}` : ""}">${esc(title)}</h3><div class="pc-grid">${cells}</div></section>`;
 }
 
 function renderQr(card: CardData, slug: string, t: CardTemplate): string {
@@ -302,7 +304,7 @@ function renderQr(card: CardData, slug: string, t: CardTemplate): string {
   const description = QR_TEXT[card.qrTarget];
   const file = `qr-${slug || "kartu"}.png`;
   return (
-    `<div class="pc-qr"><div class="${stacked ? "pc-qr-stack" : "pc-qr-panel"}" style="background:${esc(panel.bg)};color:${esc(panel.text)}">` +
+    `<div class="pc-qr"><div class="${stacked ? "pc-qr-stack" : "pc-qr-panel"}" style="background:${esc(panel.bg)};color:${esc(panel.text)}${panel.border ? `;border:3px solid ${esc(panel.border)}` : ""}${panel.shadow ? `;box-shadow:${esc(panel.shadow)}` : ""}">` +
     `<img id="pc-qr-img" class="pc-qr-img" src="${qrSvgDataUri(value)}" alt="QR Code kartu" width="124" height="124" loading="lazy" decoding="async">` +
     `<div style="min-width:0">` +
     `<p class="pc-qr-title">${esc(title)}</p>` +
@@ -335,7 +337,7 @@ function renderAbout(card: CardData, t: CardTemplate): string {
       ? `<a href="/buat" class="pc-cta" style="border-color:${esc(t.buttonBorder)};color:${esc(t.text)}">Buat Kartu Seperti Ini - Gratis</a>`
       : "";
   return (
-    `<section class="pc-about" style="border-color:${esc(t.buttonBorder)}" aria-labelledby="tentang-kartu">` +
+    `<section class="pc-about" style="border-color:${esc(t.aboutBorder ?? t.buttonBorder)};${t.aboutBg ? `background:${esc(t.aboutBg)};border:1px solid ${esc(t.aboutBorder ?? t.buttonBorder)};border-radius:1rem;padding:.875rem;` : ""}" aria-labelledby="tentang-kartu">` +
     `<h2 id="tentang-kartu" style="color:${esc(t.accent ?? t.text)}">Tentang ${esc(aboutName)}</h2>` +
     `<p style="color:${esc(t.muted)}">${esc(aboutDescription)}</p>` +
     dl +
@@ -420,7 +422,7 @@ function renderCardBody(card: CardData, slug: string, isDemo: boolean): string {
     : `<div class="pc-initials" style="background:${esc(t.primaryBg)};color:${esc(readableTextOn(t.primaryBg, t.primaryText))}">${esc(initials(card))}</div>`;
 
   const photoBackground = t.backgroundImage
-    ? `<img aria-hidden="true" alt="" class="pc-bg-image" src="${esc(safeSrc(t.backgroundImage))}" width="752" height="1392" loading="eager" decoding="async">`
+    ? `<img aria-hidden="true" alt="" class="pc-bg-image${t.photoCard ? " pc-bg-full" : ""}" src="${esc(safeSrc(t.backgroundImage))}" width="752" height="1392" loading="eager" decoding="async">`
     : "";
   const overlay = t.overlay
     ? `<div aria-hidden="true" class="pc-bg-overlay" style="background:${esc(t.overlay)}"></div>`
@@ -438,8 +440,17 @@ function renderCardBody(card: CardData, slug: string, isDemo: boolean): string {
   const topLabel = t.topLabel
     ? `<p class="card-top-label pc-top-label" style="color:${esc(t.muted)}">${esc(t.topLabel)}</p>`
     : "";
+  const businessStyle = [
+    `color:${t.accent ?? t.ring}`,
+    t.accentStroke
+      ? `-webkit-text-stroke:${t.accentStroke.width}px ${t.accentStroke.color};paint-order:stroke fill`
+      : "",
+    t.accentShadow ? `text-shadow:${t.accentShadow}` : "",
+  ]
+    .filter(Boolean)
+    .join(";");
   const business = card.businessName
-    ? `<p class="pc-business" style="color:${esc(t.accent ?? t.ring)}">${esc(card.businessName)}</p>`
+    ? `<p class="pc-business" style="${esc(businessStyle)}">${esc(card.businessName)}</p>`
     : "";
   const role = card.role
     ? t.rolePill
@@ -449,8 +460,14 @@ function renderCardBody(card: CardData, slug: string, isDemo: boolean): string {
   const description = card.description
     ? `<p class="pc-desc" style="color:${esc(t.muted)}">${esc(card.description)}</p>`
     : "";
+  const roleAndDescription =
+    role || description
+      ? t.textGlow
+        ? `<div class="pc-text-glow" style="background:${esc(t.textGlow)}">${role}${description}</div>`
+        : role + description
+      : "";
   const hours = card.hours
-    ? `<p class="pc-hours" style="border-color:${esc(t.buttonBorder)};color:${esc(t.text)}">${ICONS.clock}${esc(card.hours)}</p>`
+    ? `<p class="pc-hours" style="border-color:${esc(t.hoursStyle?.border ?? t.buttonBorder)};${t.hoursStyle ? "border-width:2px;" : ""}${t.hoursStyle?.bg ? `background:${esc(t.hoursStyle.bg)};` : ""}color:${esc(t.hoursStyle?.text ?? t.text)}">${ICONS.clock}${esc(card.hours)}</p>`
     : "";
   const promo =
     t.promoBanner && card.promo
@@ -463,6 +480,13 @@ function renderCardBody(card: CardData, slug: string, isDemo: boolean): string {
     .join(" ");
   const rootStyle = `background:${t.background};color:${t.text};font-family:${bodyFont}`;
   const innerStyle = t.cardFrame ? "background:rgba(255,255,255,0.18)" : "";
+  const panelOpen =
+    t.photoCard && t.panel
+      ? `<div class="pc-panel" style="background:${esc(t.panel.bg)};border-color:${esc(t.panel.border)};${t.panel.shadow ? `box-shadow:${esc(t.panel.shadow)};` : ""}">`
+      : t.photoCard
+        ? `<div class="pc-panel">`
+        : "";
+  const panelClose = t.photoCard ? `</div>` : "";
 
   const back = isDemo ? `<a href="/" class="pc-back">← Kembali ke Halaman Utama</a>` : "";
 
@@ -479,10 +503,10 @@ function renderCardBody(card: CardData, slug: string, isDemo: boolean): string {
     `<div class="pc-inner${frameClass}"${innerStyle ? ` style="${esc(innerStyle)}"` : ""}>` +
     topLabel +
     `<div class="pc-photo ${photoShapeClass} ${t.largePhoto ? "pc-photo-lg" : "pc-photo-sm"}" style="border-color:${esc(t.ring)};box-shadow:${esc(photoBoxShadow)}">${photoInner}</div>` +
+    panelOpen +
     `<h2 class="${esc(headingClasses)}" style="${esc(headingStyle)}">${esc(card.fullName)}</h2>` +
     business +
-    role +
-    description +
+    roleAndDescription +
     hours +
     promo +
     renderActions(card, t) +
@@ -490,6 +514,7 @@ function renderCardBody(card: CardData, slug: string, isDemo: boolean): string {
     renderQr(card, slug, t) +
     renderAbout(card, t) +
     (rules.brandFooter ? renderBrandFooter(t) : "") +
+    panelClose +
     `</div></div></main></div>` +
     `<script id="pc-data" type="application/json">${JSON.stringify({ slug, vcard: buildVCard(card) }).replace(/</g, "\\u003c")}</script>` +
     `<script>${CLIENT_JS}</script>`
