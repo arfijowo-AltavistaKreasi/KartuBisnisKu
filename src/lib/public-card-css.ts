@@ -57,8 +57,6 @@ button{font:inherit;background:none;border:0;padding:0;color:inherit}
 .pc-card{position:relative;display:flex;flex-direction:column;align-items:center;overflow:hidden;text-align:center;min-height:calc(100vh - 2.5rem);min-height:calc(100dvh - 2.5rem);width:100%;isolation:isolate;border-radius:1.5rem;box-shadow:0 12px 32px rgba(0,0,0,.1)}
 .pc-bg-image{position:absolute;inset:0;z-index:-1;width:100%;height:100%;object-fit:cover;object-position:center center;opacity:.2;pointer-events:none}
 .pc-bg-image.pc-bg-full{opacity:1}
-.pc-bg-image.pc-bg-blur{opacity:1;filter:blur(28px);transform:scale(1.15)}
-.pc-bg-image.pc-bg-contain{object-fit:contain;object-position:center center;-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 8%,#000 92%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 8%,#000 92%,transparent 100%)}
 .pc-bg-overlay{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .pc-banner{width:100%;flex-shrink:0;height:4.5rem}
 .pc-inner{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;min-width:0;padding:0 1rem 1.5rem;margin-top:-2.5rem}

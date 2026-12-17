@@ -94,35 +94,16 @@ export function TemplateTile({
         style={{ background: template.background }}
       >
         {template.backgroundImage && (
-          <>
-            {template.photoCard && template.photoFit === "contain" && (
-              <img
-                src={template.backgroundImageThumb ?? template.backgroundImage}
-                alt=""
-                aria-hidden
-                width={360}
-                height={666}
-                loading="lazy"
-                decoding="async"
-                className="pointer-events-none absolute inset-0 size-full scale-[1.15] object-cover object-center blur-[14px]"
-              />
-            )}
-            <img
-              src={template.backgroundImageThumb ?? template.backgroundImage}
-              alt=""
-              aria-hidden
-              width={360}
-              height={666}
-              loading="lazy"
-              decoding="async"
-              className={cn(
-                "pointer-events-none absolute inset-0 size-full object-center",
-                template.photoCard && template.photoFit === "contain"
-                  ? "object-contain [-webkit-mask-image:linear-gradient(to_right,transparent_0%,black_12%,black_88%,transparent_100%)] [mask-image:linear-gradient(to_right,transparent_0%,black_12%,black_88%,transparent_100%)]"
-                  : "object-cover",
-              )}
-            />
-          </>
+          <img
+            src={template.backgroundImageThumb ?? template.backgroundImage}
+            alt=""
+            aria-hidden
+            width={360}
+            height={666}
+            loading="lazy"
+            decoding="async"
+            className="pointer-events-none absolute inset-0 size-full object-cover object-center"
+          />
         )}
         {template.overlay && (
           <span
