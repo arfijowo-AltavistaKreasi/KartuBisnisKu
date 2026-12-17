@@ -1,19 +1,20 @@
 import { SITE_URL } from "./brand";
-import { approvalEmail, reminderEmail, type EmailContent } from "./email-content";
+import { approvalEmail, reminderEmail, welcomeEmail, type EmailContent } from "./email-content";
 import { getDB, nowIso, workerBindings } from "./d1";
 import { daysLeft, formatDate, offerFor, type EmailStatus } from "./pricing";
 import { PLANS, type PaidTier } from "./templates";
 
-const FROM = "KartuBisnisKu <noreply@kartubisku.my.id>";
+const FROM = "KartuBisnisKu <noreply@kartubisnisku.my.id>";
 const ACCOUNT_URL = `${SITE_URL}/akun`;
 /** The reminder goes out this many days before the plan ends. */
 export const REMINDER_DAYS = 3;
 
 /** Sends through the owner's Resend account; false when it could not be handed over. */
-async function sendEmail(to: string, content: EmailContent): Promise<boolean> {
-  const { RESEND_API_KEY } = await workerBindings();
-  if (!RESEND_API_KEY) {
-    console.error("Email not sent: RESEND_API_KEY is not configured");
+export async function sendEmail(to: string, content: EmailContent): Promise<boolean> {
+  const bindings = await workerBindings();
+  const apiKey = bindings.API_KEY_RESEND || bindings.RESEND_API_KEY;
+  if (!apiKey) {
+    console.error("Email not sent: API_KEY_RESEND is not configured");
     return false;
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
@@ -25,7 +26,7 @@ async function sendEmail(to: string, content: EmailContent): Promise<boolean> {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${RESEND_API_KEY}`,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         from: FROM,
@@ -44,6 +45,23 @@ async function sendEmail(to: string, content: EmailContent): Promise<boolean> {
     console.error("Resend request failed", error);
     return false;
   }
+}
+
+/** "Selamat Datang": sent right after a new account is created; failures never block sign-up. */
+export async function sendWelcomeEmail(row: {
+  name: string;
+  email: string;
+  createdAt: string;
+}): Promise<boolean> {
+  return sendEmail(
+    row.email.trim(),
+    welcomeEmail({
+      name: row.name.trim(),
+      email: row.email.trim(),
+      joinedAt: formatDate(row.createdAt),
+      accountUrl: ACCOUNT_URL,
+    }),
+  );
 }
 
 interface PaidRow {

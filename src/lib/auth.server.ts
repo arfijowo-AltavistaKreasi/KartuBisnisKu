@@ -364,6 +364,16 @@ export async function registerUser(
     card_status: "active",
   });
   const token = await createSession(db, id);
+
+  // Welcome email is best effort: a mail failure must not block the new account.
+  try {
+    const { sendWelcomeEmail } = await import("./membership-emails.server");
+    const sent = await sendWelcomeEmail({ name, email, createdAt: now });
+    if (!sent) console.warn("Welcome email was not sent for", email);
+  } catch (error) {
+    console.error("Welcome email failed", error);
+  }
+
   return Response.json(
     { user, membership: membershipOf(user) },
     { headers: { "Cache-Control": "no-store", "Set-Cookie": sessionCookie(token) } },

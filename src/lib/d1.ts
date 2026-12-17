@@ -4,6 +4,9 @@ import { ensureSchema } from "./schema.server";
 /** Bindings and secrets this Worker reads at runtime. */
 export interface WorkerBindings {
   DB?: D1Database;
+  /** Resend API key for automatic emails (Cloudflare secret name: API_KEY_RESEND). */
+  API_KEY_RESEND?: string;
+  /** Older secret name, kept as a fallback. */
   RESEND_API_KEY?: string;
   CRON_SECRET?: string;
   ADMIN_USERS?: string;

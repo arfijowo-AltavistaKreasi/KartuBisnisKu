@@ -2,7 +2,7 @@
 # The D1 binding DB comes from wrangler.jsonc.
 ADMIN_USERS
 JWT_SECRET
-RESEND_API_KEY
+API_KEY_RESEND
 CRON_SECRET
 # Gemini API key for "Racik Bio & Promo AI"; server side only.
 GEMINI_API_KEY
