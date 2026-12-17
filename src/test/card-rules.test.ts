@@ -88,9 +88,9 @@ describe("templates per tier", () => {
     ]);
   });
 
-  it("gives SUPER PRO 19 templates including the 10 new SUPER PRO ones", () => {
+  it("gives SUPER PRO 29 templates including the 20 new SUPER PRO ones", () => {
     const names = templatesFor("superpro").map((t) => t.name);
-    expect(names).toHaveLength(19);
+    expect(names).toHaveLength(29);
     expect(names.slice(9)).toEqual([
       "Pastel Kawaii",
       "Cyber Neon Blue",
@@ -102,6 +102,16 @@ describe("templates per tier", () => {
       "Clay 3D Pastel",
       "Chrome Y2K",
       "Blur Gradient",
+      "Rama Shinta",
+      "Arjuna",
+      "Bima Hanoman",
+      "Gatotkaca",
+      "Semar",
+      "Borobudur",
+      "Danau Toba",
+      "Bromo",
+      "Raja Ampat",
+      "Tanah Lot",
     ]);
   });
 

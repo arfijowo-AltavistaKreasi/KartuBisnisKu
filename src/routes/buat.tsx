@@ -507,7 +507,7 @@ function BuatPage() {
                         regular: "Rp 49.000",
                         promo: "Hemat 50% dengan kode PROMO58",
                         quota: [
-                          "19 Template Background",
+                          "29 Template Background",
                           "8 Tombol Link Reguler + 2 Tombol Bebas Isi Link Apa Saja",
                           "5 Font Pilihan",
                           "6 Foto Galeri",

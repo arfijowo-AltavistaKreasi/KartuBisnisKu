@@ -17,13 +17,13 @@ const LLMS_TXT = `# KartuBisnisKu
 - Setiap kartu tampil di ${SITE_URL}/[slug] sebagai halaman HTML ringan.
 - Tombol WhatsApp, Google Maps, Instagram, TikTok, Shopee, website, portfolio, LinkedIn, email, dan tombol custom.
 - Simpan kontak (.vcf), unduh QR code, dan bagikan kartu.
-- Galeri foto persegi, font pilihan, warna tombol, serta 19 template desain.
+- Galeri foto persegi, font pilihan, warna tombol, serta 29 template desain.
 
 ## Paket
 
 - FREE: 3 template, 3 tombol link, 1 font, 1 foto galeri, watermark KartuBisnisKu.
 - PRO: 9 template, 3 tombol reguler + 2 tombol custom, 3 font, 3 foto galeri, tanpa watermark.
-- SUPER PRO: 19 template, 8 tombol reguler + 2 tombol custom, 5 font, 6 foto galeri, QR code, tanpa watermark.
+- SUPER PRO: 29 template, 8 tombol reguler + 2 tombol custom, 5 font, 6 foto galeri, QR code, tanpa watermark.
 
 ## Kontak
 

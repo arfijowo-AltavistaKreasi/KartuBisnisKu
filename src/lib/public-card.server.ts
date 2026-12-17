@@ -419,6 +419,12 @@ function renderCardBody(card: CardData, slug: string, isDemo: boolean): string {
     ? `<img src="${esc(photoSrc)}" alt="${esc(`Foto profil ${card.fullName || card.businessName}`)}" width="160" height="160" loading="eager" fetchpriority="high" decoding="async">`
     : `<div class="pc-initials" style="background:${esc(t.primaryBg)};color:${esc(readableTextOn(t.primaryBg, t.primaryText))}">${esc(initials(card))}</div>`;
 
+  const photoBackground = t.backgroundImage
+    ? `<div aria-hidden="true" class="pc-bg-image" style="background-image:url(${esc(t.backgroundImage)})"></div>`
+    : "";
+  const overlay = t.overlay
+    ? `<div aria-hidden="true" class="pc-bg-overlay" style="background:${esc(t.overlay)}"></div>`
+    : "";
   const banner = !t.hideBanner
     ? `<div class="pc-banner" aria-hidden="true" style="background:${esc(
         t.bannerBg ??
@@ -466,6 +472,8 @@ function renderCardBody(card: CardData, slug: string, isDemo: boolean): string {
     `<main class="pc-main">` +
     `<h1 class="sr-only">${esc(`${card.businessName.trim() || card.fullName.trim() || "Kartu"} - Kartu nama digital KartuBisnisKu`)}</h1>` +
     `<div class="${esc(rootClasses)}" style="${esc(rootStyle)}">` +
+    photoBackground +
+    overlay +
     banner +
     ornament +
     `<div class="pc-inner${frameClass}"${innerStyle ? ` style="${esc(innerStyle)}"` : ""}>` +

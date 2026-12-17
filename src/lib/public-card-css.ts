@@ -55,6 +55,8 @@ button{font:inherit;background:none;border:0;padding:0;color:inherit}
 .pc-page{display:flex;min-height:100vh;min-height:100dvh;width:100%;justify-content:center;overflow-x:hidden}
 .pc-main{width:100%;max-width:420px;margin:0 auto;padding:1.25rem 1rem;overflow:hidden}
 .pc-card{position:relative;display:flex;flex-direction:column;align-items:center;overflow:hidden;text-align:center;min-height:calc(100vh - 2.5rem);min-height:calc(100dvh - 2.5rem);width:100%;isolation:isolate;border-radius:1.5rem;box-shadow:0 12px 32px rgba(0,0,0,.1)}
+.pc-bg-image{position:absolute;inset:0;z-index:-1;background-size:cover;background-position:center center;background-repeat:no-repeat;opacity:.2;pointer-events:none}
+.pc-bg-overlay{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .pc-banner{width:100%;flex-shrink:0;height:4.5rem}
 .pc-inner{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;min-width:0;padding:0 1rem 1.5rem;margin-top:-2.5rem}
 .pc-no-banner .pc-inner{margin-top:0;padding-top:1.25rem}

@@ -187,6 +187,20 @@ export function BusinessCard({
       )}
       style={{ background: t.background, color: t.text, fontFamily: bodyFont }}
     >
+      {t.backgroundImage && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat"
+          style={{ backgroundImage: `url(${t.backgroundImage})`, opacity: 0.2 }}
+        />
+      )}
+      {t.overlay && (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{ background: t.overlay }}
+        />
+      )}
       {/* Soft gradient ribbon; the round photo overlaps it for a bento-style header. */}
       {!t.hideBanner && (
         <div

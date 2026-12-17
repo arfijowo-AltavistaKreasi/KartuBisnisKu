@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -18,7 +17,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Promo58Badge, PromoCountdown, PromoTerms } from "@/components/Promo";
+import { PromoCountdown } from "@/components/Promo";
 import { formatRupiah } from "@/lib/pricing";
 import { ScrollToTopButton } from "@/components/ScrollToTopButton";
 import { BRAND_EMAIL, BRAND_SLOGAN, BRAND_WA_LABEL, BRAND_WA_NUMBER } from "@/lib/brand";
@@ -122,7 +121,6 @@ const SURFACE =
   "rounded-3xl border border-black/[0.06] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)]";
 
 function Index() {
-  const [showPromoTerms, setShowPromoTerms] = useState(false);
   return (
     <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
@@ -169,29 +167,16 @@ function Index() {
         <section className="mx-auto max-w-3xl px-4 pb-8 sm:px-6" aria-label="Promo PROMO58">
           <div className="grid gap-3">
             <PromoCountdown className="rounded-3xl" />
-            <div className="rounded-2xl bg-accent px-4 py-3 text-sm font-semibold text-gold-foreground">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Promo58Badge />
-                <span className="text-sm font-bold text-gold-foreground">
-                  PRO Rp 14.900/tahun &middot; SUPER PRO Rp 24.900/tahun
-                </span>
-                <Link
-                  to="/buat"
-                  search={{ tier: "pro" }}
-                  className="inline-flex shrink-0 items-center justify-center rounded-full bg-black px-4 py-1.5 text-sm font-bold text-white shadow-sm transition-all hover:bg-black/80 active:scale-[0.98]"
-                >
-                  Klaim Promo
-                  <ArrowRight className="size-3.5" aria-hidden />
-                </Link>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPromoTerms((v) => !v)}
-                className="mt-2 text-xs font-semibold text-gold-foreground underline underline-offset-2"
-              >
-                Lihat Syarat Promo
-              </button>
-              {showPromoTerms && <PromoTerms className="mt-2" />}
+            <div className="rounded-2xl bg-gradient-to-br from-[#F7E7A8] via-[#E8C36A] to-[#C79A3B] px-5 py-4 text-center shadow-sm">
+              <p className="text-base font-bold text-[#800020] underline underline-offset-4">
+                UPDATE TERBARU
+              </p>
+              <p className="mt-1 text-base font-bold text-[#800020]">
+                SUPER PRO total 29 Template.
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-[#800020]">
+                Dengan Template Terbaru koleksi BATIK, WAYANG, dan LOKASI WISATA NUSANTARA.
+              </p>
             </div>
           </div>
         </section>
@@ -339,7 +324,7 @@ function Index() {
               "mx-auto mt-6 max-w-3xl p-4 text-sm leading-relaxed text-[#111827]",
             )}
           >
-            Sekarang ada 19 template untuk semua Tier (FREE, PRO, &amp; SUPER PRO). AltavistaKreasi
+            Sekarang ada 29 template untuk semua Tier (FREE, PRO, &amp; SUPER PRO). AltavistaKreasi
             menambah desain baru secara berkala, jadi kartu Anda bisa tampil makin segar.
           </p>
         </section>
