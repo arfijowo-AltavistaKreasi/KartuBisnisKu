@@ -421,8 +421,12 @@ function renderCardBody(card: CardData, slug: string, isDemo: boolean): string {
     ? `<img src="${esc(photoSrc)}" alt="${esc(`Foto profil ${card.fullName || card.businessName}`)}" width="160" height="160" loading="eager" fetchpriority="high" decoding="async">`
     : `<div class="pc-initials" style="background:${esc(t.primaryBg)};color:${esc(readableTextOn(t.primaryBg, t.primaryText))}">${esc(initials(card))}</div>`;
 
+  const photoContain = t.photoCard && t.photoFit === "contain";
   const photoBackground = t.backgroundImage
-    ? `<img aria-hidden="true" alt="" class="pc-bg-image${t.photoCard ? " pc-bg-full" : ""}" src="${esc(safeSrc(t.backgroundImage))}" width="752" height="1392" loading="eager" decoding="async">`
+    ? (photoContain
+        ? `<img aria-hidden="true" alt="" class="pc-bg-image pc-bg-blur" src="${esc(safeSrc(t.backgroundImage))}" width="752" height="1392" loading="eager" decoding="async">`
+        : "") +
+      `<img aria-hidden="true" alt="" class="pc-bg-image${t.photoCard ? " pc-bg-full" : ""}${photoContain ? " pc-bg-contain" : ""}" src="${esc(safeSrc(t.backgroundImage))}" width="752" height="1392" loading="eager" decoding="async">`
     : "";
   const overlay = t.overlay
     ? `<div aria-hidden="true" class="pc-bg-overlay" style="background:${esc(t.overlay)}"></div>`

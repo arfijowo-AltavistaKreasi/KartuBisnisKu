@@ -191,17 +191,36 @@ export function BusinessCard({
       style={{ background: t.background, color: t.text, fontFamily: bodyFont }}
     >
       {t.backgroundImage && (
-        <img
-          src={compact ? (t.backgroundImageThumb ?? t.backgroundImage) : t.backgroundImage}
-          alt=""
-          aria-hidden
-          width={752}
-          height={1392}
-          loading={preview ? "lazy" : "eager"}
-          decoding="async"
-          className="pointer-events-none absolute inset-0 size-full object-cover object-center"
-          style={{ opacity: t.photoCard ? 1 : 0.2 }}
-        />
+        <>
+          {t.photoCard && t.photoFit === "contain" && (
+            <img
+              src={compact ? (t.backgroundImageThumb ?? t.backgroundImage) : t.backgroundImage}
+              alt=""
+              aria-hidden
+              width={752}
+              height={1392}
+              loading={preview ? "lazy" : "eager"}
+              decoding="async"
+              className="pointer-events-none absolute inset-0 size-full scale-[1.15] object-cover object-center blur-[28px]"
+            />
+          )}
+          <img
+            src={compact ? (t.backgroundImageThumb ?? t.backgroundImage) : t.backgroundImage}
+            alt=""
+            aria-hidden
+            width={752}
+            height={1392}
+            loading={preview ? "lazy" : "eager"}
+            decoding="async"
+            className={cn(
+              "pointer-events-none absolute inset-0 size-full object-center",
+              t.photoCard && t.photoFit === "contain"
+                ? "object-contain [-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_8%,black_92%,transparent_100%)] [mask-image:linear-gradient(to_bottom,transparent_0%,black_8%,black_92%,transparent_100%)]"
+                : "object-cover",
+            )}
+            style={{ opacity: t.photoCard ? 1 : 0.2 }}
+          />
+        </>
       )}
       {t.overlay && (
         <div

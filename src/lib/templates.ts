@@ -174,6 +174,8 @@ export interface CardTemplate {
   overlay?: string;
   /** Full-colour photo background with a soft, very transparent reading panel behind the content. */
   photoCard?: boolean;
+  /** "contain" shows the whole photo (zoomed out) over a blurred copy; "cover" crops it to fill the card. */
+  photoFit?: "cover" | "contain";
   /** Colours of the reading panel behind the content (photoCard templates). */
   panel?: { bg: string; border: string; shadow?: string };
   /** Soft local glow behind the role and description text, so small text stays clear over the photo. */
@@ -1008,6 +1010,7 @@ export const TEMPLATES: CardTemplate[] = [
     backgroundImage: "/images/templates/rama-shinta.webp",
     backgroundImageThumb: "/images/templates/rama-shinta-thumb.webp",
     photoCard: true,
+    photoFit: "contain",
     panel: {
       bg: "rgba(255,246,240,0.20)",
       border: "rgba(255,255,255,0.64)",
@@ -1062,6 +1065,7 @@ export const TEMPLATES: CardTemplate[] = [
     backgroundImage: "/images/templates/arjuna.webp",
     backgroundImageThumb: "/images/templates/arjuna-thumb.webp",
     photoCard: true,
+    photoFit: "contain",
     panel: {
       bg: "rgba(8,16,36,0.34)",
       border: "rgba(241,213,138,0.66)",
@@ -1117,6 +1121,7 @@ export const TEMPLATES: CardTemplate[] = [
     backgroundImage: "/images/templates/bima-hanoman.webp",
     backgroundImageThumb: "/images/templates/bima-hanoman-thumb.webp",
     photoCard: true,
+    photoFit: "contain",
     panel: {
       bg: "rgba(255,250,240,0.26)",
       border: "rgba(255,255,255,0.70)",
@@ -1172,6 +1177,7 @@ export const TEMPLATES: CardTemplate[] = [
     backgroundImage: "/images/templates/gatotkaca.webp",
     backgroundImageThumb: "/images/templates/gatotkaca-thumb.webp",
     photoCard: true,
+    photoFit: "contain",
     panel: {
       bg: "rgba(24,12,6,0.36)",
       border: "rgba(240,209,135,0.62)",
@@ -1227,6 +1233,7 @@ export const TEMPLATES: CardTemplate[] = [
     backgroundImage: "/images/templates/semar.webp",
     backgroundImageThumb: "/images/templates/semar-thumb.webp",
     photoCard: true,
+    photoFit: "contain",
     panel: {
       bg: "rgba(255,250,240,0.22)",
       border: "rgba(255,255,255,0.64)",
@@ -1282,6 +1289,7 @@ export const TEMPLATES: CardTemplate[] = [
     backgroundImage: "/images/templates/borobudur.webp",
     backgroundImageThumb: "/images/templates/borobudur-thumb.webp",
     photoCard: true,
+    photoFit: "contain",
     panel: {
       bg: "rgba(255,247,236,0.22)",
       border: "rgba(255,255,255,0.64)",
@@ -1336,6 +1344,7 @@ export const TEMPLATES: CardTemplate[] = [
     backgroundImage: "/images/templates/danau-toba.webp",
     backgroundImageThumb: "/images/templates/danau-toba-thumb.webp",
     photoCard: true,
+    photoFit: "contain",
     panel: {
       bg: "rgba(244,251,255,0.20)",
       border: "rgba(255,255,255,0.66)",
@@ -1390,6 +1399,7 @@ export const TEMPLATES: CardTemplate[] = [
     backgroundImage: "/images/templates/bromo.webp",
     backgroundImageThumb: "/images/templates/bromo-thumb.webp",
     photoCard: true,
+    photoFit: "contain",
     panel: {
       bg: "rgba(255,248,235,0.15)",
       border: "rgba(255,252,240,0.66)",
@@ -1444,6 +1454,7 @@ export const TEMPLATES: CardTemplate[] = [
     backgroundImage: "/images/templates/raja-ampat.webp",
     backgroundImageThumb: "/images/templates/raja-ampat-thumb.webp",
     photoCard: true,
+    photoFit: "contain",
     panel: {
       bg: "rgba(238,252,253,0.18)",
       border: "rgba(255,255,255,0.72)",
@@ -1498,6 +1509,7 @@ export const TEMPLATES: CardTemplate[] = [
     backgroundImage: "/images/templates/tanah-lot.webp",
     backgroundImageThumb: "/images/templates/tanah-lot-thumb.webp",
     photoCard: true,
+    photoFit: "contain",
     panel: {
       bg: "rgba(255,244,230,0.20)",
       border: "rgba(255,255,255,0.66)",
