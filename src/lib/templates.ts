@@ -1005,7 +1005,7 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wayang",
     background: "linear-gradient(180deg, #FFE6DC 0%, #F7C1B4 55%, #E39AA0 100%)",
-    backgroundImage: "/images/templates/rama-shinta.webp",
+    backgroundImage: "/images/templates/rama-shinta.png",
     backgroundImageThumb: "/images/templates/rama-shinta-thumb.webp",
     photoCard: true,
     panel: {
@@ -1059,7 +1059,7 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wayang",
     background: "linear-gradient(180deg, #0E1B36 0%, #16294D 55%, #0A1428 100%)",
-    backgroundImage: "/images/templates/arjuna.webp",
+    backgroundImage: "/images/templates/arjuna.png",
     backgroundImageThumb: "/images/templates/arjuna-thumb.webp",
     photoCard: true,
     panel: {
@@ -1114,7 +1114,7 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wayang",
     background: "#FFF8EC",
-    backgroundImage: "/images/templates/bima-hanoman.webp",
+    backgroundImage: "/images/templates/bima-hanoman.png",
     backgroundImageThumb: "/images/templates/bima-hanoman-thumb.webp",
     photoCard: true,
     panel: {
@@ -1169,7 +1169,7 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wayang",
     background: "linear-gradient(180deg, #2B1A0F 0%, #402714 55%, #221209 100%)",
-    backgroundImage: "/images/templates/gatotkaca.webp",
+    backgroundImage: "/images/templates/gatotkaca.png",
     backgroundImageThumb: "/images/templates/gatotkaca-thumb.webp",
     photoCard: true,
     panel: {
@@ -1224,7 +1224,7 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wayang",
     background: "linear-gradient(180deg, #FBF2E2 0%, #F2E2C8 100%)",
-    backgroundImage: "/images/templates/semar.webp",
+    backgroundImage: "/images/templates/semar.png",
     backgroundImageThumb: "/images/templates/semar-thumb.webp",
     photoCard: true,
     panel: {
@@ -1279,7 +1279,7 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wisata",
     background: "linear-gradient(180deg, #F9DEC0 0%, #EFC49A 50%, #D9A47D 100%)",
-    backgroundImage: "/images/templates/borobudur.webp",
+    backgroundImage: "/images/templates/borobudur.png",
     backgroundImageThumb: "/images/templates/borobudur-thumb.webp",
     photoCard: true,
     panel: {
@@ -1333,7 +1333,7 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wisata",
     background: "linear-gradient(180deg, #DCE8F0 0%, #A9C4D6 50%, #6F93AB 100%)",
-    backgroundImage: "/images/templates/danau-toba.webp",
+    backgroundImage: "/images/templates/danau-toba.png",
     backgroundImageThumb: "/images/templates/danau-toba-thumb.webp",
     photoCard: true,
     panel: {
@@ -1387,7 +1387,7 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wisata",
     background: "linear-gradient(180deg, #D7E3EE 0%, #F2E2D2 55%, #D3C4BA 100%)",
-    backgroundImage: "/images/templates/bromo.webp",
+    backgroundImage: "/images/templates/bromo.png",
     backgroundImageThumb: "/images/templates/bromo-thumb.webp",
     photoCard: true,
     panel: {
@@ -1441,7 +1441,7 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wisata",
     background: "linear-gradient(180deg, #E9F6F8 0%, #C2EEF0 50%, #8FD9DD 100%)",
-    backgroundImage: "/images/templates/raja-ampat.webp",
+    backgroundImage: "/images/templates/raja-ampat.png",
     backgroundImageThumb: "/images/templates/raja-ampat-thumb.webp",
     photoCard: true,
     panel: {
@@ -1495,7 +1495,7 @@ export const TEMPLATES: CardTemplate[] = [
     tier: "superpro",
     className: "card-template-superpro template-super-wisata",
     background: "linear-gradient(180deg, #F8CFA6 0%, #E8A46E 55%, #C47C52 100%)",
-    backgroundImage: "/images/templates/tanah-lot.webp",
+    backgroundImage: "/images/templates/tanah-lot.png",
     backgroundImageThumb: "/images/templates/tanah-lot-thumb.webp",
     photoCard: true,
     panel: {
