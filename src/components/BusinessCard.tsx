@@ -191,7 +191,7 @@ export function BusinessCard({
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 bg-cover bg-center bg-no-repeat"
-          style={{ backgroundImage: `url(${t.backgroundImage})`, opacity: 0.2 }}
+          style={{ backgroundImage: `url(${t.backgroundImage})` }}
         />
       )}
       {t.overlay && (

@@ -166,7 +166,7 @@ export interface CardTemplate {
   tier: Tier;
   /** CSS background (colour, gradient or layered gradients) of the card. */
   background: string;
-  /** Photo background shown at 20% opacity over the base background. */
+  /** Template image shown as the card background, over the base background. */
   backgroundImage?: string;
   /** Scrim over the photo background so text, buttons, gallery and QR stay readable. */
   overlay?: string;
